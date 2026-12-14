@@ -6,6 +6,8 @@
 import { firebaseConfig, DEFAULT_LEAGUE_ID } from './firebase-config.js';
 
 const STORAGE_KEY = 'treinitto:profile';
+const HISTORY_KEY = 'treinitto:history';
+const HISTORY_MAX = 300;
 const useFirebase = Boolean(firebaseConfig.apiKey);
 let fb = null;
 
@@ -21,6 +23,7 @@ export const DEFAULT_PROFILE = {
   lastWorkoutDate: null,
   completedLessons: [],
   loads: {},
+  lastSets: {},          // última vez de cada exercício: { data, séries }
   leagueId: DEFAULT_LEAGUE_ID
 };
 
@@ -56,8 +59,21 @@ export async function saveProfile(profile) {
   }
 }
 
+// O histórico também fica no aparelho, para a tela Treinos abrir rápido e funcionar offline.
 export async function logWorkout(entry) {
+  try {
+    const list = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
+    list.unshift(entry);
+    localStorage.setItem(HISTORY_KEY, JSON.stringify(list.slice(0, HISTORY_MAX)));
+  } catch { /* modo privado */ }
   if (fb) await fb.logWorkout(entry);
+}
+
+export async function getWorkouts() {
+  if (fb) {
+    try { return await fb.getWorkouts(); } catch (err) { console.error(err); }
+  }
+  try { return JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]'); } catch { return []; }
 }
 
 // Rivais de exemplo para o modo local (sem Firebase).

@@ -44,6 +44,12 @@ export async function logWorkout(entry) {
   await addDoc(collection(db, 'users', uid, 'logs'), { ...entry, createdAt: serverTimestamp() });
 }
 
+export async function getWorkouts() {
+  const q = query(collection(db, 'users', uid, 'logs'), orderBy('createdAt', 'desc'), limit(100));
+  const snap = await getDocs(q);
+  return snap.docs.map((d) => { const { createdAt, ...rest } = d.data(); return rest; });
+}
+
 export async function updateLeagueEntry(leagueId, name, weeklyXp) {
   await setDoc(doc(db, 'leagues', leagueId, 'members', uid), { name, weeklyXp }, { merge: true });
 }

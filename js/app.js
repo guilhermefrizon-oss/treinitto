@@ -536,8 +536,10 @@ function workoutList() {
     if (state === 'skipped') actionsHtml = `<button type="button" class="wl__icon" data-action="toggle-skip" data-i="${i}" aria-label="Incluir ${esc(ex.name)} de volta" title="Incluir de volta">${icon.undo(20)}</button>`;
     else if (state === 'pending') {
       const canSwap = (alternatives[item.id] || []).length && !doneSets;
-      actionsHtml = `${canSwap ? `<button type="button" class="wl__icon" data-action="open-swap" data-i="${i}" aria-label="Trocar ${esc(ex.name)} por outro" title="Trocar">${icon.swap(20)}</button>` : ''}${s.started && !isCurrent ? `<button type="button" class="wl__icon wl__icon--go" data-action="go-exercise" data-i="${i}" aria-label="Fazer ${esc(ex.name)} agora" title="Fazer agora">${icon.playLine(20)}</button>` : ''}
-        <button type="button" class="wl__icon" data-action="toggle-skip" data-i="${i}" aria-label="Pular ${esc(ex.name)}" title="Pular">${icon.pause(20)}</button>`;
+      const swapBtn = canSwap ? `<button type="button" class="wl__icon" data-action="open-swap" data-i="${i}" aria-label="Trocar ${esc(ex.name)} por outro" title="Trocar">${icon.swap(20)}</button>` : '';
+      const skipBtn = `<button type="button" class="wl__icon" data-action="toggle-skip" data-i="${i}" aria-label="Pular ${esc(ex.name)}" title="Pular">${icon.pause(20)}</button>`;
+      const playBtn = isCurrent ? '' : `<button type="button" class="wl__icon wl__icon--go" data-action="go-exercise" data-i="${i}" aria-label="${s.started ? 'Fazer' : 'Começar por'} ${esc(ex.name)} agora" title="Fazer agora">${icon.playLine(20)}</button>`;
+      actionsHtml = swapBtn + skipBtn + playBtn;
     }
     return `<li class="wl__item wl__item--${state} ${isCurrent ? 'wl__item--current' : ''}">
       <span class="wl__num">${state === 'done' ? icon.check(16) : i + 1}</span>

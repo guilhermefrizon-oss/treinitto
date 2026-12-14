@@ -404,7 +404,7 @@ button.node { padding: 0; }
 
 .wl { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .wl__item {
-  display: flex; align-items: center; gap: 12px;
+  display: flex; align-items: center; gap: 10px;
   padding: 12px 12px 12px 14px; border-radius: var(--radius);
   background: var(--card); border: 2px solid var(--line);
 }
@@ -429,9 +429,9 @@ button.node { padding: 0; }
 .wl__badge--done { background: var(--green-l); color: var(--green-d); }
 .wl__badge--now { background: var(--green-d); color: #fff; }
 .wl__actions { flex: none; display: flex; flex-direction: column; gap: 6px; align-items: stretch; }
-.wl__actions { flex-direction: row; }
+.wl__actions { flex-direction: row; gap: 6px; }
 .wl__icon {
-  width: 44px; height: 44px; border-radius: 50%;
+  width: 42px; height: 42px; border-radius: 50%;
   display: grid; place-items: center; padding: 0;
   background: var(--card); border: 2px solid var(--line); border-bottom-width: 3px;
   color: var(--muted); cursor: pointer;
@@ -615,3 +615,9 @@ button.node { padding: 0; }
 
 .video-link { display: inline-flex; align-items: center; gap: 6px; margin-top: -6px; font-size: 13px; font-weight: 700; color: var(--muted); text-decoration: underline; }
 .video-link svg path { fill: currentColor; }
+.wl__actions { gap: 4px; align-items: center; }
+.wl__icon:not(.wl__icon--go) { width: 36px; height: 36px; border-bottom-width: 2px; }
+.wl__icon:not(.wl__icon--go) svg { width: 17px; height: 17px; }
+.wl__icon--go { width: 46px; height: 46px; }
+.wl__num { width: 26px; height: 26px; font-size: 13px; }
+.wl__item { padding: 12px 10px 12px 12px; }

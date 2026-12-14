@@ -263,24 +263,57 @@ export const workouts = {
   }
 };
 
-// Cada unidade é uma volta completa do ABCD + um nó especial.
-const unit = (n, title, desc, special) => ({
-  id: `u${n}`,
-  eyebrow: `UNIDADE ${n} · TREINO ABCD`,
-  title, desc,
-  lessons: [
-    ...['A', 'B', 'C', 'D'].map((k) => ({ id: `u${n}-${k.toLowerCase()}`, workout: k })),
-    special === 'trophy'
-      ? { id: `u${n}-desafio`, workout: 'DESAFIO', type: 'trophy' }
-      : { id: `u${n}-bau`, workout: 'BAU', type: 'chest' }
-  ]
-});
-
-export const units = [
-  unit(1, 'Base', 'Aprenda os movimentos de cada grupo', 'chest'),
-  unit(2, 'Constância', 'Repita a divisão e comece a subir a carga', 'chest'),
-  unit(3, 'Progressão', 'Mais carga e o desafio de corpo todo', 'trophy')
+// Trilha infinita: cada unidade é uma volta completa do ABCD + um nó especial.
+// As unidades são geradas sob demanda (unitAt(n)), então a trilha nunca acaba:
+// depois do D vem o A da próxima unidade, com um cenário novo.
+const UNIT_NAMES = [
+  ['Base', 'Aprenda os movimentos de cada grupo'],
+  ['Constância', 'Repita a divisão e comece a subir a carga'],
+  ['Progressão', 'Mais carga e o desafio de corpo todo'],
+  ['Força', 'Cargas maiores, técnica firme'],
+  ['Ritmo', 'Treino virou rotina'],
+  ['Resistência', 'Mais séries, menos desculpas'],
+  ['Disciplina', 'Mesmo sem vontade, você vai'],
+  ['Potência', 'Explosão em cada repetição'],
+  ['Foco', 'Cabeça no treino'],
+  ['Superação', 'Bater os próprios recordes'],
+  ['Garra', 'Quando pesa, você continua'],
+  ['Leggenda', 'Poucos chegam até aqui']
 ];
+
+// Cenários de fundo, em rodízio pelas unidades.
+export const SCENES = ['academia', 'parque', 'roma', 'praia', 'montanha'];
+
+const cache = new Map();
+export function unitAt(n) {
+  if (cache.has(n)) return cache.get(n);
+  const [name, desc] = UNIT_NAMES[(n - 1) % UNIT_NAMES.length];
+  const lap = Math.floor((n - 1) / UNIT_NAMES.length);          // segunda volta da lista: "Base II"…
+  const roman = ['', ' II', ' III', ' IV', ' V', ' VI', ' VII', ' VIII', ' IX', ' X'][lap] ?? ` ${lap + 1}`;
+  const special = n % 3 === 0 ? 'trophy' : 'chest';              // desafio a cada 3 unidades
+  const u = {
+    n,
+    id: `u${n}`,
+    eyebrow: `UNIDADE ${n}`,
+    title: name + roman,
+    desc,
+    scene: SCENES[(n - 1) % SCENES.length],
+    lessons: [
+      ...['A', 'B', 'C', 'D'].map((k) => ({ id: `u${n}-${k.toLowerCase()}`, workout: k, unit: n })),
+      special === 'trophy'
+        ? { id: `u${n}-desafio`, workout: 'DESAFIO', type: 'trophy', unit: n }
+        : { id: `u${n}-bau`, workout: 'BAU', type: 'chest', unit: n }
+    ]
+  };
+  cache.set(n, u);
+  return u;
+}
+
+// Acha a lição pelo id ("u12-b" → unidade 12, treino B).
+export function lessonById(id) {
+  const m = /^u(\d+)-/.exec(id || '');
+  return m ? unitAt(Number(m[1])).lessons.find((l) => l.id === id) || null : null;
+}
 
 export const goals = [
   { id: 'massa', short: 'Hipertrofia', title: 'Ganhar massa muscular', desc: 'Hipertrofia com progressão de carga' },

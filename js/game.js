@@ -4,7 +4,7 @@
 // então não precisa guardar nada a mais (e funciona com dados antigos).
 // ==========================================================
 
-import { units } from './content.js';
+import { unitAt } from './content.js';
 
 // ---------- Níveis ----------
 // Um treino Normal dá ~110 XP. Nível 10 ≈ 85 treinos (uns 5 meses a 4x/semana).
@@ -240,7 +240,7 @@ export function achievements(profile, history, exercises) {
   list.forEach((w) => { const k = weekKey(w.date); (perWeek[k] = perWeek[k] || new Set()).add(w.date); });
   const perfectWeeks = Object.values(perWeek).filter((s) => s.size >= goal).length;
   const done = new Set(profile.completedLessons || []);
-  const unitDone = (u) => units[u].lessons.every((l) => done.has(l.id));
+  const unitDone = (u) => unitAt(u + 1).lessons.every((l) => done.has(l.id));
   const abcd = ['A', 'B', 'C', 'D'].filter((k) => letters.has(k)).length;
 
   const a = (id, name, desc, emoji, cur, goalN) => ({ id, name, desc, emoji, cur: Math.min(cur, goalN), goal: goalN, done: cur >= goalN });

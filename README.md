@@ -74,6 +74,10 @@ Na primeira vez de um exercício com carga, o app pergunta *"Com quanto você fa
 - **Personalizar** (Perfil → 🎨): anilhas, rosto, olhos, bigode, cabeça e pescoço. Itens grátis, comprados com moedas ou liberados por nível (faixa no 3, medalha no 5, anilhas douradas no 7, coroa no 9). Ao evoluir de fase, o Treinitto já veste o item novo.
 - Catálogo e desenho em `js/game.js` (`AVATAR_ITEMS` e `avatarSvg`). Para criar um item, acrescente na lista e desenhe a camada correspondente.
 
+## Cenários (js/scenes.js)
+
+Cada unidade tem um cenário de fundo, em rodízio: **academia** (pronta), parque, Roma, praia e montanha (por enquanto só a cor). Os objetos ficam nas laterais e o centro tem uma faixa clara para os círculos continuarem legíveis. Unidades bloqueadas aparecem em cinza. Para criar um cenário, desenhe os objetos e acrescente em `SCENE_PROPS`.
+
 ## Trilha e treinos (js/content.js)
 
 Divisão **ABCD**, igual para todos:
@@ -83,7 +87,7 @@ Divisão **ABCD**, igual para todos:
 - **C · Costas e bíceps**
 - **D · Ombro e abdômen**
 
-Cada unidade da trilha é uma volta do ABCD, mais um nó especial: o **Baú bônus** (core) nas unidades 1 e 2 e o **Desafio de corpo todo** no fim da unidade 3. Ao tocar num círculo, a pessoa escolhe o nível do dia:
+**A trilha é infinita:** cada unidade é uma volta do ABCD mais um nó especial (**Baú bônus** de core; a cada 3 unidades, o **Desafio de corpo todo**). As unidades são geradas sob demanda por `unitAt(n)` em `js/content.js`, com nomes em rodízio (Base, Constância, Progressão, Força…; depois *Base II*…). A tela mostra só a unidade anterior, a atual e a próxima, e abre já rolada no treino da vez. Ao tocar num círculo, a pessoa escolhe o nível do dia:
 
 - **Leve:** 4 exercícios, mais máquinas, 3 séries, descanso de 75 s
 - **Normal:** 5 a 6 exercícios, 3 séries, descanso de 90 s

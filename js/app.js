@@ -3,7 +3,8 @@
 //   #/boas-vindas  #/objetivo  #/trilha  #/treino/<lição>  #/concluido  #/liga
 // ==========================================================
 
-import { units, exercises, workouts, levels, goals, rules, alternatives } from './content.js';
+import { unitAt, lessonById, exercises, workouts, levels, goals, rules, alternatives } from './content.js';
+import { sceneLayer } from './scenes.js';
 import { levelInfo, mascotSvg, avatarSvg, stagePreset, STAGES, WEEKDAYS, defaultDays, missedDays, achievements, AVATAR_CATS, AVATAR_ITEMS, DEFAULT_AVATAR, itemOf, isFree } from './game.js';
 import * as data from './data.js';
 
@@ -148,11 +149,14 @@ function resumeBar() {
 
 // ---------- Regras de progresso ----------
 
-const allLessons = () => units.flatMap((u) => u.lessons);
-const currentLessonIndex = () => {
-  const i = allLessons().findIndex((l) => !profile.completedLessons.includes(l.id));
-  return i === -1 ? allLessons().length : i;
+// Unidade atual = a primeira que ainda tem treino por fazer (a trilha é infinita).
+const currentUnitN = () => {
+  const done = new Set(profile.completedLessons);
+  let n = 1;
+  while (n < 100000 && unitAt(n).lessons.every((l) => done.has(l.id))) n += 1;
+  return n;
 };
+const currentLesson = () => unitAt(currentUnitN()).lessons.find((l) => !profile.completedLessons.includes(l.id));
 
 function refreshWeekAndStreak() {
   // Zera o XP semanal na virada da semana (segunda-feira).
@@ -205,7 +209,7 @@ const planStats = (plan, level) => {
 };
 
 function newSession(lessonId, levelId) {
-  const lesson = allLessons().find((l) => l.id === lessonId);
+  const lesson = lessonById(lessonId);
   const level = levels.find((lv) => lv.id === levelId) || levels[1];
   if (!lesson) return null;
   const items = workoutOf(lesson)[level.id].map((it) => ({ ...it }));
@@ -319,42 +323,53 @@ const views = {
     </section>`,
 
   trilha: () => {
-    const current = currentLessonIndex();
+    const curN = currentUnitN();
+    const cur = currentLesson();
     const offsets = [0, -50, 50, 10, -50, 20];
     const goal = goals.find((g) => g.id === profile.goal);
-    let index = 0;
+    const done = new Set(profile.completedLessons);
+    // Mostra só a unidade anterior, a atual e a próxima (a trilha é infinita).
+    const from = Math.max(1, curN - 1);
+    const shown = [from, ...(from < curN ? [curN] : []), curN + 1].map(unitAt);
+    let mascotPlaced = false;
+    let afterCurrent = false;
 
-    const unitBlock = (unit, u) => {
+    const unitBlock = (unit) => {
+      const locked = unit.n > curN;
       const nodes = unit.lessons.map((l, i) => {
-        const gi = index++;
         const x = offsets[i % offsets.length];
         const wk = workoutOf(l);
         const title = lessonTitle(l);
-        const done = profile.completedLessons.includes(l.id);
-        const isCurrent = gi === current;
+        const isDone = done.has(l.id);
+        const isCurrent = cur && l.id === cur.id;
         const lockedIcon = l.type === 'chest' ? icon.chest(30) : l.type === 'trophy' ? icon.trophy(28) : icon.lock(26);
         let node;
-        if (done) node = `<button type="button" class="node node--done" data-action="open-lesson" data-id="${l.id}" aria-label="${esc(title)}, concluído. Refazer">${icon.check(30)}</button>`;
+        if (isDone) node = `<button type="button" class="node node--done" data-action="open-lesson" data-id="${l.id}" aria-label="${esc(title)}, concluído. Refazer">${icon.check(30)}</button>`;
         else if (isCurrent) node = `<span class="start-tip" aria-hidden="true">${session?.started && session.lesson.id === l.id ? 'CONTINUAR' : 'COMEÇAR'}</span><button type="button" class="node node--current" data-action="open-lesson" data-id="${l.id}" aria-label="${esc(title)}, começar">${l.type === 'chest' ? icon.chest(36) : l.type === 'trophy' ? icon.trophy(36) : `<span class="node__letter">${wk.letter}</span>`}</button>`;
         else node = `<button type="button" class="node node--locked" disabled aria-label="${esc(title)}, bloqueado">${lockedIcon}</button>`;
         const label = /^[A-D]$/.test(wk.letter) ? `${wk.letter} · ${wk.title}` : wk.title.split(' · ')[0];
-        const showMascot = gi === current + 1;
+        const showMascot = afterCurrent && !mascotPlaced;
+        if (showMascot) mascotPlaced = true;
+        if (isCurrent) afterCurrent = true;
         const side = x < 0 ? 'path__mascot--right' : '';
-        return `<li class="path__item ${isCurrent ? 'path__item--current' : ''}" style="--x:${x}px">${showMascot ? `<span class="path__mascot ${side}">${mascot(110)}</span>` : ''}${node}<span class="node__label ${done || isCurrent ? '' : 'node__label--locked'}" aria-hidden="true">${esc(label)}</span></li>`;
+        return `<li class="path__item ${isCurrent ? 'path__item--current' : ''}" style="--x:${x}px">${showMascot ? `<span class="path__mascot ${side}">${mascot(110)}</span>` : ''}${node}<span class="node__label ${isDone || isCurrent ? '' : 'node__label--locked'}" aria-hidden="true">${esc(label)}</span></li>`;
       }).join('');
 
       return `
-      <div class="unit ${u > 0 && index - unit.lessons.length > current ? 'unit--locked' : ''}">
-        <div class="unit__text">
-          <span class="unit__eyebrow">${unit.eyebrow.split(' · ')[0]}</span>
-          <h${u === 0 ? 1 : 2} class="unit__title">${unit.title}</h${u === 0 ? 1 : 2}>
+      <div class="unit-zone scene--${unit.scene} ${locked ? 'unit-zone--locked' : ''}">
+        ${sceneLayer(unit.scene)}
+        <div class="unit unit--${unit.scene} ${locked ? 'unit--locked' : ''}">
+          <div class="unit__text">
+            <span class="unit__eyebrow">${unit.eyebrow}</span>
+            <h${unit.n === curN ? 1 : 2} class="unit__title">${esc(unit.title)}</h${unit.n === curN ? 1 : 2}>
+          </div>
         </div>
-      </div>
-      <ol class="path" aria-label="Treinos da unidade ${u + 1}">${nodes}</ol>`;
+        <ol class="path" aria-label="Treinos da unidade ${unit.n}">${nodes}</ol>
+      </div>`;
     };
 
     return `
-    <section class="screen screen--nav">
+    <section class="screen screen--nav screen--trail">
       <div class="stats">
         <span class="stats__goal">${icon.dumbbell(18)}${goal ? esc(goal.short) : 'Treino'}</span>
         <div class="stats__list">
@@ -363,7 +378,8 @@ const views = {
           <span class="stat stat--xp" aria-label="${fmtNum(profile.xp)} pontos de experiência">${icon.bolt()}${fmtNum(profile.xp)}</span>
         </div>
       </div>
-      ${units.map(unitBlock).join('')}
+      ${curN > 2 ? `<span class="units-done">${icon.check(14)} ${curN - 1} unidades concluídas</span>` : ''}
+      ${shown.map(unitBlock).join('')}
       <div class="spacer"></div>
       ${bottomNav('trilha')}
     </section>
@@ -685,10 +701,10 @@ function workoutList() {
 
 // Folha que abre ao tocar num círculo: escolha entre Leve, Normal e Puxado.
 function levelSheet(lessonId) {
-  const lesson = allLessons().find((l) => l.id === lessonId);
+  const lesson = lessonById(lessonId);
   if (!lesson) return '';
   const wk = workoutOf(lesson);
-  const unit = units.find((u) => u.lessons.includes(lesson));
+  const unit = unitAt(lesson.unit);
   const bars = (n) => `<span class="level__bars" aria-hidden="true">${[1, 2, 3].map((b) => `<i class="${b <= n ? 'on' : ''}"></i>`).join('')}</span>`;
 
   const cards = levels.map((lv, i) => {
@@ -721,7 +737,7 @@ function treinosView() {
   const thisWeek = new Set(list.filter((w) => w.date >= ws).map((w) => w.date)).size;   // dias treinados
   const goal = trainingDays().length;
   const weekDates = new Set(list.filter((w) => w.date >= ws).map((w) => w.date));
-  const next = allLessons()[currentLessonIndex()];
+  const next = currentLesson();
   const muscleOf = (w) => (w.title || '').split(' · ')[1] || w.title || 'Treino';
   const levelName = (id) => levels.find((l) => l.id === id)?.name || '';
   const volume = (w) => (w.results || []).reduce((t, r) => {
@@ -1187,6 +1203,11 @@ async function onRoute() {
   render();
   window.scrollTo(0, 0);
   $app.focus({ preventScroll: true });
+  // Na trilha, centraliza o treino da vez (útil quando já há unidades concluídas acima).
+  if (name === 'trilha') {
+    const node = $app.querySelector('.node--current');
+    if (node && node.getBoundingClientRect().top > window.innerHeight * 0.6) node.scrollIntoView({ block: 'center' });
+  }
 }
 
 // ---------- Descanso ----------

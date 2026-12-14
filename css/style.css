@@ -695,11 +695,11 @@ button.set__tap:active .set__check { transform: scale(.88); }
 .lvl__bar i { display: block; height: 100%; border-radius: 6px; background: var(--gold); transition: width .6s ease-out; }
 .lvl__info small { font-size: 13px; font-weight: 700; color: var(--muted); }
 
-.stat-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
-.stat { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 4px; border-radius: var(--radius); background: var(--card); border: 2px solid var(--line); }
-.stat svg[stroke] { color: var(--green-d); }
-.stat b { font-family: var(--display); font-size: 20px; line-height: 1.1; }
-.stat small { font-size: 12px; font-weight: 700; color: var(--muted); }
+.pstat-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.pstat { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 4px; border-radius: var(--radius); background: var(--card); border: 2px solid var(--line); }
+.pstat svg[stroke] { color: var(--green-d); }
+.pstat b { font-family: var(--display); font-size: 20px; line-height: 1.1; }
+.pstat small { font-size: 12px; font-weight: 700; color: var(--muted); }
 
 .evo-path { list-style: none; margin: 0 calc(var(--pad) * -1); padding: 4px var(--pad) 8px; display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; }
 .evo-stage { flex: 0 0 132px; scroll-snap-align: start; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 12px 8px; border-radius: var(--radius); background: var(--card); border: 2px solid var(--line); text-align: center; }
@@ -805,3 +805,50 @@ button.set__tap:active .set__check { transform: scale(.88); }
   .hero__mascot, .party__mascot, .done__mascot, .mascot__spark, .set--pop, .set--pop .set__check, .burst, .xp-float { animation: none !important; }
   .set--pop .set__check svg path { stroke-dashoffset: 0; }
 }
+
+/* ---------- Menos texto, mais visual ---------- */
+.ex-dots { display: flex; gap: 6px; margin-bottom: 8px; }
+.ex-dots i { flex: 1; max-width: 36px; height: 8px; border-radius: 4px; background: var(--locked); }
+.ex-dots i.on { background: var(--green); }
+.ex-dots i.now { background: var(--gold); box-shadow: 0 0 0 2px #FFF1C7; }
+
+.bars { display: inline-flex; align-items: flex-end; gap: 2px; height: var(--h, 14px); }
+.bars i { display: block; width: 4px; border-radius: 2px; background: var(--locked-d); }
+.bars i:nth-child(1) { height: 45%; } .bars i:nth-child(2) { height: 72%; } .bars i:nth-child(3) { height: 100%; }
+.bars i.on { background: var(--orange); }
+
+.ex-tools { gap: 8px; flex-wrap: nowrap; }
+.ex-tools__gap { flex: 1; }
+.tag--last { background: var(--card); border: 2px solid var(--line); min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.tag--new { background: #FFF1DC; color: var(--orange-text); }
+.tag--new svg { color: var(--orange-text); }
+.tag--ghost { background: transparent; border: 1.5px solid var(--line); color: var(--muted); }
+.tag--ghost svg { color: var(--muted); }
+.tool-btn {
+  flex: none; width: 44px; height: 44px; border-radius: 50%; padding: 0;
+  display: grid; place-items: center; font-size: 20px; line-height: 1;
+  background: var(--card); border: 2px solid var(--line); border-bottom-width: 3px;
+  color: var(--green-d); cursor: pointer;
+}
+.tool-btn--on { background: #FFF6DC; border-color: var(--gold); }
+.tool-btn:active { transform: translateY(1px); border-bottom-width: 2px; }
+.tip-row { animation: pop .3s ease-out; }
+
+.video { position: relative; }
+.video__open {
+  position: absolute; top: 8px; right: 8px; z-index: 2;
+  width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center;
+  background: rgba(0,0,0,.55); color: #fff;
+}
+.video-link { display: none; }
+
+.sets__head .th-icon, .sets__head span:first-child { display: flex; align-items: center; color: var(--muted); }
+.sets__head svg { color: var(--green-d); }
+
+.warm-hint {
+  display: inline-flex; align-items: center; gap: 6px; align-self: flex-start;
+  padding: 8px 14px; border-radius: 999px; background: #FFF1DC; color: var(--orange-text);
+  font-size: 15px; font-weight: 600;
+}
+.warm-hint b { font-weight: 800; }
+.wl__meta .tag--ghost { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }

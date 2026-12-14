@@ -34,6 +34,15 @@ function fmtSets(sets, ex) {
   if (same) return `${fmtLoad(sets[0].load, ex)} × ${sets.map((x) => fmtReps(x.reps, ex)).join(' · ')}`;
   return sets.map((x) => `${fmtNum(x.load)}×${fmtReps(x.reps, ex)}`).join(' · ');
 }
+// Só as séries da última vez, sem data: "30 kg × 10 · 10 · 9".
+const lastSets = (exId) => {
+  const last = profile.lastSets?.[exId];
+  return last ? fmtSets(last.sets, exercises[exId]) : '';
+};
+const levelBars = (levelId, size = 14) => {
+  const n = levels.findIndex((l) => l.id === levelId) + 1;
+  return `<span class="bars" style="--h:${size}px" aria-hidden="true">${[1, 2, 3].map((b) => `<i class="${b <= n ? 'on' : ''}"></i>`).join('')}</span>`;
+};
 const lastTime = (exId) => {
   const last = profile.lastSets?.[exId];
   return last ? `${fmtDate(last.date)}: ${fmtSets(last.sets, exercises[exId])}` : '';
@@ -74,6 +83,7 @@ const icon = {
   plus: (s) => svg('<path d="M12 5v14M5 12h14"/>', s),
   calendar: (s) => svg('<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>', s),
   trend: (s) => svg('<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>', s),
+  external: (s) => svg('<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>', s),
   list: (s) => svg('<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>', s),
   check: (s = 16) => svg('<path d="M5 12l5 5 9-10"/>', s, 'stroke-width="4"'),
   dumbbell: (s) => svg('<path d="M6 7v10M3 9v6M18 7v10M21 9v6M6 12h12"/>', s),
@@ -320,9 +330,8 @@ const views = {
       return `
       <div class="unit ${u > 0 && index - unit.lessons.length > current ? 'unit--locked' : ''}">
         <div class="unit__text">
-          <span class="unit__eyebrow">${unit.eyebrow}</span>
+          <span class="unit__eyebrow">${unit.eyebrow.split(' · ')[0]}</span>
           <h${u === 0 ? 1 : 2} class="unit__title">${unit.title}</h${u === 0 ? 1 : 2}>
-          <span class="unit__desc">${unit.desc}</span>
         </div>
       </div>
       <ol class="path" aria-label="Treinos da unidade ${u + 1}">${nodes}</ol>`;
@@ -357,11 +366,12 @@ const views = {
     const active = session.status.filter((st) => st !== 'skipped').length || 1;
     const doneCount = session.status.filter((st) => st === 'done').length + (allDone ? 1 : 0);
     const pct = Math.round((doneCount / active) * 100);
-    const position = session.status.slice(0, exIndex).filter((st) => st !== 'skipped').length + 1;
+    // Dica aparece sozinha na primeira vez do exercício; depois, só tocando no 💡.
+    const showTip = session.tipFor === exIndex ? session.showTip : !lastSets(item.id);
 
     const video = ex.youtubeId
-      ? `<div class="video"><iframe src="https://www.youtube-nocookie.com/embed/${esc(ex.youtubeId)}?rel=0&playsinline=1" title="Execução: ${esc(ex.name)}" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture" allowfullscreen loading="lazy"></iframe></div>
-         <a class="video-link" href="https://www.youtube.com/watch?v=${esc(ex.youtubeId)}" target="_blank" rel="noopener">${icon.play(14)} Não carregou? Abrir no YouTube</a>`
+      ? `<div class="video"><a class="video__open" href="https://www.youtube.com/watch?v=${esc(ex.youtubeId)}" target="_blank" rel="noopener" aria-label="Abrir vídeo no YouTube">${icon.external(16)}</a><iframe src="https://www.youtube-nocookie.com/embed/${esc(ex.youtubeId)}?rel=0&playsinline=1" title="Execução: ${esc(ex.name)}" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture" allowfullscreen loading="lazy"></iframe></div>
+`
       : `<a class="video" href="https://www.youtube.com/results?search_query=${encodeURIComponent(ex.name + ' execução')}" target="_blank" rel="noopener" aria-label="Ver execução de ${esc(ex.name)} no YouTube">
           <span class="video__play">${icon.play()}</span><span class="video__label">Ver execução no YouTube</span></a>`;
 
@@ -388,10 +398,10 @@ const views = {
 
     const isLast = nextPending(exIndex) === -1;
     const action = allDone
-      ? `<p class="notice">${!ex.increment ? 'Perfetto! Exercício concluído.' : nextLoad(item, sets) > sets[0].load ? `Perfetto! Próximo treino: ${fmtLoad(nextLoad(item, sets), ex)} ↑` : `Quase lá! Mantenha ${fmtLoad(sets[0].load, ex)} no próximo treino`}</p>
-         <button type="button" class="btn btn--primary" data-action="next-exercise">${isLast ? `${icon.flag(22)} Finalizar treino` : `Próximo exercício ${icon.arrow(22)}`}</button>`
+      ? `${ex.increment ? `<p class="notice">${nextLoad(item, sets) > sets[0].load ? `${icon.trend(18)} Próximo: ${fmtLoad(nextLoad(item, sets), ex)}` : `${icon.weight(18)} Próximo: ${fmtLoad(sets[0].load, ex)}`}</p>` : ''}
+         <button type="button" class="btn btn--primary" data-action="next-exercise">${isLast ? `${icon.flag(22)} Finalizar` : `Próximo ${icon.arrow(22)}`}</button>`
       : `${session.restLeft > 0 ? `<div class="rest-panel" role="timer" aria-live="off">
-            <span class="rest-panel__label">${icon.timer(18)} Descanso</span>
+            <span class="rest-panel__label" aria-label="Descanso">${icon.timer(20)}</span>
             <span class="rest-panel__time" id="rest-time">${fmtTime(session.restLeft)}</span>
             <div class="rest-panel__ctrl">
               <button type="button" class="round-btn" data-action="rest-adjust" data-d="-15" aria-label="Menos 15 segundos">${icon.minus(18)}<small>15</small></button>
@@ -399,8 +409,8 @@ const views = {
               <button type="button" class="round-btn" data-action="rest-adjust" data-d="15" aria-label="Mais 15 segundos">${icon.plus(18)}<small>15</small></button>
             </div>
           </div>` : ''}
-         ${session.restDoneFlash ? `<p class="notice notice--go">${icon.flame2(18)} Bora! Hora da série ${currentSet + 1}</p>` : ''}
-         <button type="button" class="btn btn--primary" data-action="complete-set">${icon.check(22)} Concluir série ${currentSet + 1}</button>`;
+         ${session.restDoneFlash ? `<p class="notice notice--go">${icon.flame2(18)} Bora!</p>` : ''}
+         <button type="button" class="btn btn--primary" data-action="complete-set" aria-label="Concluir série ${currentSet + 1}">${icon.check(22)} Série ${currentSet + 1}</button>`;
 
     return `
     <section class="screen">
@@ -411,19 +421,21 @@ const views = {
         <button type="button" class="icon-btn" data-action="open-list" aria-label="Ver lista de exercícios">${icon.list(24)}</button>
       </div>
       <div>
-        <span class="eyebrow">${esc(lessonTitle(session.lesson).toUpperCase())} · ${level.name.toUpperCase()} · ${position} DE ${active}</span>
+        ${exDots(exIndex)}
         <h1 class="display exercise__title">${esc(ex.name)}</h1>
         <div class="tags"><span class="tag tag--lg">${icon.target(16)}${esc(ex.group)}</span><span class="tag tag--lg">${icon.repeat(16)}${item.sets}×${fmtReps(item.reps, ex)}</span><span class="tag tag--lg">${icon.clock(16)}${level.rest} s</span></div>
       </div>
       ${video}
-      <div class="mascot-row">${mascot(84)}<p class="bubble tip">${esc(ex.tip)}</p></div>
       <div class="ex-tools">
-        ${lastTime(item.id) ? `<span class="last">${icon.history(16)}<span><b>Última vez</b> ${esc(lastTime(item.id))}</span></span>` : `<span class="last">${icon.history(16)}<span>Primeira vez neste exercício</span></span>`}
-        ${(alternatives[item.id] || []).length && !sets.some((x) => x.done) ? `<button type="button" class="pill-btn" data-action="open-swap" data-i="${exIndex}">${icon.swap(16)} Trocar</button>` : ''}
+        ${lastSets(item.id) ? `<span class="tag tag--lg tag--last" title="Última vez">${icon.history(16)}${esc(lastSets(item.id))}</span>` : `<span class="tag tag--lg tag--new">${icon.flame2(16)}Novo</span>`}
+        <span class="ex-tools__gap"></span>
+        <button type="button" class="tool-btn ${showTip ? 'tool-btn--on' : ''}" data-action="toggle-tip" aria-pressed="${showTip}" aria-label="Dica de execução">💡</button>
+        ${(alternatives[item.id] || []).length && !sets.some((x) => x.done) ? `<button type="button" class="tool-btn" data-action="open-swap" data-i="${exIndex}" aria-label="Trocar exercício">${icon.swap(20)}</button>` : ''}
       </div>
+      ${showTip ? `<div class="mascot-row tip-row">${mascot(72)}<p class="bubble tip">${esc(ex.tip)}</p></div>` : ''}
       ${warmupBlock()}
       <div class="sets">
-        <div class="sets__head" aria-hidden="true"><span>SÉRIE</span><span class="th-icon">${icon.weight(14)}CARGA</span><span class="th-icon">${icon.repeat(14)}${ex.unit === 's' ? 'TEMPO' : 'REPS'}</span><span></span></div>
+        <div class="sets__head"><span aria-label="Série">#</span><span class="th-icon" aria-label="Carga">${icon.weight(16)}</span><span class="th-icon" aria-label="${ex.unit === 's' ? 'Tempo' : 'Repetições'}">${ex.unit === 's' ? icon.timer(16) : icon.repeat(16)}</span><span></span></div>
         <ol style="list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px">${rows}</ol>
       </div>
       <div class="spacer"></div>
@@ -508,15 +520,28 @@ const views = {
   perfil: () => perfilView()
 };
 
+// Bolinhas de progresso dos exercícios do dia (feito, atual, falta).
+function exDots(current) {
+  const dots = session.items.map((it, i) => {
+    const st = session.status[i];
+    if (st === 'skipped') return '';
+    const cls = st === 'done' ? 'on' : i === current ? 'now' : '';
+    return `<i class="${cls}"></i>`;
+  }).join('');
+  const total = session.status.filter((x) => x !== 'skipped').length;
+  const pos = session.status.slice(0, current).filter((x) => x !== 'skipped').length + 1;
+  return `<span class="ex-dots" role="img" aria-label="Exercício ${pos} de ${total}">${dots}</span>`;
+}
+
 function warmupBlock() {
   const w = session.warmup;
   if (!w || w.index !== session.exIndex || session.sets.some((x) => x.done)) return '';
   const ex = exercises[session.items[w.index].id];
   const rows = w.sets.map((st, i) => `<li><button type="button" class="warm ${st.done ? 'warm--done' : ''}" data-action="warmup" data-i="${i}" aria-pressed="${st.done}">
       <span class="warm__check">${st.done ? icon.check(14) : ''}</span>
-      <span>${fmtLoad(st.load, ex)} × ${st.reps}</span><small>${i === 0 ? 'bem leve' : 'quase lá'}</small></button></li>`).join('');
+      <span>${fmtLoad(st.load, ex)} × ${st.reps}</span></button></li>`).join('');
   return `<div class="warmup">
-    <span class="warmup__title">${icon.flame2(16)} Aquecimento <small>não conta XP</small></span>
+    <span class="warmup__title">${icon.flame2(16)} Aquecimento</span>
     <ul>${rows}</ul>
   </div>`;
 }
@@ -533,7 +558,7 @@ function swapSheet(i) {
     return `<li><button type="button" class="level swap-opt" data-action="do-swap" data-id="${id}">
       <span class="level__head"><span class="level__name" style="font-size:18px">${esc(alt.name)}</span>${id === original ? '<span class="tag">original</span>' : ''}</span>
       <span class="level__meta"><span class="tag">${icon.target(14)}${esc(alt.group)}</span><span class="tag">${icon.weight(14)}${fmtLoad(load, alt)}</span></span>
-      ${lastTime(id) ? `<span class="level__list">${icon.history(13)} Última vez ${esc(lastTime(id))}</span>` : ''}
+      ${lastSets(id) ? `<span class="level__meta"><span class="tag tag--ghost">${icon.history(13)}${esc(lastSets(id))}</span></span>` : ''}
     </button></li>`;
   }).join('');
   return `
@@ -543,7 +568,7 @@ function swapSheet(i) {
       <div>
         <span class="eyebrow">${icon.swap(14)} TROCAR EXERCÍCIO</span>
         <h2 class="display sheet__title" id="swap-title">${esc(ex.name)}</h2>
-        <span class="muted sheet__muscles">Mesmas ${item.sets} séries de ${fmtReps(item.reps, ex)}. Escolha um parecido:</span>
+        <span class="tags"><span class="tag">${icon.repeat(14)}${item.sets}×${fmtReps(item.reps, ex)}</span></span>
       </div>
       <button type="button" class="icon-btn" data-action="close-swap" aria-label="Fechar">${icon.close(24)}</button>
     </div>
@@ -564,7 +589,7 @@ function workoutList() {
     const state = s.status[i];
     const isCurrent = s.started && i === s.exIndex && state === 'pending';
     const doneSets = s.allSets[i].filter((x) => x.done).length;
-    const meta = `<span class="tag">${icon.repeat(14)}${item.sets}×${fmtReps(item.reps, ex)}</span><span class="tag">${icon.weight(14)}${fmtLoad(s.allSets[i][0].load, ex)}</span>`;
+    const meta = `<span class="tag">${icon.repeat(14)}${item.sets}×${fmtReps(item.reps, ex)}</span><span class="tag">${icon.weight(14)}${fmtLoad(s.allSets[i][0].load, ex)}</span>${lastSets(item.id) && state !== 'skipped' ? `<span class="tag tag--ghost" title="Última vez">${icon.history(13)}${esc(lastSets(item.id))}</span>` : ''}`;
     let badge = '';
     if (state === 'done') badge = `<span class="wl__badge wl__badge--done">${icon.check(14)} Feito</span>`;
     else if (state === 'skipped') badge = `<span class="wl__badge">${icon.pause(12)} Pulado</span>`;
@@ -582,39 +607,38 @@ function workoutList() {
     }
     return `<li class="wl__item wl__item--${state} ${isCurrent ? 'wl__item--current' : ''}">
       <span class="wl__num">${state === 'done' ? icon.check(16) : i + 1}</span>
-      <span class="wl__text"><span class="wl__name">${esc(ex.name)}</span><span class="wl__group">${esc(ex.group)}</span><span class="wl__meta">${meta}</span>${lastTime(item.id) && state !== 'skipped' ? `<span class="wl__last">${icon.history(13)} ${esc(lastTime(item.id))}</span>` : ''}${item.swappedFrom ? `<span class="wl__last">${icon.swap(13)} no lugar de ${esc(exercises[item.swappedFrom].name)}</span>` : ''}${badge}</span>
+      <span class="wl__text"><span class="wl__name">${esc(ex.name)}</span><span class="wl__meta">${meta}</span>${item.swappedFrom ? `<span class="wl__last">${icon.swap(13)} ${esc(exercises[item.swappedFrom].name)}</span>` : ''}${badge}</span>
       <span class="wl__actions">${actionsHtml}</span>
     </li>`;
   }).join('');
 
   let footer;
   if (!s.started) {
-    footer = `<button type="button" class="btn btn--primary" data-action="start-workout" ${pending ? '' : 'disabled'}>${pending ? `${icon.playLine(22)} Começar treino` : 'Inclua pelo menos 1 exercício'}</button>`;
+    footer = `<button type="button" class="btn btn--primary" data-action="start-workout" ${pending ? '' : 'disabled'}>${pending ? `${icon.playLine(22)} Começar` : 'Inclua 1 exercício'}</button>`;
   } else {
     const canGoOn = s.status[s.exIndex] === 'pending' || nextPending(s.exIndex) !== -1;
-    footer = `${canGoOn ? `<button type="button" class="btn btn--primary" data-action="back-to-workout">${icon.playLine(22)} Voltar ao treino</button>` : ''}
-      ${anySetDone() ? `<button type="button" class="btn ${canGoOn ? 'btn--ghost' : 'btn--primary'}" data-action="finish-now">${icon.flag(20)} Finalizar treino agora</button>` : ''}
-      <button type="button" class="btn btn--ghost btn--danger" data-action="quit">${icon.close(18)} Descartar treino</button>`;
+    footer = `${canGoOn ? `<button type="button" class="btn btn--primary" data-action="back-to-workout">${icon.playLine(22)} Continuar</button>` : ''}
+      ${anySetDone() ? `<button type="button" class="btn ${canGoOn ? 'btn--ghost' : 'btn--primary'}" data-action="finish-now">${icon.flag(20)} Finalizar agora</button>` : ''}
+      <button type="button" class="btn btn--ghost btn--danger" data-action="quit">${icon.close(18)} Descartar</button>`;
   }
 
   return `
   <section class="screen">
     <div class="topbar">
       <button type="button" class="icon-btn" data-action="leave" aria-label="Voltar ao início${s.started ? ' (o treino fica salvo)' : ''}">${s.started ? icon.back(24) : icon.close(24)}</button>
-      <span class="topbar__title">${s.started ? 'Exercícios do treino' : 'Resumo do treino'}</span>
+      <span class="topbar__title">${s.started ? 'Exercícios' : 'Resumo'}</span>
       ${s.started ? `<span class="xp-pill">${icon.bolt(18)}+${s.xp}</span>` : '<span></span>'}
     </div>
     <div>
-      <span class="eyebrow">${esc(s.level.name.toUpperCase())}</span>
       <h1 class="display exercise__title">${esc(lessonTitle(s.lesson))}</h1>
-      <span class="muted" style="font-weight:600">${esc(wk.muscles)}</span>
       <div class="tags">
-        <span class="tag tag--lg">${icon.dumbbell(16)}${plan.length} exercícios</span>
-        <span class="tag tag--lg">${icon.layers(16)}${st.sets} séries</span>
-        <span class="tag tag--lg">${icon.timer(16)}~${st.minutes} min</span>
+        <span class="tag tag--lg">${levelBars(s.level.id)}${esc(s.level.name)}</span>
+        <span class="tag tag--lg">${icon.dumbbell(16)}${plan.length}</span>
+        <span class="tag tag--lg">${icon.layers(16)}${st.sets}</span>
+        <span class="tag tag--lg">${icon.timer(16)}${st.minutes}′</span>
       </div>
     </div>
-    ${!s.started ? `<div class="mascot-row">${mascot(72)}<p class="bubble tip">Comece com 5 min de bike ou esteira leve. Máquina ocupada? Troque ou pule o exercício aqui, ou durante o treino pelo botão de lista.</p></div>` : ''}
+    ${!s.started ? `<div class="warm-hint" aria-label="Aqueça 5 minutos na bike ou esteira">🚴 <b>5′</b> <span>aquecimento</span></div>` : ''}
     <ol class="wl">${rows}</ol>
     <div class="spacer"></div>
     ${footer}
@@ -632,11 +656,9 @@ function levelSheet(lessonId) {
   const cards = levels.map((lv, i) => {
     const plan = wk[lv.id];
     const st = planStats(plan, lv);
-    const names = plan.map((it) => exercises[it.id].name).join(' · ');
     return `<li><a class="level level--${lv.id}" href="#/treino/${lesson.id}/${lv.id}">
-      <span class="level__head">${bars(i + 1)}<span class="level__name">${lv.name}</span><span class="level__time">${icon.timer(16)}~${st.minutes} min</span></span>
-      <span class="level__meta"><span class="tag">${icon.dumbbell(14)}${st.exercises} exercícios</span><span class="tag">${icon.layers(14)}${st.sets} séries</span><span class="tag">${icon.clock(14)}${lv.rest} s</span></span>
-      <span class="level__list">${esc(names)}</span>
+      <span class="level__head">${bars(i + 1)}<span class="level__name">${lv.name}</span><span class="level__time">${icon.timer(16)}${st.minutes}′</span></span>
+      <span class="level__meta"><span class="tag" aria-label="${st.exercises} exercícios">${icon.dumbbell(14)}${st.exercises}</span><span class="tag" aria-label="${st.sets} séries">${icon.layers(14)}${st.sets}</span><span class="tag" aria-label="Descanso ${lv.rest} segundos">${icon.clock(14)}${lv.rest}s</span></span>
     </a></li>`;
   }).join('');
 
@@ -647,11 +669,9 @@ function levelSheet(lessonId) {
       <div>
         <span class="eyebrow">${esc(unit.eyebrow.split(' · ')[0])}</span>
         <h2 class="display sheet__title" id="sheet-title">${esc(lessonTitle(lesson))}</h2>
-        <span class="muted sheet__muscles">${icon.target(16)} ${esc(wk.muscles)}</span>
       </div>
       <button type="button" class="icon-btn" data-action="close-picker" aria-label="Fechar">${icon.close(24)}</button>
     </div>
-    <h3 class="section-title">Escolha o nível de hoje</h3>
     <ul class="levels">${cards}</ul>
   </div>`;
 }
@@ -789,11 +809,11 @@ function perfilView() {
       </div>
     </div>
 
-    <div class="stat-grid">
-      <div class="stat">${icon.flame(22)}<b>${profile.streak}</b><small>sequência</small></div>
-      <div class="stat">${icon.trophy(22)}<b>${Math.max(profile.bestStreak || 0, profile.streak)}</b><small>recorde</small></div>
-      <div class="stat">${icon.dumbbell(22)}<b>${list.length}</b><small>treinos</small></div>
-      <div class="stat">${icon.freeze(22)}<b>${profile.freezes ?? 0}</b><small>congelam.</small></div>
+    <div class="pstat-grid">
+      <div class="pstat">${icon.flame(22)}<b>${profile.streak}</b><small>sequência</small></div>
+      <div class="pstat">${icon.trophy(22)}<b>${Math.max(profile.bestStreak || 0, profile.streak)}</b><small>recorde</small></div>
+      <div class="pstat">${icon.dumbbell(22)}<b>${list.length}</b><small>treinos</small></div>
+      <div class="pstat">${icon.freeze(22)}<b>${profile.freezes ?? 0}</b><small>congelam.</small></div>
     </div>
 
     <h2 class="section-title">${icon.calendar(18)} Esta semana</h2>
@@ -1163,6 +1183,13 @@ const actions = {
     unlockAudio();
     const st = session.warmup.sets[Number(el.dataset.i)];
     st.done = !st.done;
+    render();
+  },
+  'toggle-tip': () => {
+    const item = session.items[session.exIndex];
+    const cur = session.tipFor === session.exIndex ? session.showTip : !lastSets(item.id);
+    session.tipFor = session.exIndex;
+    session.showTip = !cur;
     render();
   },
   'open-swap': (el) => { session.swapFor = Number(el.dataset.i); render(); },

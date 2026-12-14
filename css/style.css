@@ -429,12 +429,34 @@ button.node { padding: 0; }
 .wl__badge--done { background: var(--green-l); color: var(--green-d); }
 .wl__badge--now { background: var(--green-d); color: #fff; }
 .wl__actions { flex: none; display: flex; flex-direction: column; gap: 6px; align-items: stretch; }
-.wl__btn {
-  min-height: 36px; padding: 0 12px; border-radius: 10px;
-  background: var(--card); border: 2px solid var(--line);
-  font: inherit; font-size: 14px; font-weight: 800; color: var(--muted); cursor: pointer;
+.wl__actions { flex-direction: row; }
+.wl__icon {
+  width: 44px; height: 44px; border-radius: 50%;
+  display: grid; place-items: center; padding: 0;
+  background: var(--card); border: 2px solid var(--line); border-bottom-width: 3px;
+  color: var(--muted); cursor: pointer;
 }
-.wl__btn--go { border-color: var(--green); color: var(--green-d); }
+.wl__icon:active { transform: translateY(1px); border-bottom-width: 2px; }
+.wl__icon--go { background: var(--green-d); border-color: var(--green-d); border-bottom-color: var(--green-dd); color: #fff; }
+.wl__group { font-size: 13px; font-weight: 700; color: var(--muted); }
+.wl__meta { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
+
+/* Etiquetas com ícone */
+.tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.tag {
+  display: inline-flex; align-items: center; gap: 4px; min-height: 0;
+  padding: 3px 8px; border-radius: 999px;
+  background: var(--locked); color: var(--ink);
+  font-size: 13px; font-weight: 700; line-height: 1.2; white-space: nowrap;
+}
+.tag svg { color: var(--green-d); flex: none; }
+.tag--lg { padding: 5px 10px; font-size: 14px; }
+.th-icon { display: inline-flex; align-items: center; gap: 4px; }
+.sheet__muscles { display: inline-flex; align-items: center; gap: 4px; }
+.sheet__muscles svg { flex: none; color: var(--green-d); }
+.level__time { display: inline-flex; align-items: center; gap: 4px; }
+.level__meta { display: flex; flex-wrap: wrap; gap: 6px; }
+.wl__badge svg { flex: none; }
 
 /* ---------- Escolha de nível (folha inferior) ---------- */
 

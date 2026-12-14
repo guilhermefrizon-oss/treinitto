@@ -41,6 +41,16 @@ const svg = (body, size = 24, extra = '') =>
 const icon = {
   back: (s) => svg('<path d="M15 18l-6-6 6-6"/>', s),
   close: (s) => svg('<path d="M6 6l12 12M18 6L6 18"/>', s),
+  playLine: (s) => svg('<path d="M7 4.5v15l12-7.5z" fill="currentColor"/>', s, 'stroke-width="2"'),
+  pause: (s) => svg('<rect x="6" y="5" width="4" height="14" rx="1" fill="currentColor"/><rect x="14" y="5" width="4" height="14" rx="1" fill="currentColor"/>', s, 'stroke-width="1.5"'),
+  undo: (s) => svg('<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>', s),
+  arrow: (s) => svg('<path d="M5 12h14M13 6l6 6-6 6"/>', s),
+  flag: (s) => svg('<path d="M5 21V4M5 4h12l-2 4 2 4H5"/>', s),
+  repeat: (s) => svg('<path d="M17 2l4 4-4 4"/><path d="M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4"/><path d="M21 13v2a3 3 0 0 1-3 3H3"/>', s),
+  weight: (s) => svg('<path d="M7 8h10l2 12H5z"/><circle cx="12" cy="5" r="2"/>', s),
+  timer: (s) => svg('<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M9 2h6"/>', s),
+  layers: (s) => svg('<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>', s),
+  target: (s) => svg('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1" fill="currentColor"/>', s),
   list: (s) => svg('<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>', s),
   check: (s = 16) => svg('<path d="M5 12l5 5 9-10"/>', s, 'stroke-width="4"'),
   dumbbell: (s) => svg('<path d="M6 7v10M3 9v6M18 7v10M21 9v6M6 12h12"/>', s),
@@ -213,8 +223,8 @@ const views = {
       </div>
       <div class="stack">
         <h2 class="section-title" id="dias">Quantos dias por semana?</h2>
-        <div class="chips" role="radiogroup" aria-labelledby="dias">
-          ${[2, 3, 4, 5, 6].map((n) => `<button type="button" class="chip" role="radio" aria-checked="${draft.days === n}" data-action="pick-days" data-n="${n}">${n}</button>`).join('')}
+        <div class="tags" role="radiogroup" aria-labelledby="dias">
+          ${[2, 3, 4, 5, 6].map((n) => `<button type="button" class="tag" role="radio" aria-checked="${draft.days === n}" data-action="pick-days" data-n="${n}">${n}</button>`).join('')}
         </div>
       </div>
       <div class="spacer"></div>
@@ -308,9 +318,9 @@ const views = {
     const isLast = nextPending(exIndex) === -1;
     const action = allDone
       ? `<p class="notice">${!ex.increment ? 'Perfetto! Exercício concluído.' : nextLoad(item, sets) > sets[0].load ? `Perfetto! Próximo treino: ${fmtLoad(nextLoad(item, sets), ex)} ↑` : `Quase lá! Mantenha ${fmtLoad(sets[0].load, ex)} no próximo treino`}</p>
-         <button type="button" class="btn btn--primary" data-action="next-exercise">${isLast ? 'Finalizar treino' : 'Próximo exercício'}</button>`
+         <button type="button" class="btn btn--primary" data-action="next-exercise">${isLast ? `${icon.flag(22)} Finalizar treino` : `Próximo exercício ${icon.arrow(22)}`}</button>`
       : `${session.restLeft > 0 ? `<div class="rest">${icon.clock(18)}<span>Descanso <span id="rest-time">${fmtTime(session.restLeft)}</span></span><button type="button" data-action="skip-rest">Pular</button></div>` : ''}
-         <button type="button" class="btn btn--primary" data-action="complete-set">Concluir série ${currentSet + 1}</button>`;
+         <button type="button" class="btn btn--primary" data-action="complete-set">${icon.check(22)} Concluir série ${currentSet + 1}</button>`;
 
     return `
     <section class="screen">
@@ -323,12 +333,12 @@ const views = {
       <div>
         <span class="eyebrow">${esc(lessonTitle(session.lesson).toUpperCase())} · ${level.name.toUpperCase()} · ${position} DE ${active}</span>
         <h1 class="display exercise__title">${esc(ex.name)}</h1>
-        <span class="muted" style="font-weight:600">${esc(ex.group)} · ${item.sets}×${fmtReps(item.reps, ex)}</span>
+        <div class="tags"><span class="tag tag--lg">${icon.target(16)}${esc(ex.group)}</span><span class="tag tag--lg">${icon.repeat(16)}${item.sets}×${fmtReps(item.reps, ex)}</span><span class="tag tag--lg">${icon.clock(16)}${level.rest} s</span></div>
       </div>
       ${video}
       <div class="mascot-row">${mascot(84)}<p class="bubble tip">${esc(ex.tip)}</p></div>
       <div class="sets">
-        <div class="sets__head" aria-hidden="true"><span>SÉRIE</span><span>CARGA</span><span>REPS</span><span></span></div>
+        <div class="sets__head" aria-hidden="true"><span>SÉRIE</span><span class="th-icon">${icon.weight(14)}CARGA</span><span class="th-icon">${icon.repeat(14)}${ex.unit === 's' ? 'TEMPO' : 'REPS'}</span><span></span></div>
         <ol style="list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px">${rows}</ol>
       </div>
       <div class="spacer"></div>
@@ -353,7 +363,7 @@ const views = {
         <ul>${lastResult.loads.map((l) => `<li><span>${esc(l.name)}</span><span>${fmtLoad(l.load, l.ex)}${l.up ? ' ↑' : ''}</span></li>`).join('')}</ul>
       </div>` : ''}
       <div class="spacer"></div>
-      <a class="btn btn--primary" href="#/trilha">Continuar</a>
+      <a class="btn btn--primary" href="#/trilha">Continuar ${icon.arrow(22)}</a>
     </section>`;
   },
 
@@ -417,33 +427,33 @@ function workoutList() {
     const state = s.status[i];
     const isCurrent = s.started && i === s.exIndex && state === 'pending';
     const doneSets = s.allSets[i].filter((x) => x.done).length;
-    const meta = `${item.sets}×${fmtReps(item.reps, ex)} · ${fmtLoad(s.allSets[i][0].load, ex)}`;
+    const meta = `<span class="tag">${icon.repeat(14)}${item.sets}×${fmtReps(item.reps, ex)}</span><span class="tag">${icon.weight(14)}${fmtLoad(s.allSets[i][0].load, ex)}</span>`;
     let badge = '';
     if (state === 'done') badge = `<span class="wl__badge wl__badge--done">${icon.check(14)} Feito</span>`;
-    else if (state === 'skipped') badge = `<span class="wl__badge">Pulado</span>`;
-    else if (isCurrent) badge = `<span class="wl__badge wl__badge--now">Agora</span>`;
+    else if (state === 'skipped') badge = `<span class="wl__badge">${icon.pause(12)} Pulado</span>`;
+    else if (isCurrent) badge = `<span class="wl__badge wl__badge--now">${icon.playLine(12)} Agora</span>`;
     else if (doneSets) badge = `<span class="wl__badge">${doneSets} de ${item.sets} séries</span>`;
 
     let actionsHtml = '';
-    if (state === 'skipped') actionsHtml = `<button type="button" class="wl__btn" data-action="toggle-skip" data-i="${i}">Incluir</button>`;
+    if (state === 'skipped') actionsHtml = `<button type="button" class="wl__icon" data-action="toggle-skip" data-i="${i}" aria-label="Incluir ${esc(ex.name)} de volta" title="Incluir de volta">${icon.undo(20)}</button>`;
     else if (state === 'pending') {
-      actionsHtml = `${s.started && !isCurrent ? `<button type="button" class="wl__btn wl__btn--go" data-action="go-exercise" data-i="${i}">Fazer agora</button>` : ''}
-        <button type="button" class="wl__btn" data-action="toggle-skip" data-i="${i}" aria-label="Pular ${esc(ex.name)}">Pular</button>`;
+      actionsHtml = `${s.started && !isCurrent ? `<button type="button" class="wl__icon wl__icon--go" data-action="go-exercise" data-i="${i}" aria-label="Fazer ${esc(ex.name)} agora" title="Fazer agora">${icon.playLine(20)}</button>` : ''}
+        <button type="button" class="wl__icon" data-action="toggle-skip" data-i="${i}" aria-label="Pular ${esc(ex.name)}" title="Pular">${icon.pause(20)}</button>`;
     }
     return `<li class="wl__item wl__item--${state} ${isCurrent ? 'wl__item--current' : ''}">
       <span class="wl__num">${state === 'done' ? icon.check(16) : i + 1}</span>
-      <span class="wl__text"><span class="wl__name">${esc(ex.name)}</span><span class="wl__meta">${esc(ex.group)} · ${meta}</span>${badge}</span>
+      <span class="wl__text"><span class="wl__name">${esc(ex.name)}</span><span class="wl__group">${esc(ex.group)}</span><span class="wl__meta">${meta}</span>${badge}</span>
       <span class="wl__actions">${actionsHtml}</span>
     </li>`;
   }).join('');
 
   let footer;
   if (!s.started) {
-    footer = `<button type="button" class="btn btn--primary" data-action="start-workout" ${pending ? '' : 'disabled'}>${pending ? `Começar treino` : 'Inclua pelo menos 1 exercício'}</button>`;
+    footer = `<button type="button" class="btn btn--primary" data-action="start-workout" ${pending ? '' : 'disabled'}>${pending ? `${icon.playLine(22)} Começar treino` : 'Inclua pelo menos 1 exercício'}</button>`;
   } else {
     const canGoOn = s.status[s.exIndex] === 'pending' || nextPending(s.exIndex) !== -1;
-    footer = `${canGoOn ? `<button type="button" class="btn btn--primary" data-action="back-to-workout">Voltar ao treino</button>` : ''}
-      ${anySetDone() ? `<button type="button" class="btn ${canGoOn ? 'btn--ghost' : 'btn--primary'}" data-action="finish-now">Finalizar treino agora</button>` : ''}`;
+    footer = `${canGoOn ? `<button type="button" class="btn btn--primary" data-action="back-to-workout">${icon.playLine(22)} Voltar ao treino</button>` : ''}
+      ${anySetDone() ? `<button type="button" class="btn ${canGoOn ? 'btn--ghost' : 'btn--primary'}" data-action="finish-now">${icon.flag(20)} Finalizar treino agora</button>` : ''}`;
   }
 
   return `
@@ -454,9 +464,14 @@ function workoutList() {
       ${s.started ? `<span class="xp-pill">${icon.bolt(18)}+${s.xp}</span>` : '<span></span>'}
     </div>
     <div>
-      <span class="eyebrow">${esc(s.level.name.toUpperCase())} · ${plan.length} EXERCÍCIOS · ~${st.minutes} MIN</span>
+      <span class="eyebrow">${esc(s.level.name.toUpperCase())}</span>
       <h1 class="display exercise__title">${esc(lessonTitle(s.lesson))}</h1>
       <span class="muted" style="font-weight:600">${esc(wk.muscles)}</span>
+      <div class="tags">
+        <span class="tag tag--lg">${icon.dumbbell(16)}${plan.length} exercícios</span>
+        <span class="tag tag--lg">${icon.layers(16)}${st.sets} séries</span>
+        <span class="tag tag--lg">${icon.timer(16)}~${st.minutes} min</span>
+      </div>
     </div>
     ${!s.started ? `<div class="mascot-row">${mascot(72)}<p class="bubble tip">Máquina ocupada ou algum incômodo? Pule o exercício aqui, ou durante o treino pelo botão de lista.</p></div>` : ''}
     <ol class="wl">${rows}</ol>
@@ -478,8 +493,8 @@ function levelSheet(lessonId) {
     const st = planStats(plan, lv);
     const names = plan.map((it) => exercises[it.id].name).join(' · ');
     return `<li><a class="level level--${lv.id}" href="#/treino/${lesson.id}/${lv.id}">
-      <span class="level__head">${bars(i + 1)}<span class="level__name">${lv.name}</span><span class="level__time">~${st.minutes} min</span></span>
-      <span class="level__meta">${st.exercises} exercícios · ${st.sets} séries · descanso ${lv.rest} s</span>
+      <span class="level__head">${bars(i + 1)}<span class="level__name">${lv.name}</span><span class="level__time">${icon.timer(16)}~${st.minutes} min</span></span>
+      <span class="level__meta"><span class="tag">${icon.dumbbell(14)}${st.exercises} exercícios</span><span class="tag">${icon.layers(14)}${st.sets} séries</span><span class="tag">${icon.clock(14)}${lv.rest} s</span></span>
       <span class="level__list">${esc(names)}</span>
     </a></li>`;
   }).join('');
@@ -491,7 +506,7 @@ function levelSheet(lessonId) {
       <div>
         <span class="eyebrow">${esc(unit.eyebrow.split(' · ')[0])}</span>
         <h2 class="display sheet__title" id="sheet-title">${esc(lessonTitle(lesson))}</h2>
-        <span class="muted sheet__muscles">${esc(wk.muscles)}</span>
+        <span class="muted sheet__muscles">${icon.target(16)} ${esc(wk.muscles)}</span>
       </div>
       <button type="button" class="icon-btn" data-action="close-picker" aria-label="Fechar">${icon.close(24)}</button>
     </div>

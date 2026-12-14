@@ -8,6 +8,7 @@ import { firebaseConfig, DEFAULT_LEAGUE_ID } from './firebase-config.js';
 const STORAGE_KEY = 'treinitto:profile';
 const HISTORY_KEY = 'treinitto:history';
 const HISTORY_MAX = 300;
+const SESSION_KEY = 'treinitto:session';
 const useFirebase = Boolean(firebaseConfig.apiKey);
 let fb = null;
 
@@ -67,6 +68,18 @@ export async function logWorkout(entry) {
     localStorage.setItem(HISTORY_KEY, JSON.stringify(list.slice(0, HISTORY_MAX)));
   } catch { /* modo privado */ }
   if (fb) await fb.logWorkout(entry);
+}
+
+// Treino em andamento: salvo no aparelho a cada toque, para sobreviver a recarregar a página,
+// trocar de app ou a tela bloquear. Não vai para o Firebase (é rascunho).
+export function saveSession(snapshot) {
+  try { localStorage.setItem(SESSION_KEY, JSON.stringify(snapshot)); } catch { /* modo privado */ }
+}
+export function loadSession() {
+  try { return JSON.parse(localStorage.getItem(SESSION_KEY)); } catch { return null; }
+}
+export function clearSession() {
+  try { localStorage.removeItem(SESSION_KEY); } catch { /* modo privado */ }
 }
 
 export async function getWorkouts() {

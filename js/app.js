@@ -728,9 +728,46 @@ function parseRoute() {
   return { name: name || (profile.goal ? 'trilha' : 'boas-vindas'), param, extra };
 }
 
+// Foto do treino em andamento (só dados, sem funções) para salvar no aparelho.
+function persistSession() {
+  if (!session) return;
+  const { lesson, level, swapFor, restDoneFlash, ...rest } = session;
+  data.saveSession({ ...rest, lessonId: lesson.id, levelId: level.id, savedAt: Date.now() });
+}
+
+function restoreSession() {
+  const snap = data.loadSession();
+  if (!snap || Date.now() - snap.savedAt > 12 * 3600 * 1000) { data.clearSession(); return; }
+  const base = newSession(snap.lessonId, snap.levelId);
+  if (!base) { data.clearSession(); return; }
+  const { lessonId, levelId, savedAt, ...rest } = snap;
+  session = { ...base, ...rest, swapFor: null, restDoneFlash: false };
+  session.sets = session.allSets[session.exIndex];
+  // Descanso que estava rodando continua de onde parou (se ainda não acabou).
+  const left = session.restEnd ? Math.ceil((session.restEnd - Date.now()) / 1000) : 0;
+  session.restLeft = 0;
+  if (left > 0 && session.sets.some((x) => !x.done)) startRest(left);
+}
+
+// Mantém a tela acesa durante o treino (quando o navegador permite).
+let wakeLock = null;
+async function keepAwake(on) {
+  try {
+    if (on && !wakeLock && 'wakeLock' in navigator && document.visibilityState === 'visible') {
+      wakeLock = await navigator.wakeLock.request('screen');
+      wakeLock.addEventListener('release', () => { wakeLock = null; });
+    } else if (!on && wakeLock) {
+      await wakeLock.release();
+      wakeLock = null;
+    }
+  } catch { wakeLock = null; }
+}
+
 function render() {
   const { name } = parseRoute();
   $app.innerHTML = (views[name] || views.trilha)();
+  persistSession();
+  keepAwake(Boolean(session?.started) && name === 'treino');
   const sheet = $app.querySelector('.sheet');
   if (sheet) sheet.focus({ preventScroll: true });
 }
@@ -809,7 +846,7 @@ function restAlert() {
 function stopRest() {
   clearInterval(restInterval);
   restInterval = null;
-  if (session) session.restLeft = 0;
+  if (session) { session.restLeft = 0; session.restEnd = null; }
 }
 
 // ---------- Ações ----------
@@ -873,6 +910,7 @@ const actions = {
     startRest(left);
     const t = document.getElementById('rest-time');
     if (t) t.textContent = fmtTime(left);
+    persistSession();
   },
   warmup: (el) => {
     unlockAudio();
@@ -929,6 +967,7 @@ const actions = {
   quit: () => {
     if (anySetDone() && !confirm('Sair do treino? O progresso deste treino não será salvo.')) return;
     session = null;
+    data.clearSession();
     stopRest();
     go('trilha');
   }
@@ -971,6 +1010,7 @@ async function finishLesson() {
   };
 
   session = null;
+  data.clearSession();
   await data.saveProfile(profile);
   const minutes = s.startedAt ? Math.max(1, Math.round((Date.now() - s.startedAt) / 60000)) : null;
   await data.logWorkout({
@@ -998,8 +1038,19 @@ async function boot() {
   profile = await data.getProfile();
   refreshWeekAndStreak();
   if (profile.goal) draft = { goal: profile.goal, days: profile.daysPerWeek || 4 };
+  restoreSession();
   window.addEventListener('hashchange', onRoute);
-  onRoute();
+  // Treino em andamento? Volta direto para ele.
+  if (session && parseRoute().name !== 'treino') location.hash = `#/treino/${session.lesson.id}/${session.level.id}`;
+  else onRoute();
+  // Ao voltar para o app (trocou de aba, desbloqueou a tela): salva, retoma o descanso e a tela acesa.
+  document.addEventListener('visibilitychange', () => {
+    if (!session) return;
+    if (document.visibilityState === 'hidden') { persistSession(); return; }
+    if (session.restEnd && restInterval) tickRest();
+    if (parseRoute().name === 'treino') keepAwake(session.started);
+  });
+  window.addEventListener('pagehide', persistSession);
 }
 
 boot().catch((err) => {

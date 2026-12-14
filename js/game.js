@@ -222,7 +222,7 @@ export function missedDays(fromIso, toIso, days) {
 // ---------- Conquistas ----------
 const volumeOf = (w, exercises) => (w.results || []).reduce((t, r) => {
   const ex = exercises[r.exerciseId];
-  return t + (r.sets || []).reduce((a, x) => a + x.load * (ex?.unit === 's' ? 0 : x.reps) * (ex?.perSide ? 2 : 1), 0);
+  return t + (r.sets || []).reduce((a, x) => a + x.load * (ex?.unit ? 0 : x.reps) * (ex?.perSide ? 2 : 1), 0);
 }, 0);
 
 const weekKey = (isoDate) => { const d = new Date(`${isoDate}T12:00:00`); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return iso(d); };

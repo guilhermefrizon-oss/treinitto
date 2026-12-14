@@ -3,7 +3,7 @@
 //   #/boas-vindas  #/objetivo  #/trilha  #/treino/<lição>  #/concluido  #/liga
 // ==========================================================
 
-import { unitAt, lessonById, exercises, workouts, levels, goals, rules, alternatives } from './content.js';
+import { unitAt, lessonById, exercises, workouts, levels, goals, rules, alternatives, prescribe, GOAL_RX } from './content.js';
 import { levelInfo, mascotSvg, avatarSvg, stagePreset, STAGES, WEEKDAYS, defaultDays, missedDays, achievements, AVATAR_CATS, AVATAR_ITEMS, DEFAULT_AVATAR, itemOf, isFree } from './game.js';
 import * as data from './data.js';
 
@@ -24,7 +24,14 @@ let audioCtx = null;                        // som do fim do descanso
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmtNum = (n) => Number(n).toLocaleString('pt-BR');
 const fmtLoad = (kg, ex) => (kg ? `${fmtNum(kg)} kg${ex?.perSide ? ' cada' : ''}` : 'Peso do corpo');
-const fmtReps = (n, ex) => (ex?.unit === 's' ? `${n} s` : `${n}`);
+const fmtReps = (n, ex) => (ex?.unit === 's' ? `${n} s` : ex?.unit === 'min' ? `${n} min` : `${n}`);
+// Alvo do exercício: faixa "8–12", tempo "30–45 s" ou "15 min".
+const fmtTarget = (item, ex) => {
+  const r = item.repMin === item.repMax ? `${item.repMin}` : `${item.repMin}–${item.repMax}`;
+  return ex?.unit === 's' ? `${r} s` : ex?.unit === 'min' ? `${r} min` : r;
+};
+// Sessões salvas antes da faixa de repetições tinham só "reps".
+const normItem = (it) => (it.repMin === undefined ? { ...it, repMin: it.reps, repMax: it.reps, rest: it.rest ?? 90 } : it);
 const fmtDate = (iso) => { const [y, m, d] = iso.split('-'); return `${d}/${m}`; };
 const weekday = (iso) => new Date(`${iso}T12:00:00`).toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', '');
 // "30 kg × 10 · 10 · 9" (mesma carga) ou "30×10 · 32,5×8" (cargas diferentes)
@@ -192,7 +199,8 @@ function applyStreak() {
 // A carga é guardada por exercício, então vale em qualquer nível e em qualquer dia em que ele aparecer.
 function nextLoad(item, sets) {
   const ex = exercises[item.id];
-  const hitAll = sets.length === item.sets && sets.every((s) => s.done && s.reps >= item.reps);
+  // Faixa de repetições: só sobe a carga quando TODAS as séries chegaram no topo da faixa.
+  const hitAll = sets.length === item.sets && sets.every((s) => s.done && s.reps >= item.repMax);
   return hitAll ? sets[0].load + ex.increment : sets[0].load;
 }
 
@@ -201,17 +209,19 @@ const lessonTitle = (lesson) => {
   const wk = workoutOf(lesson);
   return /^[A-D]$/.test(wk.letter) ? `Treino ${wk.letter} · ${wk.title}` : wk.title;
 };
-const planStats = (plan, level) => {
-  const sets = plan.reduce((n, i) => n + i.sets, 0);
-  const minutes = Math.max(10, Math.round((sets * (rules.secondsPerSet + level.rest)) / 60 / 5) * 5);
-  return { exercises: plan.length, sets, minutes };
+// Duração estimada: cada série (execução + descanso do exercício) + minutos de cardio.
+const planStats = (plan) => {
+  const sets = plan.filter((i) => i.id !== 'cardio').reduce((n, i) => n + i.sets, 0);
+  const secs = plan.reduce((t, i) => t + (i.id === 'cardio' ? i.repMin * 60 : i.sets * (rules.secondsPerSet + (i.rest ?? 90))), 0);
+  return { exercises: plan.length, sets, minutes: Math.max(10, Math.round(secs / 60 / 5) * 5) };
 };
+const planFor = (lesson, levelId) => prescribe(workoutOf(lesson)[levelId], profile.goal || 'massa', levelId);
 
 function newSession(lessonId, levelId) {
   const lesson = lessonById(lessonId);
   const level = levels.find((lv) => lv.id === levelId) || levels[1];
   if (!lesson) return null;
-  const items = workoutOf(lesson)[level.id].map((it) => ({ ...it }));
+  const items = planFor(lesson, level.id);
   const allSets = items.map(buildSets);
   return {
     lesson,
@@ -270,7 +280,14 @@ function goToExercise(i) {
 function buildSets(item) {
   const ex = exercises[item.id];
   const load = profile.loads[item.id] ?? ex.startLoad;
-  return Array.from({ length: item.sets }, () => ({ load, reps: item.reps, done: false }));
+  // Repetições iniciais: as da última vez (se a carga é a mesma), senão o começo da faixa.
+  const last = profile.lastSets?.[item.id];
+  const sameLoad = last?.sets?.[0]?.load === load && ex.unit !== 's' && ex.unit !== 'min';
+  return Array.from({ length: item.sets }, (_, i) => ({
+    load,
+    reps: sameLoad && last.sets[i] ? Math.min(item.repMax, Math.max(item.repMin, last.sets[i].reps)) : item.repMin,
+    done: false
+  }));
 }
 
 // ---------- Telas ----------
@@ -455,7 +472,7 @@ const views = {
       <div>
         ${exDots(exIndex)}
         <h1 class="display exercise__title">${esc(ex.name)}</h1>
-        <div class="tags"><span class="tag tag--lg">${icon.target(16)}${esc(ex.group)}</span><span class="tag tag--lg">${icon.repeat(16)}${item.sets}×${fmtReps(item.reps, ex)}</span><span class="tag tag--lg">${icon.clock(16)}${level.rest} s</span></div>
+        <div class="tags"><span class="tag tag--lg">${icon.target(16)}${esc(ex.group)}</span><span class="tag tag--lg">${icon.repeat(16)}${item.sets}×${fmtTarget(item, ex)}</span>${item.rest ? `<span class="tag tag--lg">${icon.clock(16)}${item.rest} s</span>` : ''}</div>
       </div>
       ${video}
       <div class="ex-tools">
@@ -568,7 +585,7 @@ function calibCard(item, ex) {
       <button type="button" class="round-btn" data-action="calib" data-d="${ex.increment}" aria-label="Mais ${fmtNum(ex.increment)} kg">${icon.plus(20)}</button>
       <button type="button" class="round-btn" data-action="calib" data-d="${big}" aria-label="Mais ${fmtNum(big)} kg">${icon.plus(16)}<small>${fmtNum(big)}</small></button>
     </div>
-    <span class="tags" style="justify-content:center;margin-top:0"><span class="tag">${icon.repeat(14)}${item.sets}×${fmtReps(item.reps, ex)}</span></span>
+    <span class="tags" style="justify-content:center;margin-top:0"><span class="tag">${icon.repeat(14)}${item.sets}×${fmtTarget(item, ex)}</span></span>
   </div>`;
 }
 
@@ -620,7 +637,7 @@ function swapSheet(i) {
       <div>
         <span class="eyebrow">${icon.swap(14)} TROCAR EXERCÍCIO</span>
         <h2 class="display sheet__title" id="swap-title">${esc(ex.name)}</h2>
-        <span class="tags"><span class="tag">${icon.repeat(14)}${item.sets}×${fmtReps(item.reps, ex)}</span></span>
+        <span class="tags"><span class="tag">${icon.repeat(14)}${item.sets}×${fmtTarget(item, ex)}</span></span>
       </div>
       <button type="button" class="icon-btn" data-action="close-swap" aria-label="Fechar">${icon.close(24)}</button>
     </div>
@@ -633,7 +650,7 @@ function workoutList() {
   const s = session;
   const wk = workoutOf(s.lesson);
   const plan = s.items.filter((_, i) => s.status[i] !== 'skipped');
-  const st = planStats(plan, s.level);
+  const st = planStats(plan);
   const pending = s.status.filter((x) => x === 'pending').length;
 
   const rows = s.items.map((item, i) => {
@@ -641,7 +658,7 @@ function workoutList() {
     const state = s.status[i];
     const isCurrent = s.started && i === s.exIndex && state === 'pending';
     const doneSets = s.allSets[i].filter((x) => x.done).length;
-    const meta = `<span class="tag">${icon.repeat(14)}${item.sets}×${fmtReps(item.reps, ex)}</span><span class="tag">${icon.weight(14)}${isNewLoad(item.id) ? '?' : fmtLoad(s.allSets[i][0].load, ex)}</span>${lastSets(item.id) && state !== 'skipped' ? `<span class="tag tag--ghost" title="Última vez">${icon.history(13)}${esc(lastSets(item.id))}</span>` : ''}`;
+    const meta = `<span class="tag">${icon.repeat(14)}${item.sets}×${fmtTarget(item, ex)}</span>${ex.increment ? `<span class="tag">${icon.weight(14)}${isNewLoad(item.id) ? '?' : fmtLoad(s.allSets[i][0].load, ex)}</span>` : ''}${lastSets(item.id) && state !== 'skipped' ? `<span class="tag tag--ghost" title="Última vez">${icon.history(13)}${esc(lastSets(item.id))}</span>` : ''}`;
     let badge = '';
     if (state === 'done') badge = `<span class="wl__badge wl__badge--done">${icon.check(14)} Feito</span>`;
     else if (state === 'skipped') badge = `<span class="wl__badge">${icon.pause(12)} Pulado</span>`;
@@ -705,12 +722,13 @@ function levelSheet(lessonId) {
   const unit = unitAt(lesson.unit);
   const bars = (n) => `<span class="level__bars" aria-hidden="true">${[1, 2, 3].map((b) => `<i class="${b <= n ? 'on' : ''}"></i>`).join('')}</span>`;
 
+  const rx = GOAL_RX[profile.goal] || GOAL_RX.massa;
   const cards = levels.map((lv, i) => {
-    const plan = wk[lv.id];
-    const st = planStats(plan, lv);
+    const plan = planFor(lesson, lv.id);
+    const st = planStats(plan);
     return `<li><a class="level level--${lv.id}" href="#/treino/${lesson.id}/${lv.id}">
       <span class="level__head">${bars(i + 1)}<span class="level__name">${lv.name}</span><span class="level__time">${icon.timer(16)}${st.minutes}′</span></span>
-      <span class="level__meta"><span class="tag" aria-label="${st.exercises} exercícios">${icon.dumbbell(14)}${st.exercises}</span><span class="tag" aria-label="${st.sets} séries">${icon.layers(14)}${st.sets}</span><span class="tag" aria-label="Descanso ${lv.rest} segundos">${icon.clock(14)}${lv.rest}s</span></span>
+      <span class="level__meta"><span class="tag" aria-label="${st.exercises} exercícios">${icon.dumbbell(14)}${st.exercises}</span><span class="tag" aria-label="${st.sets} séries">${icon.layers(14)}${st.sets}</span><span class="tag" aria-label="Repetições ${rx.compound.reps.join(' a ')}">${icon.repeat(14)}${rx.compound.reps.join('–')}</span></span>
     </a></li>`;
   }).join('');
 
@@ -740,7 +758,7 @@ function treinosView() {
   const levelName = (id) => levels.find((l) => l.id === id)?.name || '';
   const volume = (w) => (w.results || []).reduce((t, r) => {
     const ex = exercises[r.exerciseId];
-    return t + (r.sets || []).reduce((a, x) => a + x.load * (ex?.unit === 's' ? 0 : x.reps) * (ex?.perSide ? 2 : 1), 0);
+    return t + (r.sets || []).reduce((a, x) => a + x.load * (ex?.unit ? 0 : x.reps) * (ex?.perSide ? 2 : 1), 0);
   }, 0);
 
   // Evolução: primeira carga registrada × carga atual, por exercício.
@@ -1149,6 +1167,7 @@ function restoreSession() {
   if (!base) { data.clearSession(); return; }
   const { lessonId, levelId, savedAt, onWorkout, ...rest } = snap;
   session = { ...base, ...rest, swapFor: null, restDoneFlash: false };
+  session.items = session.items.map(normItem);
   session.sets = session.allSets[session.exIndex];
   // Descanso que estava rodando continua de onde parou (se ainda não acabou).
   const left = session.restEnd ? Math.ceil((session.restEnd - Date.now()) / 1000) : 0;
@@ -1211,7 +1230,7 @@ async function onRoute() {
 // ---------- Descanso ----------
 
 // O descanso conta pelo relógio (hora de término), então não atrasa se o navegador pausar o timer.
-function startRest(seconds = session.level.rest) {
+function startRest(seconds = session.items[session.exIndex]?.rest ?? 90) {
   clearInterval(restInterval);
   session.restEnd = Date.now() + seconds * 1000;
   session.restLeft = seconds;
@@ -1371,7 +1390,7 @@ const actions = {
 
   reps: (el) => {
     const set = session.sets.find((s) => !s.done);
-    const step = exercises[session.items[session.exIndex].id].unit === 's' ? 5 : 1;
+    const step = exercises[session.items[session.exIndex].id].unit === 's' ? 5 : 1;   // segundos de 5 em 5; min e reps de 1 em 1
     set.reps = Math.max(0, set.reps + step * Number(el.dataset.d));
     render();
   },
@@ -1388,7 +1407,7 @@ const actions = {
     if (navigator.vibrate) navigator.vibrate(finished ? [60, 40, 120] : 30);
     if (!finished) beep(990, 0.07);
     else setTimeout(() => celebrateExercise(), 250);
-    if (session.sets.some((s) => !s.done)) startRest(); else stopRest();
+    if (session.sets.some((s) => !s.done) && session.items[session.exIndex].rest) startRest(); else stopRest();
     render();
   },
 
@@ -1450,7 +1469,9 @@ const actions = {
     const i = session.swapFor;
     const old = session.items[i];
     const original = old.swappedFrom || old.id;
-    const next = { ...old, id: el.dataset.id };
+    // Recalcula faixa e descanso para o tipo do exercício novo (composto/isolado), mantendo as séries.
+    const rx = prescribe([{ id: el.dataset.id, sets: old.sets, fixed: old.repMin }], profile.goal || 'massa', session.level.id)[0];
+    const next = { ...old, id: el.dataset.id, repMin: rx.repMin, repMax: rx.repMax, rest: rx.rest };
     if (next.id === original) delete next.swappedFrom; else next.swappedFrom = original;
     session.items[i] = next;
     session.allSets[i] = buildSets(next);

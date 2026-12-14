@@ -36,6 +36,8 @@ export const exercises = {
     'Pés um pouco à frente da barra. Desça controlando até a coxa ficar paralela ao chão.'),
   'hack-machine': ex('Hack machine', 'Quadríceps e glúteos', 40, 10,
     'Costas e ombros bem apoiados. Desça devagar e suba sem travar os joelhos.'),
+  'elevacao-pelvica': ex('Elevação pélvica', 'Glúteos', 30, 5,
+    'Costas apoiadas no banco, barra no quadril. Suba até o corpo ficar reto e aperte o glúteo 1 segundo no alto.'),
   'cadeira-flexora': ex('Cadeira flexora', 'Posterior de coxa', 25, 5,
     'Ajuste o rolo acima do calcanhar. Puxe até o fim e volte devagar.'),
   'panturrilha-sentado': ex('Panturrilha sentado', 'Panturrilha', 20, 5,
@@ -117,8 +119,23 @@ export const exercises = {
   'elevacao-pernas': ex('Elevação de pernas', 'Abdômen', 0, 0,
     'Deitado, mãos sob o quadril. Suba as pernas sem tirar a lombar do chão.'),
   'prancha': ex('Prancha', 'Abdômen', 0, 0,
-    'Cotovelos embaixo dos ombros, corpo em linha reta. Contraia abdômen e glúteos.', { unit: 's' })
+    'Cotovelos embaixo dos ombros, corpo em linha reta. Contraia abdômen e glúteos.', { unit: 's' }),
+
+  // ---------- Cardio (só no objetivo emagrecimento) ----------
+  'cardio': ex('Cardio na esteira ou bike', 'Condicionamento', 0, 0,
+    'Ritmo em que dá para falar frases curtas, mas não cantar. Termine suado, não exausto.', { unit: 'min' })
 };
+
+// Tipo de cada exercício: define repetições e descanso de acordo com o objetivo.
+// compound = multiarticular (mais carga, mais descanso) · isolation = isolado · core = abdômen/peso do corpo.
+const COMPOUND = ['agachamento-livre', 'leg-press', 'afundo-halteres', 'stiff-halteres', 'agachamento-smith', 'hack-machine',
+  'elevacao-pelvica', 'supino-reto', 'supino-maquina', 'supino-inclinado-halteres', 'supino-reto-halteres', 'flexao',
+  'puxada-frente', 'remada-baixa', 'remada-curvada', 'remada-unilateral', 'remada-maquina', 'barra-fixa-graviton',
+  'desenvolvimento-halteres', 'desenvolvimento-maquina'];
+const CORE = ['abdominal-supra', 'abdominal-maquina', 'elevacao-pernas', 'prancha', 'triceps-banco'];
+for (const [id, e] of Object.entries(exercises)) {
+  e.kind = id === 'cardio' ? 'cardio' : COMPOUND.includes(id) ? 'compound' : CORE.includes(id) ? 'core' : 'isolation';
+}
 
 // Vídeos de execução no YouTube (ID = o que vem depois de "v="). Para trocar um vídeo, mude só o ID.
 const videos = {
@@ -166,6 +183,7 @@ const videos = {
   'abdominal-maquina': '_g6RCj4cq4I',
   'elevacao-pernas': 'oq4Xb_xI618',
   'prancha': 'OnVIGDpnMow',
+  'elevacao-pelvica': 'np35bxrQqRI',
 };
 for (const [id, yt] of Object.entries(videos)) if (exercises[id]) exercises[id].youtubeId = yt;
 
@@ -210,58 +228,100 @@ export const alternatives = {
   'elevacao-lateral-polia': ['elevacao-lateral'],
   'abdominal-supra': ['abdominal-maquina', 'elevacao-pernas'],
   'abdominal-maquina': ['abdominal-supra', 'elevacao-pernas'],
-  'elevacao-pernas': ['abdominal-supra', 'abdominal-maquina']
+  'elevacao-pernas': ['abdominal-supra', 'abdominal-maquina'],
+  'elevacao-pelvica': ['stiff-halteres', 'afundo-halteres']
 };
 
-// [id do exercício, séries, repetições (ou segundos)]
-const w = (...items) => items.map(([id, sets, reps]) => ({ id, sets, reps }));
+// [id do exercício, séries, (opcional) repetições/segundos fixos — só para core]
+// As repetições e o descanso vêm do objetivo da pessoa (ver GOAL_RX e prescribe()).
+const w = (...items) => items.map(([id, sets, fixed]) => ({ id, sets, ...(fixed ? { fixed } : {}) }));
 
 export const levels = [
-  { id: 'leve', name: 'Leve', desc: 'Máquinas e menos volume. Bom para começar ou dia corrido.', rest: 75 },
-  { id: 'normal', name: 'Normal', desc: 'O treino completo do dia.', rest: 90 },
-  { id: 'puxado', name: 'Puxado', desc: 'Mais exercícios e séries. Para quem já tem base.', rest: 120 }
+  { id: 'leve', name: 'Leve', desc: 'Máquinas e menos volume. Bom para começar ou dia corrido.' },
+  { id: 'normal', name: 'Normal', desc: 'O treino completo do dia.' },
+  { id: 'puxado', name: 'Puxado', desc: 'Mais volume, até ~20 séries. Para quem já tem base.' }
 ];
 
+// Volume por sessão: Leve ~12–15 séries · Normal ~16–19 · Puxado ~20–21 (acima disso o ganho cai e o cansaço sobe).
+// Cada músculo grande recebe ~9–12 séries por semana já no Leve/Normal.
 export const workouts = {
   A: {
     letter: 'A', title: 'Pernas', muscles: 'Quadríceps, posterior, glúteos e panturrilha',
-    leve: w(['leg-press', 3, 12], ['cadeira-extensora', 3, 12], ['mesa-flexora', 3, 12], ['panturrilha-pe', 3, 15]),
-    normal: w(['agachamento-livre', 3, 10], ['leg-press', 3, 12], ['cadeira-extensora', 3, 12], ['mesa-flexora', 3, 12], ['stiff-halteres', 3, 10], ['panturrilha-pe', 3, 15]),
-    puxado: w(['agachamento-livre', 4, 8], ['leg-press', 4, 10], ['afundo-halteres', 3, 10], ['cadeira-extensora', 4, 12], ['mesa-flexora', 4, 12], ['stiff-halteres', 4, 10], ['panturrilha-pe', 4, 15])
+    leve: w(['leg-press', 3], ['elevacao-pelvica', 3], ['cadeira-extensora', 3], ['mesa-flexora', 3], ['panturrilha-pe', 3]),
+    normal: w(['agachamento-livre', 3], ['leg-press', 3], ['elevacao-pelvica', 3], ['cadeira-extensora', 3], ['mesa-flexora', 3], ['panturrilha-pe', 3]),
+    puxado: w(['agachamento-livre', 3], ['leg-press', 3], ['elevacao-pelvica', 3], ['stiff-halteres', 3], ['cadeira-extensora', 3], ['mesa-flexora', 3], ['panturrilha-pe', 3])
   },
   B: {
     letter: 'B', title: 'Peito e tríceps', muscles: 'Peito, tríceps e um pouco de ombro',
-    leve: w(['supino-maquina', 3, 12], ['crucifixo-maquina', 3, 12], ['triceps-polia', 3, 12], ['triceps-banco', 3, 10]),
-    normal: w(['supino-reto', 3, 10], ['supino-inclinado-halteres', 3, 10], ['crucifixo-maquina', 3, 12], ['triceps-polia', 3, 12], ['triceps-frances', 3, 10]),
-    puxado: w(['supino-reto', 4, 8], ['supino-inclinado-halteres', 4, 10], ['crossover', 3, 12], ['crucifixo-maquina', 3, 12], ['triceps-polia', 4, 10], ['triceps-frances', 3, 10], ['triceps-banco', 3, 12])
+    leve: w(['supino-maquina', 3], ['supino-inclinado-halteres', 3], ['crucifixo-maquina', 3], ['triceps-polia', 3]),
+    normal: w(['supino-reto', 4], ['supino-inclinado-halteres', 3], ['crucifixo-maquina', 3], ['triceps-polia', 3], ['triceps-frances', 3]),
+    puxado: w(['supino-reto', 4], ['supino-inclinado-halteres', 4], ['crossover', 3], ['crucifixo-maquina', 3], ['triceps-polia', 3], ['triceps-frances', 3])
   },
   C: {
     letter: 'C', title: 'Costas e bíceps', muscles: 'Dorsais, meio das costas, bíceps e antebraço',
-    leve: w(['puxada-frente', 3, 12], ['remada-baixa', 3, 12], ['rosca-direta', 3, 12], ['rosca-martelo', 3, 10]),
-    normal: w(['puxada-frente', 3, 10], ['remada-baixa', 3, 10], ['remada-unilateral', 3, 10], ['rosca-direta', 3, 10], ['rosca-martelo', 3, 10]),
-    puxado: w(['puxada-frente', 4, 8], ['remada-curvada', 4, 8], ['remada-baixa', 3, 10], ['remada-unilateral', 3, 10], ['pulldown', 3, 12], ['rosca-direta', 4, 10], ['rosca-alternada', 3, 10])
+    leve: w(['puxada-frente', 3], ['remada-baixa', 3], ['remada-maquina', 3], ['rosca-direta', 3]),
+    normal: w(['puxada-frente', 4], ['remada-baixa', 3], ['remada-unilateral', 3], ['rosca-direta', 3], ['rosca-martelo', 3]),
+    puxado: w(['puxada-frente', 4], ['remada-curvada', 4], ['remada-baixa', 3], ['pulldown', 3], ['rosca-direta', 3], ['rosca-martelo', 3])
   },
   D: {
     letter: 'D', title: 'Ombro e abdômen', muscles: 'Ombros, trapézio e core',
-    leve: w(['desenvolvimento-maquina', 3, 12], ['elevacao-lateral', 3, 12], ['abdominal-supra', 3, 15], ['prancha', 3, 30]),
-    normal: w(['desenvolvimento-halteres', 3, 10], ['elevacao-lateral', 3, 12], ['crucifixo-inverso', 3, 12], ['encolhimento', 3, 12], ['abdominal-supra', 3, 15], ['prancha', 3, 30]),
-    puxado: w(['desenvolvimento-halteres', 4, 8], ['elevacao-lateral', 4, 12], ['elevacao-frontal', 3, 10], ['crucifixo-inverso', 3, 12], ['encolhimento', 4, 12], ['abdominal-maquina', 3, 12], ['elevacao-pernas', 3, 12], ['prancha', 3, 45])
+    leve: w(['desenvolvimento-maquina', 3], ['elevacao-lateral', 3], ['crucifixo-inverso', 3], ['abdominal-supra', 3], ['prancha', 3, 30]),
+    normal: w(['desenvolvimento-halteres', 3], ['elevacao-lateral', 4], ['crucifixo-inverso', 3], ['encolhimento', 3], ['abdominal-supra', 3], ['prancha', 3, 30]),
+    puxado: w(['desenvolvimento-halteres', 4], ['elevacao-lateral', 4], ['crucifixo-inverso', 3], ['encolhimento', 3], ['abdominal-maquina', 3], ['elevacao-pernas', 3])
   },
   // Baú bônus: treino curto de core, entre uma volta do ABCD e outra.
   BAU: {
     letter: '+', title: 'Baú bônus · Core', muscles: 'Abdômen e estabilidade',
-    leve: w(['abdominal-supra', 2, 15], ['prancha', 2, 30]),
-    normal: w(['abdominal-supra', 3, 15], ['elevacao-pernas', 3, 12], ['prancha', 3, 30]),
-    puxado: w(['abdominal-maquina', 3, 12], ['elevacao-pernas', 3, 15], ['abdominal-supra', 3, 20], ['prancha', 3, 45])
+    leve: w(['abdominal-supra', 2], ['prancha', 2, 30]),
+    normal: w(['abdominal-supra', 3], ['elevacao-pernas', 3], ['prancha', 3, 30]),
+    puxado: w(['abdominal-maquina', 3], ['elevacao-pernas', 3], ['abdominal-supra', 3], ['prancha', 3, 45])
   },
-  // Desafio final: corpo todo, um exercício principal de cada grupo.
+  // Desafio: corpo todo, um exercício principal de cada grupo.
   DESAFIO: {
     letter: '★', title: 'Desafio · Corpo todo', muscles: 'Um exercício principal de cada grupo',
-    leve: w(['leg-press', 3, 12], ['supino-maquina', 3, 12], ['puxada-frente', 3, 12], ['desenvolvimento-maquina', 3, 12]),
-    normal: w(['agachamento-livre', 3, 10], ['supino-reto', 3, 10], ['remada-baixa', 3, 10], ['desenvolvimento-halteres', 3, 10], ['rosca-direta', 3, 10], ['triceps-polia', 3, 12]),
-    puxado: w(['agachamento-livre', 4, 8], ['supino-reto', 4, 8], ['remada-curvada', 4, 8], ['desenvolvimento-halteres', 4, 8], ['stiff-halteres', 3, 10], ['rosca-direta', 3, 10], ['triceps-polia', 3, 12])
+    leve: w(['leg-press', 3], ['supino-maquina', 3], ['puxada-frente', 3], ['desenvolvimento-maquina', 3]),
+    normal: w(['agachamento-livre', 3], ['supino-reto', 3], ['remada-baixa', 3], ['desenvolvimento-halteres', 3], ['rosca-direta', 3], ['triceps-polia', 3]),
+    puxado: w(['agachamento-livre', 4], ['supino-reto', 4], ['remada-curvada', 4], ['desenvolvimento-halteres', 3], ['stiff-halteres', 3], ['elevacao-pelvica', 3])
   }
 };
+
+// ---------- Prescrição por objetivo ----------
+// reps = [mín, máx] (faixa) · rest = descanso em segundos · por tipo de exercício.
+export const GOAL_RX = {
+  massa: {
+    compound: { reps: [8, 12], rest: 120 }, isolation: { reps: [10, 15], rest: 75 }, core: { reps: [12, 20], rest: 45 }
+  },
+  forca: {
+    compound: { reps: [4, 6], rest: 180, sets: +1, maxSets: 5 }, isolation: { reps: [8, 12], rest: 90, sets: -1, minSets: 2 }, core: { reps: [10, 15], rest: 60 }
+  },
+  gordura: {
+    compound: { reps: [10, 15], rest: 75 }, isolation: { reps: [12, 15], rest: 45 }, core: { reps: [15, 20], rest: 30 },
+    cardio: { leve: 10, normal: 15, puxado: 20 }
+  },
+  habito: {
+    compound: { reps: [10, 12], rest: 90, maxSets: 3 }, isolation: { reps: [12, 15], rest: 60, maxSets: 3 }, core: { reps: [12, 15], rest: 45, maxSets: 3 },
+    maxExercises: 5
+  }
+};
+
+// Monta o treino do dia já personalizado: séries, faixa de repetições e descanso de cada exercício.
+export function prescribe(plan, goalId = 'massa', levelId = 'normal') {
+  const rx = GOAL_RX[goalId] || GOAL_RX.massa;
+  let items = plan.map((it) => {
+    const e = exercises[it.id];
+    const r = rx[e.kind] || rx.isolation;
+    let sets = it.sets + (r.sets || 0);
+    if (r.maxSets) sets = Math.min(sets, r.maxSets);
+    if (r.minSets) sets = Math.max(sets, r.minSets);
+    const timed = e.unit === 's';
+    // Prancha/tempo: segundos fixos (mais 15 s no emagrecimento). Demais: faixa do objetivo.
+    const [repMin, repMax] = timed ? [it.fixed, it.fixed + (goalId === 'gordura' ? 15 : 0)] : r.reps;
+    return { id: it.id, sets, repMin, repMax, rest: r.rest };
+  });
+  if (rx.maxExercises) items = items.slice(0, rx.maxExercises);
+  if (rx.cardio) items.push({ id: 'cardio', sets: 1, repMin: rx.cardio[levelId], repMax: rx.cardio[levelId], rest: 0 });
+  return items;
+}
 
 // Trilha infinita: cada unidade é uma volta completa do ABCD + um nó especial.
 // As unidades são geradas sob demanda (unitAt(n)), então a trilha nunca acaba:

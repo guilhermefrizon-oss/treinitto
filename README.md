@@ -74,6 +74,21 @@ Na primeira vez de um exercício com carga, o app pergunta *"Com quanto você fa
 - **Personalizar** (Perfil → 🎨): anilhas, rosto, olhos, bigode, cabeça e pescoço. Itens grátis, comprados com moedas ou liberados por nível (faixa no 3, medalha no 5, anilhas douradas no 7, coroa no 9). Ao evoluir de fase, o Treinitto já veste o item novo.
 - Catálogo e desenho em `js/game.js` (`AVATAR_ITEMS` e `avatarSvg`). Para criar um item, acrescente na lista e desenhe a camada correspondente.
 
+## Treino personalizado pelo objetivo (js/content.js → GOAL_RX e prescribe)
+
+Cada exercício é **composto** (multiarticular), **isolado** ou **core**. O objetivo define faixa de repetições, descanso e séries:
+
+| Objetivo | Compostos | Isolados | Extra |
+|---|---|---|---|
+| Hipertrofia | 8–12 · 2 min | 10–15 · 75 s | — |
+| Força | 4–6 · 3 min · +1 série | 8–12 · 90 s · −1 série | — |
+| Emagrecimento | 10–15 · 75 s | 12–15 · 45 s | cardio no fim (10/15/20 min) |
+| Hábito | 10–12 · 90 s | 12–15 · 60 s | máx. 5 exercícios e 3 séries |
+
+**Progressão:** a carga só sobe quando **todas** as séries chegam no topo da faixa (ex.: 12, 12, 12 em 3×8–12). As repetições começam onde você parou da última vez.
+
+**Volume:** Leve ~12–15 séries, Normal ~16–19, Puxado até ~21 por sessão; cada músculo grande recebe ~9–12 séries por semana. Elevação pélvica entrou no treino de pernas (glúteo).
+
 ## Trilha e treinos (js/content.js)
 
 Divisão **ABCD**, igual para todos:
@@ -85,9 +100,9 @@ Divisão **ABCD**, igual para todos:
 
 **A trilha é infinita:** cada unidade é uma volta do ABCD mais um nó especial (**Baú bônus** de core; a cada 3 unidades, o **Desafio de corpo todo**). As unidades são geradas sob demanda por `unitAt(n)` em `js/content.js`, com nomes em rodízio (Base, Constância, Progressão, Força…; depois *Base II*…). A tela mostra só a unidade anterior, a atual e a próxima, e abre já rolada no treino da vez. **Todos os treinos ficam abertos:** o da vez aparece em destaque (COMEÇAR), mas a pessoa pode tocar em qualquer outro e fazer na ordem que quiser. Ao tocar num círculo, escolhe o nível do dia:
 
-- **Leve:** 4 exercícios, mais máquinas, 3 séries, descanso de 75 s
-- **Normal:** 5 a 6 exercícios, 3 séries, descanso de 90 s
-- **Puxado:** 7 a 8 exercícios, 3 a 4 séries, descanso de 120 s
+- **Leve:** 4–5 exercícios, mais máquinas
+- **Normal:** 5–6 exercícios, o treino completo
+- **Puxado:** 6–7 exercícios, até ~21 séries
 
 Depois de escolher o nível, abre o **resumo do treino** com todos os exercícios: dá para pular qualquer um antes de começar. Durante o treino, o botão de lista (canto superior direito) reabre essa lista para pular, incluir de volta, fazer outro exercício antes (máquina ocupada) ou finalizar o treino antes da hora. A carga só sobe quando todas as séries do exercício foram feitas com todas as repetições.
 

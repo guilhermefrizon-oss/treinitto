@@ -4,12 +4,13 @@
 // ==========================================================
 
 import { units, exercises, workouts, levels, goals, rules, alternatives } from './content.js';
+import { levelInfo, mascotSvg, STAGES, WEEKDAYS, defaultDays, missedDays, achievements } from './game.js';
 import * as data from './data.js';
 
 const $app = document.getElementById('app');
 
 let profile = null;
-let draft = { goal: 'massa', days: 4 };   // escolhas do onboarding
+let draft = { goal: 'massa', trainingDays: [1, 2, 4, 5] };   // escolhas do onboarding
 let session = null;                         // treino em andamento
 let lastResult = null;                      // dados da tela de conclusão
 let league = null;
@@ -90,7 +91,10 @@ const icon = {
   play: (s = 22) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="#fff"/></svg>`
 };
 
-const mascot = (w) => `<img class="mascot" src="assets/treinitto.svg" width="${w}" height="${w / 2}" alt="">`;
+// O Treinitto evolui com o nível (faixa, medalha, anilhas douradas, coroa).
+const stageNow = () => (profile ? levelInfo(profile.xp).stage : 1);
+const mascot = (w, stage = stageNow()) => mascotSvg(stage, w);
+const trainingDays = () => (profile.trainingDays?.length ? profile.trainingDays : defaultDays(profile.daysPerWeek || 4));
 
 const bottomNav = (active) => {
   const item = (route, label, ic) =>
@@ -127,25 +131,31 @@ const currentLessonIndex = () => {
 function refreshWeekAndStreak() {
   // Zera o XP semanal na virada da semana (segunda-feira).
   const ws = weekStart();
-  if (profile.weekStart !== ws) { profile.weekStart = ws; profile.weeklyXp = 0; }
+  if (profile.weekStart !== ws) {
+    // Semana nova: zera o XP semanal e devolve 1 congelamento (máximo 2).
+    if (profile.weekStart) profile.freezes = Math.min(2, (profile.freezes ?? 0) + 1);
+    profile.weekStart = ws;
+    profile.weeklyXp = 0;
+  }
+  if (!profile.trainingDays?.length) profile.trainingDays = defaultDays(profile.daysPerWeek || 4);
 
-  // Sequência perdida? (mais de 1 dia sem treino e sem congelamento disponível)
+  // Sequência = treinos sem faltar em dia marcado. Folga não quebra.
+  // Cada dia marcado perdido gasta 1 congelamento; sem congelamento, a sequência zera.
   if (profile.lastWorkoutDate) {
-    const gap = daysBetween(profile.lastWorkoutDate, today());
-    if (gap > 2 || (gap === 2 && profile.freezes === 0)) profile.streak = 0;
+    const missed = missedDays(profile.lastWorkoutDate, today(), trainingDays());
+    if (missed > (profile.freezes ?? 0)) profile.streak = 0;
   }
 }
 
 function applyStreak() {
   const t = today();
   if (!profile.lastWorkoutDate) { profile.streak = 1; }
-  else {
-    const gap = daysBetween(profile.lastWorkoutDate, t);
-    if (gap === 0) { /* já treinou hoje: mantém */ }
-    else if (gap === 1) profile.streak += 1;
-    else if (gap === 2 && profile.freezes > 0) { profile.freezes -= 1; profile.streak += 1; }
+  else if (profile.lastWorkoutDate !== t) {
+    const missed = missedDays(profile.lastWorkoutDate, t, trainingDays());
+    if (missed <= (profile.freezes ?? 0)) { profile.freezes -= missed; profile.streak += 1; }
     else profile.streak = 1;
   }
+  profile.bestStreak = Math.max(profile.bestStreak || 0, profile.streak);
   profile.lastWorkoutDate = t;
 }
 
@@ -274,10 +284,9 @@ const views = {
           </button>`).join('')}
       </div>
       <div class="stack">
-        <h2 class="section-title" id="dias">Quantos dias por semana?</h2>
-        <div class="tags" role="radiogroup" aria-labelledby="dias">
-          ${[2, 3, 4, 5, 6].map((n) => `<button type="button" class="tag" role="radio" aria-checked="${draft.days === n}" data-action="pick-days" data-n="${n}">${n}</button>`).join('')}
-        </div>
+        <h2 class="section-title" id="dias">Em quais dias você treina?</h2>
+        ${dayPicker(draft.trainingDays, 'dias')}
+        <p class="muted" style="font-size:14px;font-weight:600">${draft.trainingDays.length} dias por semana. Nos outros, é folga: não quebra sua sequência.</p>
       </div>
       <div class="spacer"></div>
       <button type="button" class="btn btn--primary" data-action="save-onboarding">Continuar</button>
@@ -366,13 +375,15 @@ const views = {
         ? `<span class="stepper"><button type="button" data-action="reps" data-d="-1" aria-label="${ex.unit === 's' ? 'Menos segundos' : 'Menos repetições'}">−</button><span>${fmtReps(s.reps, ex)}</span><button type="button" data-action="reps" data-d="1" aria-label="${ex.unit === 's' ? 'Mais segundos' : 'Mais repetições'}">+</button></span>`
         : `<span>${fmtReps(s.reps, ex)}</span>`;
       const lastDone = s.done && (i === currentSet - 1 || (allDone && i === sets.length - 1));
-      const circle = `<span class="set__check">${s.done ? icon.check() : ''}</span>`;
+      const burst = session.popSet === i ? `<span class="burst" aria-hidden="true">${'<i></i>'.repeat(8)}</span>` : '';
+      const circle = `<span class="set__check">${s.done ? icon.check() : ''}${burst}</span>`;
       const check = i === currentSet
         ? `<button type="button" class="set__tap" data-action="complete-set" aria-label="Concluir série ${i + 1}">${circle}</button>`
         : lastDone
           ? `<button type="button" class="set__tap" data-action="undo-set" aria-label="Desfazer série ${i + 1}">${circle}</button>`
           : `<span class="set__tap" aria-hidden="true">${circle}</span>`;
-      return `<li class="set ${cls}"><span>${i + 1}</span>${load}${reps}${check}</li>`;
+      const pop = session.popSet === i;
+      return `<li class="set ${cls} ${pop ? 'set--pop' : ''}"><span>${i + 1}</span>${load}${reps}${check}${pop ? `<span class="xp-float" aria-hidden="true">+${rules.xpPerSet} XP</span>` : ''}</li>`;
     }).join('');
 
     const isLast = nextPending(exIndex) === -1;
@@ -426,13 +437,21 @@ const views = {
     return `
     <section class="screen done">
       <div class="spacer"></div>
-      <img class="mascot" src="assets/treinitto.svg" width="220" height="110" alt="">
+      <div class="done__mascot">${mascot(220)}</div>
       <h1 class="display">Perfetto!</h1>
       <p class="muted" style="font-weight:700">${esc(lastResult.title)} concluído${lastResult.skipped ? ` · ${lastResult.skipped} ${lastResult.skipped > 1 ? 'exercícios ficaram de fora' : 'exercício ficou de fora'}` : ''}</p>
       <div class="done__cards">
         <div class="done__card"><strong style="color:var(--gold-text)">+${lastResult.xp}</strong><span>XP</span></div>
-        <div class="done__card"><strong style="color:var(--orange-text)">${lastResult.streak}</strong><span>DIAS SEGUIDOS</span></div>
+        <div class="done__card"><strong style="color:var(--orange-text)">${lastResult.streak}</strong><span>NA SEQUÊNCIA</span></div>
       </div>
+      ${lastResult.levelUp ? `<div class="levelup" role="status">
+        <span class="levelup__badge">${lastResult.levelUp.level}</span>
+        <span><b>Subiu para o nível ${lastResult.levelUp.level}!</b><small>Agora você é ${esc(lastResult.levelUp.title)}${lastResult.levelUp.evolved ? ` · o Treinitto evoluiu para <b>${esc(lastResult.levelUp.stageName)}</b>` : ''}</small></span>
+      </div>` : ''}
+      ${lastResult.newBadges?.length ? `<div class="newbadges" role="status">
+        <h2 class="section-title">${lastResult.newBadges.length > 1 ? 'Novas conquistas' : 'Nova conquista'}</h2>
+        <ul>${lastResult.newBadges.map((b) => `<li><span class="badge__emoji" aria-hidden="true">${b.emoji}</span><span><b>${esc(b.name)}</b><small>${esc(b.desc)}</small></span></li>`).join('')}</ul>
+      </div>` : ''}
       ${lastResult.loads.length ? `<div class="done__loads">
         <h2 class="section-title">Cargas do próximo treino</h2>
         <ul>${lastResult.loads.map((l) => `<li><span>${esc(l.name)}</span><span>${fmtLoad(l.load, l.ex)}${l.up ? ' ↑' : ''}</span></li>`).join('')}</ul>
@@ -486,7 +505,7 @@ const views = {
 
   // Telas ainda não desenhadas
   treinos: () => treinosView(),
-  perfil: () => placeholder('perfil', 'Perfil', `Modo de dados: ${data.mode() === 'firebase' ? 'Firebase' : 'local (sem Firebase)'}.`)
+  perfil: () => perfilView()
 };
 
 function warmupBlock() {
@@ -642,7 +661,8 @@ function treinosView() {
   const list = history || [];
   const ws = weekStart();
   const thisWeek = new Set(list.filter((w) => w.date >= ws).map((w) => w.date)).size;   // dias treinados
-  const goal = profile.daysPerWeek || 4;
+  const goal = trainingDays().length;
+  const weekDates = new Set(list.filter((w) => w.date >= ws).map((w) => w.date));
   const next = allLessons()[currentLessonIndex()];
   const muscleOf = (w) => (w.title || '').split(' · ')[1] || w.title || 'Treino';
   const levelName = (id) => levels.find((l) => l.id === id)?.name || '';
@@ -661,7 +681,6 @@ function treinosView() {
     .map((id) => ({ id, from: first[id], to: profile.loads[id] ?? first[id] }))
     .sort((a, b) => (b.to - b.from) - (a.to - a.from));
 
-  const dots = Array.from({ length: goal }, (_, i) => `<i class="${i < thisWeek ? 'on' : ''}"></i>`).join('');
 
   const items = list.map((w) => {
     const v = volume(w);
@@ -694,12 +713,12 @@ function treinosView() {
       <div>
         <span class="eyebrow">${icon.calendar(14)} ESTA SEMANA</span>
         <span class="week-card__num">${thisWeek} de ${goal} dias</span>
-        <span class="week-dots" aria-hidden="true">${dots}</span>
+        ${weekStrip(weekDates)}
       </div>
       <div class="week-card__stats">
-        <span>${icon.flame(18)} <b>${profile.streak}</b> ${profile.streak === 1 ? 'dia seguido' : 'dias seguidos'}</span>
+        <span>${icon.flame(18)} <b>${profile.streak}</b> na sequência</span>
         <span>${icon.bolt(18)} <b>${fmtNum(profile.xp)}</b> XP</span>
-        <span>${icon.dumbbell(18)} <b>${list.length}</b> treinos</span>
+        <span>${icon.dumbbell(18)} <b>${list.length}</b> ${list.length === 1 ? 'treino' : 'treinos'}</span>
       </div>
     </div>
 
@@ -726,6 +745,135 @@ function treinosView() {
   </section>`;
 }
 
+// Perfil: nível, evolução do Treinitto, conquistas e ajustes.
+function perfilView() {
+  const lv = levelInfo(profile.xp);
+  const list = history || [];
+  const badges = achievements(profile, list, exercises);
+  const got = badges.filter((b) => b.done).length;
+  const ws = weekStart();
+  const weekDates = new Set(list.filter((w) => w.date >= ws).map((w) => w.date));
+  const weights = profile.weights || [];
+  const lastW = weights[weights.length - 1];
+  const firstW = weights[0];
+  const goal = goals.find((g) => g.id === profile.goal);
+
+  const stages = STAGES.map((st, i) => {
+    const unlocked = lv.stage >= i + 1;
+    return `<li class="evo-stage ${unlocked ? '' : 'evo-stage--locked'} ${lv.stage === i + 1 ? 'evo-stage--now' : ''}">
+      ${mascotSvg(i + 1, 84, { locked: !unlocked, className: 'evo-stage__img' })}
+      <b>${unlocked ? esc(st.name) : '???'}</b>
+      <small>${unlocked ? esc(st.desc) : `Nível ${st.level}`}</small>
+    </li>`;
+  }).join('');
+
+  const badgeItems = badges.map((b) => `<li class="badge ${b.done ? 'badge--done' : ''}" title="${esc(b.desc)}">
+      <span class="badge__emoji" aria-hidden="true">${b.done ? b.emoji : '🔒'}</span>
+      <b>${esc(b.name)}</b>
+      <small>${b.done ? esc(b.desc) : `${fmtNum(b.cur)} / ${fmtNum(b.goal)}`}</small>
+      ${b.done ? '' : `<span class="badge__bar"><i style="width:${Math.round((b.cur / b.goal) * 100)}%"></i></span>`}
+    </li>`).join('');
+
+  return `<section class="screen screen--nav">
+    <div class="hero">
+      <div class="hero__mascot">${mascot(200, lv.stage)}</div>
+      <span class="eyebrow">${esc(STAGES[lv.stage - 1].name.toUpperCase())}</span>
+      <h1 class="display hero__name">${esc(profile.name || 'Você')}</h1>
+      <div class="lvl">
+        <span class="lvl__badge" aria-hidden="true">${lv.level}</span>
+        <div class="lvl__info">
+          <span class="lvl__title">Nível ${lv.level} · ${esc(lv.title)}</span>
+          <span class="lvl__bar" role="progressbar" aria-label="Progresso do nível" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${lv.pct}"><i style="width:${lv.pct}%"></i></span>
+          <small>${lv.to ? `${fmtNum(profile.xp)} / ${fmtNum(lv.to)} XP · faltam ${fmtNum(lv.to - profile.xp)} para ${esc(lv.nextTitle)}` : `${fmtNum(profile.xp)} XP · nível máximo!`}</small>
+        </div>
+      </div>
+    </div>
+
+    <div class="stat-grid">
+      <div class="stat">${icon.flame(22)}<b>${profile.streak}</b><small>sequência</small></div>
+      <div class="stat">${icon.trophy(22)}<b>${Math.max(profile.bestStreak || 0, profile.streak)}</b><small>recorde</small></div>
+      <div class="stat">${icon.dumbbell(22)}<b>${list.length}</b><small>treinos</small></div>
+      <div class="stat">${icon.freeze(22)}<b>${profile.freezes ?? 0}</b><small>congelam.</small></div>
+    </div>
+
+    <h2 class="section-title">${icon.calendar(18)} Esta semana</h2>
+    ${weekStrip(weekDates)}
+
+    <h2 class="section-title">${icon.trend(18)} Evolução do Treinitto</h2>
+    <ol class="evo-path">${stages}</ol>
+
+    <h2 class="section-title">${icon.trophy(18)} Conquistas <span class="muted" style="font-size:14px;margin-left:auto">${got} de ${badges.length}</span></h2>
+    <ul class="badges">${badgeItems}</ul>
+
+    <h2 class="section-title">${icon.target(18)} Seus ajustes</h2>
+    <div class="settings">
+      <label class="field"><span>Seu nome (aparece na liga)</span>
+        <input type="text" maxlength="24" value="${esc(profile.name === 'Você' ? '' : profile.name || '')}" placeholder="Você" data-change="name" autocomplete="nickname"></label>
+
+      <div class="field"><span id="pf-dias">Dias de treino</span>
+        ${dayPicker(trainingDays(), 'pf-dias', 'profile')}
+        <small>${trainingDays().length} dias por semana · folga não quebra a sequência</small></div>
+
+      <div class="field"><span id="pf-obj">Objetivo</span>
+        <div class="seg" role="radiogroup" aria-labelledby="pf-obj">
+          ${goals.map((g) => `<button type="button" role="radio" aria-checked="${profile.goal === g.id}" data-action="set-goal" data-id="${g.id}">${esc(g.short)}</button>`).join('')}
+        </div>
+        ${goal ? `<small>${esc(goal.desc)}</small>` : ''}</div>
+
+      <div class="field"><span>Peso corporal</span>
+        <div class="weight-row">
+          <input type="number" inputmode="decimal" step="0.1" min="30" max="300" placeholder="${lastW ? fmtNum(lastW.kg) : 'Ex.: 78,5'}" id="weight-input" aria-label="Peso em kg">
+          <button type="button" class="pill-btn" data-action="add-weight">${icon.plus(16)} Registrar</button>
+        </div>
+        ${lastW ? `<small>Último: <b>${fmtNum(lastW.kg)} kg</b> em ${fmtDate(lastW.date)}${firstW && weights.length > 1 ? ` · ${lastW.kg - firstW.kg > 0 ? '+' : ''}${fmtNum(Math.round((lastW.kg - firstW.kg) * 10) / 10)} kg desde ${fmtDate(firstW.date)}` : ''}</small>${weightChart(weights)}` : '<small>Registre de vez em quando para ver a evolução.</small>'}</div>
+    </div>
+
+    <p class="muted" style="font-size:13px;text-align:center">Dados ${data.mode() === 'firebase' ? 'na nuvem (Firebase)' : 'salvos neste aparelho'}</p>
+    <div class="spacer"></div>
+    ${bottomNav('perfil')}
+  </section>`;
+}
+
+// Mini gráfico de linha do peso (últimos registros).
+function weightChart(weights) {
+  const pts = weights.slice(-12);
+  if (pts.length < 2) return '';
+  const w = 300, h = 70, pad = 6;
+  const ys = pts.map((p) => p.kg);
+  const min = Math.min(...ys), max = Math.max(...ys), span = max - min || 1;
+  const xy = pts.map((p, i) => [pad + (i * (w - pad * 2)) / (pts.length - 1), h - pad - ((p.kg - min) / span) * (h - pad * 2)]);
+  const d = xy.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`).join(' ');
+  return `<svg class="weight-chart" viewBox="0 0 ${w} ${h}" role="img" aria-label="Evolução do peso: de ${fmtNum(ys[0])} para ${fmtNum(ys[ys.length - 1])} kg">
+    <path d="${d}" fill="none" stroke="var(--green-d)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    ${xy.map(([x, y]) => `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.5" fill="var(--green-d)"/>`).join('')}
+  </svg>`;
+}
+
+// Seletor de dias da semana (botões S T Q Q S S D).
+function dayPicker(selected, labelId, target = 'draft') {
+  return `<div class="days" role="group" aria-labelledby="${labelId}">
+    ${WEEKDAYS.map((w) => `<button type="button" class="day" aria-pressed="${selected.includes(w.d)}" data-action="toggle-day" data-d="${w.d}" data-target="${target}" aria-label="${w.name}"><span>${w.name.slice(0, 3)}</span></button>`).join('')}
+  </div>`;
+}
+
+// Faixa da semana atual: treinou (✓), dia marcado, folga e hoje.
+function weekStrip(doneDates) {
+  const ws = weekStart();
+  const days = trainingDays();
+  const t = today();
+  return `<ol class="week" aria-label="Semana atual">
+    ${WEEKDAYS.map((w, i) => {
+      const d = new Date(`${ws}T12:00:00`); d.setDate(d.getDate() + i);
+      const iso = d.toLocaleDateString('sv-SE');
+      const done = doneDates.has(iso);
+      const planned = days.includes(w.d);
+      const cls = done ? 'week__day--done' : planned ? (iso < t ? 'week__day--missed' : 'week__day--planned') : 'week__day--rest';
+      const label = `${w.name}: ${done ? 'treinou' : planned ? (iso < t ? 'não treinou' : 'dia de treino') : 'folga'}`;
+      return `<li class="week__day ${cls} ${iso === t ? 'week__day--today' : ''}" aria-label="${label}"><span class="week__dot">${done ? icon.check(14) : planned ? '' : '·'}</span><small>${w.short}</small></li>`;
+    }).join('')}
+  </ol>`;
+}
+
 function placeholder(route, title, text) {
   return `<section class="screen screen--nav">
     <h1 class="display" style="font-size:28px">${title}</h1>
@@ -742,10 +890,66 @@ function parseRoute() {
   return { name: name || (profile.goal ? 'trilha' : 'boas-vindas'), param, extra };
 }
 
+// ---------- Animações ----------
+
+const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const CONFETTI_COLORS = ['#1F9D55', '#D63A2A', '#F2B705', '#3A8FD9', '#FFFFFF', '#E8731A'];
+
+// Chuva de confete por cima de tudo (fica fora do #app para não sumir quando a tela re-renderiza).
+function confetti(count = 60) {
+  if (reducedMotion()) return;
+  const layer = document.createElement('div');
+  layer.className = 'confetti';
+  layer.setAttribute('aria-hidden', 'true');
+  layer.innerHTML = Array.from({ length: count }, () => {
+    const x = Math.random() * 100;
+    const dx = (Math.random() - 0.5) * 60;
+    const r = Math.round(Math.random() * 720 - 360);
+    const delay = Math.random() * 0.25;
+    const dur = 1.4 + Math.random() * 1.1;
+    const c = CONFETTI_COLORS[Math.floor(Math.random() * CONFETTI_COLORS.length)];
+    const shape = Math.random() > 0.5 ? '50%' : '2px';
+    return `<i style="--x:${x}vw;--dx:${dx}vw;--r:${r}deg;--c:${c};--d:${delay}s;--t:${dur}s;--br:${shape}"></i>`;
+  }).join('');
+  document.body.appendChild(layer);
+  setTimeout(() => layer.remove(), 3000);
+}
+
+// Exercício concluído: Treinitto pulando, XP e confete. Some sozinho ou com um toque.
+function celebrateExercise() {
+  if (!session) return;
+  const item = session.items[session.exIndex];
+  const ex = exercises[item.id];
+  const sets = session.sets;
+  const xp = sets.filter((x) => x.done).length * rules.xpPerSet;
+  const next = ex.increment ? nextLoad(item, sets) : null;
+  const up = next !== null && next > sets[0].load;
+  const remaining = session.status.filter((st, i) => st === 'pending' && i !== session.exIndex).length;
+
+  document.querySelector('.party')?.remove();
+  const el = document.createElement('div');
+  el.className = 'party';
+  el.setAttribute('role', 'status');
+  el.innerHTML = `<div class="party__card">
+      <div class="party__mascot">${mascot(170)}</div>
+      <b class="party__title">Perfetto!</b>
+      <span class="party__sub">${esc(ex.name)} concluído</span>
+      <span class="party__xp">${icon.bolt(22)} +${xp} XP</span>
+      ${up ? `<span class="party__up">${icon.trend(16)} Próximo treino: ${fmtLoad(next, ex)}</span>` : ''}
+      <small>${remaining ? `Faltam ${remaining} ${remaining > 1 ? 'exercícios' : 'exercício'}` : 'Último exercício do dia!'} · toque para continuar</small>
+    </div>`;
+  el.addEventListener('click', () => el.remove());
+  document.body.appendChild(el);
+  confetti(70);
+  beep(660, 0.12, 0); beep(880, 0.12, 0.12); beep(1175, 0.28, 0.24);
+  setTimeout(() => el.classList.add('party--out'), 2300);
+  setTimeout(() => el.remove(), 2700);
+}
+
 // Foto do treino em andamento (só dados, sem funções) para salvar no aparelho.
 function persistSession() {
   if (!session) return;
-  const { lesson, level, swapFor, restDoneFlash, ...rest } = session;
+  const { lesson, level, swapFor, restDoneFlash, popSet, ...rest } = session;
   data.saveSession({ ...rest, lessonId: lesson.id, levelId: level.id, onWorkout: parseRoute().name === 'treino', savedAt: Date.now() });
 }
 
@@ -781,6 +985,7 @@ async function keepAwake(on) {
 function render() {
   const { name } = parseRoute();
   $app.innerHTML = (views[name] || views.trilha)();
+  if (session) session.popSet = null;       // animação da série roda uma vez só
   persistSession();
   keepAwake(Boolean(session?.started) && name === 'treino');
   const sheet = $app.querySelector('.sheet');
@@ -802,7 +1007,7 @@ async function onRoute() {
     if (!session) return go('trilha');
   }
   if (name === 'liga') { league = null; render(); league = await data.getLeague(profile); }
-  if (name === 'treinos') { history = null; render(); history = await data.getWorkouts(); }
+  if (name === 'treinos' || name === 'perfil') { if (!history) render(); history = await data.getWorkouts(); }
 
   render();
   window.scrollTo(0, 0);
@@ -871,13 +1076,33 @@ function stopRest() {
 
 const actions = {
   'pick-goal': (el) => { draft.goal = el.dataset.id; render(); },
-  'pick-days': (el) => { draft.days = Number(el.dataset.n); render(); },
+  'toggle-day': (el) => {
+    const d = Number(el.dataset.d);
+    const target = el.dataset.target === 'profile' ? profile.trainingDays : draft.trainingDays;
+    const i = target.indexOf(d);
+    if (i >= 0) { if (target.length > 1) target.splice(i, 1); } else target.push(d);
+    target.sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7));
+    if (el.dataset.target === 'profile') { profile.daysPerWeek = target.length; data.saveProfile(profile); }
+    render();
+  },
 
   'save-onboarding': async () => {
     profile.goal = draft.goal;
-    profile.daysPerWeek = draft.days;
+    profile.trainingDays = [...draft.trainingDays];
+    profile.daysPerWeek = draft.trainingDays.length;
     await data.saveProfile(profile);
     go('trilha');
+  },
+
+  'set-goal': async (el) => { profile.goal = el.dataset.id; render(); await data.saveProfile(profile); },
+  'add-weight': async () => {
+    const input = document.getElementById('weight-input');
+    const kg = Number(String(input.value).replace(',', '.'));
+    if (!kg || kg < 30 || kg > 300) { input.focus(); return; }
+    profile.weights = (profile.weights || []).filter((w) => w.date !== today());
+    profile.weights.push({ date: today(), kg: Math.round(kg * 10) / 10 });
+    render();
+    await data.saveProfile(profile);
   },
 
   'open-lesson': (el) => { picker = el.dataset.id; render(); },
@@ -907,7 +1132,11 @@ const actions = {
     if (!set) return;
     set.done = true;
     session.xp += rules.xpPerSet;
-    if (navigator.vibrate) navigator.vibrate(30);
+    session.popSet = session.sets.indexOf(set);
+    const finished = session.sets.every((x) => x.done);
+    if (navigator.vibrate) navigator.vibrate(finished ? [60, 40, 120] : 30);
+    if (!finished) beep(990, 0.07);
+    else setTimeout(() => celebrateExercise(), 250);
     if (session.sets.some((s) => !s.done)) startRest(); else stopRest();
     render();
   },
@@ -1001,6 +1230,10 @@ async function finishLesson() {
   const s = session;
   stopRest();
   const earned = s.xp + rules.xpLessonBonus;
+  // Para comparar depois: nível e conquistas antes deste treino.
+  const prevHistory = await data.getWorkouts();
+  const lvBefore = levelInfo(profile.xp);
+  const badgesBefore = new Set(achievements(JSON.parse(JSON.stringify(profile)), prevHistory, exercises).filter((b) => b.done).map((b) => b.id));
 
   // Só entram exercícios com pelo menos 1 série feita. Carga sobe só se fez todas as séries com todas as reps.
   s.results = [];
@@ -1037,17 +1270,33 @@ async function finishLesson() {
   data.clearSession();
   await data.saveProfile(profile);
   const minutes = s.startedAt ? Math.max(1, Math.round((Date.now() - s.startedAt) / 60000)) : null;
-  await data.logWorkout({
+  const entry = {
     lessonId: s.lesson.id, workout: s.lesson.workout, title: lessonTitle(s.lesson),
     level: s.level.id, date: today(), minutes, xp: earned, skipped, results: s.results
-  });
+  };
+  await data.logWorkout(entry);
+  history = [entry, ...prevHistory];
+
+  const lvAfter = levelInfo(profile.xp);
+  if (lvAfter.level > lvBefore.level) {
+    lastResult.levelUp = { level: lvAfter.level, title: lvAfter.title, evolved: lvAfter.stage > lvBefore.stage, stageName: STAGES[lvAfter.stage - 1].name };
+  }
+  lastResult.newBadges = achievements(profile, history, exercises).filter((b) => b.done && !badgesBefore.has(b.id));
   go('concluido');
+  setTimeout(() => confetti(lastResult.levelUp ? 90 : 50), 150);
 }
 
 $app.addEventListener('click', (e) => {
   const el = e.target.closest('[data-action]');
   if (!el || !actions[el.dataset.action]) return;
   actions[el.dataset.action](el);
+});
+
+$app.addEventListener('change', async (e) => {
+  if (e.target.dataset.change === 'name') {
+    profile.name = e.target.value.trim() || 'Você';
+    await data.saveProfile(profile);
+  }
 });
 
 document.addEventListener('keydown', (e) => {
@@ -1061,7 +1310,7 @@ async function boot() {
   await data.init();
   profile = await data.getProfile();
   refreshWeekAndStreak();
-  if (profile.goal) draft = { goal: profile.goal, days: profile.daysPerWeek || 4 };
+  if (profile.goal) draft = { goal: profile.goal, trainingDays: [...trainingDays()] };
   const wasOnWorkout = restoreSession();
   window.addEventListener('hashchange', onRoute);
   // Fechou o app no meio do treino? Volta direto para ele. (Se estava na trilha, fica lá com a barra "Continuar".)

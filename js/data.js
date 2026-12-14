@@ -25,6 +25,9 @@ export const DEFAULT_PROFILE = {
   completedLessons: [],
   loads: {},
   lastSets: {},          // última vez de cada exercício: { data, séries }
+  trainingDays: null,    // dias da semana de treino (0 = domingo … 6 = sábado)
+  bestStreak: 0,
+  weights: [],           // peso corporal: [{ date, kg }]
   leagueId: DEFAULT_LEAGUE_ID
 };
 

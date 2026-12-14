@@ -39,6 +39,9 @@ const lastSets = (exId) => {
   const last = profile.lastSets?.[exId];
   return last ? fmtSets(last.sets, exercises[exId]) : '';
 };
+// Exercício com carga que a pessoa nunca fez nem informou: pergunta "com quanto você faz?".
+const isNewLoad = (exId) => exercises[exId].increment > 0 && profile.loads[exId] === undefined
+  && !profile.lastSets?.[exId] && !(session?.calibrated || []).includes(exId);
 const levelBars = (levelId, size = 14) => {
   const n = levels.findIndex((l) => l.id === levelId) + 1;
   return `<span class="bars" style="--h:${size}px" aria-hidden="true">${[1, 2, 3].map((b) => `<i class="${b <= n ? 'on' : ''}"></i>`).join('')}</span>`;
@@ -84,6 +87,8 @@ const icon = {
   calendar: (s) => svg('<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>', s),
   trend: (s) => svg('<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>', s),
   external: (s) => svg('<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>', s),
+  download: (s) => svg('<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>', s),
+  upload: (s) => svg('<path d="M12 15V4M7 9l5-5 5 5M5 20h14"/>', s),
   list: (s) => svg('<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>', s),
   check: (s = 16) => svg('<path d="M5 12l5 5 9-10"/>', s, 'stroke-width="4"'),
   dumbbell: (s) => svg('<path d="M6 7v10M3 9v6M18 7v10M21 9v6M6 12h12"/>', s),
@@ -366,6 +371,8 @@ const views = {
     const active = session.status.filter((st) => st !== 'skipped').length || 1;
     const doneCount = session.status.filter((st) => st === 'done').length + (allDone ? 1 : 0);
     const pct = Math.round((doneCount / active) * 100);
+    const calibrating = isNewLoad(item.id) && !sets.some((x) => x.done);
+    if (calibrating && session.calibFor !== item.id) { session.calibFor = item.id; session.calibLoad = sets[0].load; }
     // Dica aparece sozinha na primeira vez do exercício; depois, só tocando no 💡.
     const showTip = session.tipFor === exIndex ? session.showTip : !lastSets(item.id);
 
@@ -433,13 +440,14 @@ const views = {
         ${(alternatives[item.id] || []).length && !sets.some((x) => x.done) ? `<button type="button" class="tool-btn" data-action="open-swap" data-i="${exIndex}" aria-label="Trocar exercício">${icon.swap(20)}</button>` : ''}
       </div>
       ${showTip ? `<div class="mascot-row tip-row">${mascot(72)}<p class="bubble tip">${esc(ex.tip)}</p></div>` : ''}
-      ${warmupBlock()}
+      ${calibrating ? calibCard(item, ex) : `${warmupBlock()}
       <div class="sets">
         <div class="sets__head"><span aria-label="Série">#</span><span class="th-icon" aria-label="Carga">${icon.weight(16)}</span><span class="th-icon" aria-label="${ex.unit === 's' ? 'Tempo' : 'Repetições'}">${ex.unit === 's' ? icon.timer(16) : icon.repeat(16)}</span><span></span></div>
         <ol style="list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px">${rows}</ol>
-      </div>
+      </div>`}
       <div class="spacer"></div>
-      ${action}
+      ${calibrating ? `<button type="button" class="btn btn--primary" data-action="calib-ok">${icon.check(22)} Essa</button>
+        <button type="button" class="btn btn--ghost" data-action="calib-skip">🤷 Não sei, usar ${fmtLoad(session.calibLoad, ex)}</button>` : action}
     </section>
     ${session.swapFor !== null ? swapSheet(session.swapFor) : ''}`;
   },
@@ -520,6 +528,24 @@ const views = {
   perfil: () => perfilView()
 };
 
+// Primeira vez com carga: seletor grande para informar a carga real.
+function calibCard(item, ex) {
+  const v = session.calibLoad;
+  const big = ex.increment * (ex.increment >= 5 ? 2 : 5);   // passo longo: 10 kg em máquina, 5–12,5 kg em barra/halter
+  return `<div class="calib" role="group" aria-label="Com quanto você faz este exercício?">
+    <span class="calib__icon" aria-hidden="true">⚖️</span>
+    <b class="calib__q">Com quanto você faz?</b>
+    <div class="calib__row">
+      <button type="button" class="round-btn" data-action="calib" data-d="${-big}" aria-label="Menos ${fmtNum(big)} kg">${icon.minus(16)}<small>${fmtNum(big)}</small></button>
+      <button type="button" class="round-btn" data-action="calib" data-d="${-ex.increment}" aria-label="Menos ${fmtNum(ex.increment)} kg">${icon.minus(20)}</button>
+      <span class="calib__val" aria-live="polite">${fmtNum(v)}<small>kg${ex.perSide ? ' cada' : ''}</small></span>
+      <button type="button" class="round-btn" data-action="calib" data-d="${ex.increment}" aria-label="Mais ${fmtNum(ex.increment)} kg">${icon.plus(20)}</button>
+      <button type="button" class="round-btn" data-action="calib" data-d="${big}" aria-label="Mais ${fmtNum(big)} kg">${icon.plus(16)}<small>${fmtNum(big)}</small></button>
+    </div>
+    <span class="tags" style="justify-content:center;margin-top:0"><span class="tag">${icon.repeat(14)}${item.sets}×${fmtReps(item.reps, ex)}</span></span>
+  </div>`;
+}
+
 // Bolinhas de progresso dos exercícios do dia (feito, atual, falta).
 function exDots(current) {
   const dots = session.items.map((it, i) => {
@@ -589,7 +615,7 @@ function workoutList() {
     const state = s.status[i];
     const isCurrent = s.started && i === s.exIndex && state === 'pending';
     const doneSets = s.allSets[i].filter((x) => x.done).length;
-    const meta = `<span class="tag">${icon.repeat(14)}${item.sets}×${fmtReps(item.reps, ex)}</span><span class="tag">${icon.weight(14)}${fmtLoad(s.allSets[i][0].load, ex)}</span>${lastSets(item.id) && state !== 'skipped' ? `<span class="tag tag--ghost" title="Última vez">${icon.history(13)}${esc(lastSets(item.id))}</span>` : ''}`;
+    const meta = `<span class="tag">${icon.repeat(14)}${item.sets}×${fmtReps(item.reps, ex)}</span><span class="tag">${icon.weight(14)}${isNewLoad(item.id) ? '?' : fmtLoad(s.allSets[i][0].load, ex)}</span>${lastSets(item.id) && state !== 'skipped' ? `<span class="tag tag--ghost" title="Última vez">${icon.history(13)}${esc(lastSets(item.id))}</span>` : ''}`;
     let badge = '';
     if (state === 'done') badge = `<span class="wl__badge wl__badge--done">${icon.check(14)} Feito</span>`;
     else if (state === 'skipped') badge = `<span class="wl__badge">${icon.pause(12)} Pulado</span>`;
@@ -848,10 +874,24 @@ function perfilView() {
         ${lastW ? `<small>Último: <b>${fmtNum(lastW.kg)} kg</b> em ${fmtDate(lastW.date)}${firstW && weights.length > 1 ? ` · ${lastW.kg - firstW.kg > 0 ? '+' : ''}${fmtNum(Math.round((lastW.kg - firstW.kg) * 10) / 10)} kg desde ${fmtDate(firstW.date)}` : ''}</small>${weightChart(weights)}` : '<small>Registre de vez em quando para ver a evolução.</small>'}</div>
     </div>
 
-    <p class="muted" style="font-size:13px;text-align:center">Dados ${data.mode() === 'firebase' ? 'na nuvem (Firebase)' : 'salvos neste aparelho'}</p>
+    <h2 class="section-title">💾 Backup</h2>
+    <div class="backup">
+      <button type="button" class="backup__btn" data-action="export-backup">${icon.download(22)}<span>Salvar</span></button>
+      <label class="backup__btn">${icon.upload(22)}<span>Restaurar</span><input type="file" accept="application/json,.json" data-change="import" hidden></label>
+    </div>
+    ${backupHint()}
+    <p class="muted" style="font-size:13px;text-align:center">${data.mode() === 'firebase' ? '☁️ Dados na nuvem' : '📱 Dados neste aparelho'}</p>
     <div class="spacer"></div>
     ${bottomNav('perfil')}
   </section>`;
+}
+
+// Lembrete discreto: nunca fez backup ou faz mais de 14 dias.
+function backupHint() {
+  const last = profile.lastBackup;
+  const days = last ? daysBetween(last, today()) : null;
+  if (last && days < 14) return `<small class="backup__hint">${icon.check(14)} ${fmtDate(last)}</small>`;
+  return `<small class="backup__hint backup__hint--warn">${last ? `⏰ ${days} dias sem backup` : '⏰ Nenhum backup ainda'}</small>`;
 }
 
 // Mini gráfico de linha do peso (últimos registros).
@@ -1114,6 +1154,32 @@ const actions = {
     go('trilha');
   },
 
+  'export-backup': async () => {
+    const backup = await data.exportAll();
+    const name = `treinitto-backup-${today()}.json`;
+    const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
+    const file = new File([blob], name, { type: 'application/json' });
+    try {
+      // No celular abre o compartilhar (Salvar em Arquivos, Drive, WhatsApp…). No computador, baixa o arquivo.
+      if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file], title: 'Backup do Treinitto' });
+      else {
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = name;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+      }
+    } catch (err) {
+      if (err?.name === 'AbortError') return;          // cancelou o compartilhar
+      throw err;
+    }
+    profile.lastBackup = today();
+    await data.saveProfile(profile);
+    render();
+  },
+
   'set-goal': async (el) => { profile.goal = el.dataset.id; render(); await data.saveProfile(profile); },
   'add-weight': async () => {
     const input = document.getElementById('weight-input');
@@ -1183,6 +1249,27 @@ const actions = {
     unlockAudio();
     const st = session.warmup.sets[Number(el.dataset.i)];
     st.done = !st.done;
+    render();
+  },
+  calib: (el) => {
+    const ex = exercises[session.items[session.exIndex].id];
+    session.calibLoad = Math.max(0, Math.round((session.calibLoad + Number(el.dataset.d)) * 100) / 100);
+    if (ex.increment && session.calibLoad < ex.increment) session.calibLoad = ex.increment;
+    render();
+  },
+  'calib-ok': async () => {
+    const i = session.exIndex;
+    const id = session.items[i].id;
+    session.allSets[i].forEach((st) => { if (!st.done) st.load = session.calibLoad; });
+    session.sets = session.allSets[i];
+    session.calibrated = [...(session.calibrated || []), id];
+    profile.loads[id] = session.calibLoad;               // lembra para os próximos treinos
+    if (session.warmup?.index === i) session.warmup = buildWarmup(i);
+    render();
+    await data.saveProfile(profile);
+  },
+  'calib-skip': () => {
+    session.calibrated = [...(session.calibrated || []), session.items[session.exIndex].id];
     render();
   },
   'toggle-tip': () => {
@@ -1320,6 +1407,23 @@ $app.addEventListener('click', (e) => {
 });
 
 $app.addEventListener('change', async (e) => {
+  if (e.target.dataset.change === 'import') {
+    const f = e.target.files?.[0];
+    e.target.value = '';
+    if (!f) return;
+    try {
+      const backup = JSON.parse(await f.text());
+      if (backup?.app !== 'treinitto') throw new Error();
+      const when = backup.exportedAt ? new Date(backup.exportedAt).toLocaleDateString('pt-BR') : '?';
+      if (!confirm(`Restaurar o backup de ${when}? Seus dados atuais neste aparelho serão substituídos.`)) return;
+      await data.importAll(backup);
+      location.hash = '#/perfil';
+      location.reload();
+    } catch {
+      alert('Esse arquivo não é um backup do Treinitto.');
+    }
+    return;
+  }
   if (e.target.dataset.change === 'name') {
     profile.name = e.target.value.trim() || 'Você';
     await data.saveProfile(profile);

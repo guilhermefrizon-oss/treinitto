@@ -85,6 +85,24 @@ export function clearSession() {
   try { localStorage.removeItem(SESSION_KEY); } catch { /* modo privado */ }
 }
 
+// ---------- Backup ----------
+// Um arquivo .json com perfil, histórico e treino em andamento.
+export async function exportAll() {
+  const profile = await getProfile();
+  const history = await getWorkouts();
+  return { app: 'treinitto', version: 1, exportedAt: new Date().toISOString(), profile, history, session: loadSession() };
+}
+
+export async function importAll(backup) {
+  if (!backup || backup.app !== 'treinitto' || !backup.profile) throw new Error('Arquivo não é um backup do Treinitto.');
+  try {
+    localStorage.setItem(HISTORY_KEY, JSON.stringify((backup.history || []).slice(0, HISTORY_MAX)));
+    if (backup.session) localStorage.setItem(SESSION_KEY, JSON.stringify(backup.session));
+    else localStorage.removeItem(SESSION_KEY);
+  } catch { /* modo privado */ }
+  await saveProfile({ ...DEFAULT_PROFILE, ...backup.profile });
+}
+
 export async function getWorkouts() {
   if (fb) {
     try { return await fb.getWorkouts(); } catch (err) { console.error(err); }

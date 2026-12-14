@@ -45,6 +45,20 @@ Rotas: `#/boas-vindas`, `#/objetivo`, `#/trilha`, `#/treino/<id-da-lição>/<ní
 - **Vídeos:** cada exercício tem um vídeo de execução do YouTube (`videos` em js/content.js), com link de reserva caso o vídeo não carregue dentro do app.
 - **Tela Treinos:** dias treinados na semana, próximo treino, histórico com séries e volume e a evolução das cargas.
 
+## Instalar no celular
+
+- **iPhone (Safari):** compartilhar → *Adicionar à Tela de Início*. Usa o ícone `assets/icons/apple-touch-icon.png` e as telas de abertura em `assets/splash/`.
+- **Android (Chrome):** menu → *Instalar app*. Usa os ícones do `manifest.json` (inclui versão *maskable*).
+- O app instalado e o navegador guardam os dados **separados** no iPhone. Use sempre o mesmo.
+
+## Backup
+
+No Perfil: **Salvar** gera um `.json` com perfil, histórico e treino em andamento (no celular abre o compartilhar: Arquivos, Drive, WhatsApp…). **Restaurar** lê esse arquivo e substitui os dados do aparelho. Aparece um aviso quando faz mais de 14 dias sem backup.
+
+## Primeira carga
+
+Na primeira vez de um exercício com carga, o app pergunta *"Com quanto você faz?"* antes das séries. A resposta vira a carga do exercício (e recalcula o aquecimento). *Não sei* usa a sugestão.
+
 ## Gamificação (js/game.js)
 
 - **Níveis:** 10 níveis pelo XP total, de *Bambino* a *Leggenda*. Um treino Normal dá ~110 XP.

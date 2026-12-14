@@ -878,3 +878,67 @@ button.set__tap:active .set__check { transform: scale(.88); }
 .calib__row .round-btn small { font-size: 11px; }
 .calib__val { min-width: 96px; text-align: center; font-family: var(--display); font-size: 44px; font-weight: 800; line-height: 1; }
 .calib__val small { display: block; font-family: var(--font); font-size: 14px; font-weight: 800; color: var(--muted); margin-top: 2px; }
+
+/* ---------- Perfil: menu ---------- */
+.hero { position: relative; }
+.hero__mascot { position: relative; display: block; text-decoration: none; }
+.hero__edit {
+  position: absolute; right: -6px; bottom: 0; width: 38px; height: 38px; border-radius: 50%;
+  display: grid; place-items: center; font-size: 18px; background: var(--card); border: 2px solid var(--line);
+  box-shadow: 0 3px 8px rgba(0,0,0,.08);
+}
+.coins-pill {
+  position: absolute; top: 0; right: 0; padding: 6px 12px; border-radius: 999px;
+  background: #FFF1DC; color: #9A4A0C; font-weight: 800; font-size: 15px;
+}
+.coins-pill--inline { position: static; }
+.menu { list-style: none; margin: 0; padding: 0; border-radius: var(--radius); background: var(--card); border: 2px solid var(--line); overflow: hidden; }
+.menu li + li { border-top: 2px solid var(--line); }
+.menu-row { display: flex; align-items: center; gap: 12px; min-height: 58px; padding: 0 14px; color: var(--ink); text-decoration: none; }
+.menu-row:active { background: var(--bg); }
+.menu-row__icon { font-size: 22px; width: 28px; text-align: center; }
+.menu-row__title { flex: 1; font-weight: 800; font-size: 16px; }
+.menu-row__badge { padding: 3px 10px; border-radius: 999px; background: var(--locked); font-size: 13px; font-weight: 800; color: var(--muted); }
+.menu-row__badge--warn { background: #FFF1DC; color: var(--orange-text); }
+.menu-row__chev { transform: rotate(180deg); color: var(--muted); display: grid; }
+.badges-head { display: flex; align-items: center; gap: 8px; }
+.badges-head b { font-family: var(--display); font-size: 30px; line-height: 1; }
+.badges-head span:not(.lvl__bar) { font-weight: 800; color: var(--muted); }
+.done__cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.done__card span { font-size: 11px; }
+
+/* ---------- Loja ---------- */
+.shop-stage {
+  display: grid; place-items: center; padding: 18px 0 10px; border-radius: 28px;
+  background: radial-gradient(circle at 50% 40%, #FFFFFF 0%, var(--bg) 70%);
+}
+.shop-stage__img { animation: bob 3s ease-in-out infinite; }
+.shop-stage--try { background: radial-gradient(circle at 50% 40%, #FFF6DC 0%, var(--bg) 70%); }
+.shop-tabs { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
+.shop-tab {
+  display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 0; border-radius: 14px;
+  background: transparent; border: 2px solid transparent; font: inherit; cursor: pointer; color: var(--muted);
+}
+.shop-tab span { font-size: 22px; line-height: 1; }
+.shop-tab small { font-size: 11px; font-weight: 800; }
+.shop-tab[aria-selected="true"] { background: var(--card); border-color: var(--green); color: var(--green-d); }
+.shop-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.shop-item {
+  position: relative; width: 100%; display: flex; flex-direction: column; align-items: center; gap: 4px;
+  padding: 10px 4px 8px; border-radius: var(--radius); cursor: pointer; font: inherit; color: var(--ink);
+  background: var(--card); border: 2px solid var(--line); border-bottom-width: 4px;
+}
+.shop-item:active { transform: translateY(2px); border-bottom-width: 2px; }
+.shop-item b { font-size: 12px; line-height: 1.2; }
+.shop-item__img { width: 92%; height: auto; }
+.shop-item--worn { border-color: var(--green); border-bottom-color: var(--green-d); background: var(--green-l); }
+.shop-item--try { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(242, 183, 5, .25); }
+.shop-item--locked .shop-item__img { opacity: .75; }
+.shop-item__tag {
+  position: absolute; top: 6px; right: 6px; padding: 2px 6px; border-radius: 999px;
+  background: var(--locked); font-size: 11px; font-weight: 800; color: var(--muted);
+}
+.shop-item__tag--buy { background: #FFF1DC; color: #9A4A0C; }
+.shop-item__tag--on { background: var(--green); color: #fff; padding: 3px; display: grid; }
+.shop-bar { display: flex; flex-direction: column; gap: 4px; position: sticky; bottom: calc(84px + env(safe-area-inset-bottom)); z-index: 4; padding: 8px 0; background: var(--bg); }
+.btn:disabled { opacity: .7; }

@@ -28,6 +28,9 @@ export const DEFAULT_PROFILE = {
   trainingDays: null,    // dias da semana de treino (0 = domingo … 6 = sábado)
   bestStreak: 0,
   weights: [],           // peso corporal: [{ date, kg }]
+  coins: null,           // moedas para a loja de visuais (separadas do XP)
+  avatar: null,          // visual do Treinitto: { plates, face, eyes, stache, head, neck }
+  avatarOwned: [],       // itens comprados: ['plates:brasil', 'head:bone', …]
   leagueId: DEFAULT_LEAGUE_ID
 };
 

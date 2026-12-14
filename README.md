@@ -67,6 +67,13 @@ Na primeira vez de um exercício com carga, o app pergunta *"Com quanto você fa
 - **Dias de treino:** a pessoa escolhe os dias da semana. Folga não quebra a sequência; cada dia marcado perdido gasta 1 congelamento (ganha 1 por semana, máx. 2).
 - **Animações:** série concluída (check, faísca e +5 XP), exercício concluído (Treinitto pulando, confete e som) e fim do treino (confete, nível novo e conquistas).
 
+## Moedas e personalização
+
+- **XP** vale para nível e liga. **Moedas 🪙** são separadas e servem só para a loja de visuais.
+- Ganho de moedas: 1 por série, +10 por treino, +30 ao subir de nível, +20 por conquista. Quem já tinha XP recebe 50 de boas-vindas + XP/4.
+- **Personalizar** (Perfil → 🎨): anilhas, rosto, olhos, bigode, cabeça e pescoço. Itens grátis, comprados com moedas ou liberados por nível (faixa no 3, medalha no 5, anilhas douradas no 7, coroa no 9). Ao evoluir de fase, o Treinitto já veste o item novo.
+- Catálogo e desenho em `js/game.js` (`AVATAR_ITEMS` e `avatarSvg`). Para criar um item, acrescente na lista e desenhe a camada correspondente.
+
 ## Trilha e treinos (js/content.js)
 
 Divisão **ABCD**, igual para todos:

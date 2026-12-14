@@ -4,7 +4,7 @@
 // ==========================================================
 
 import { units, exercises, workouts, levels, goals, rules, alternatives } from './content.js';
-import { levelInfo, mascotSvg, STAGES, WEEKDAYS, defaultDays, missedDays, achievements } from './game.js';
+import { levelInfo, mascotSvg, avatarSvg, stagePreset, STAGES, WEEKDAYS, defaultDays, missedDays, achievements, AVATAR_CATS, AVATAR_ITEMS, DEFAULT_AVATAR, itemOf, isFree } from './game.js';
 import * as data from './data.js';
 
 const $app = document.getElementById('app');
@@ -108,7 +108,10 @@ const icon = {
 
 // O Treinitto evolui com o nível (faixa, medalha, anilhas douradas, coroa).
 const stageNow = () => (profile ? levelInfo(profile.xp).stage : 1);
-const mascot = (w, stage = stageNow()) => mascotSvg(stage, w);
+// O Treinitto de cada pessoa: o avatar personalizado (ou o da fase, se ainda não personalizou).
+const myAvatar = () => (profile?.avatar ? profile.avatar : stagePreset(stageNow()));
+const mascot = (w, av = myAvatar()) => avatarSvg(av, w);
+let shop = { cat: 'plates', preview: null };   // loja: categoria aberta e item sendo provado
 const trainingDays = () => (profile.trainingDays?.length ? profile.trainingDays : defaultDays(profile.daysPerWeek || 4));
 
 const bottomNav = (active) => {
@@ -121,6 +124,14 @@ const bottomNav = (active) => {
     ${item('perfil', 'Perfil', icon.user)}
   </nav>`;
 };
+
+const myAvatarBase = () => ({ ...DEFAULT_AVATAR, ...(profile.avatar || stagePreset(levelInfo(profile.xp).stage)) });
+// Itens que mudam entre uma fase e outra (para vestir o novo ao evoluir).
+function stageDiff(from, to) {
+  const a = stagePreset(from), b = stagePreset(to), out = {};
+  Object.keys(b).forEach((k) => { if (a[k] !== b[k]) out[k] = b[k]; });
+  return out;
+}
 
 // Barra "treino em andamento" acima da navegação: volta para o treino de onde parou.
 function resumeBar() {
@@ -462,6 +473,7 @@ const views = {
       <p class="muted" style="font-weight:700">${esc(lastResult.title)} concluído${lastResult.skipped ? ` · ${lastResult.skipped} ${lastResult.skipped > 1 ? 'exercícios ficaram de fora' : 'exercício ficou de fora'}` : ''}</p>
       <div class="done__cards">
         <div class="done__card"><strong style="color:var(--gold-text)">+${lastResult.xp}</strong><span>XP</span></div>
+        <div class="done__card"><strong style="color:#B4530F">+${lastResult.coins ?? 0}</strong><span>🪙 MOEDAS</span></div>
         <div class="done__card"><strong style="color:var(--orange-text)">${lastResult.streak}</strong><span>NA SEQUÊNCIA</span></div>
       </div>
       ${lastResult.levelUp ? `<div class="levelup" role="status">
@@ -792,17 +804,22 @@ function treinosView() {
 }
 
 // Perfil: nível, evolução do Treinitto, conquistas e ajustes.
+// Perfil: topo (avatar, nível, números), semana, evolução e um menu com as subtelas.
 function perfilView() {
+  const sub = parseRoute().param;
+  if (sub === 'visual') return shopView();
+  if (sub === 'conquistas') return perfilSub('conquistas', '🏆 Conquistas', conquistasBody());
+  if (sub === 'ajustes') return perfilSub('ajustes', '⚙️ Ajustes', ajustesBody());
+  if (sub === 'backup') return perfilSub('backup', '💾 Backup', backupBody());
+
   const lv = levelInfo(profile.xp);
   const list = history || [];
   const badges = achievements(profile, list, exercises);
   const got = badges.filter((b) => b.done).length;
   const ws = weekStart();
   const weekDates = new Set(list.filter((w) => w.date >= ws).map((w) => w.date));
-  const weights = profile.weights || [];
-  const lastW = weights[weights.length - 1];
-  const firstW = weights[0];
-  const goal = goals.find((g) => g.id === profile.goal);
+  const lastB = profile.lastBackup;
+  const backupLate = !lastB || daysBetween(lastB, today()) >= 14;
 
   const stages = STAGES.map((st, i) => {
     const unlocked = lv.stage >= i + 1;
@@ -813,16 +830,17 @@ function perfilView() {
     </li>`;
   }).join('');
 
-  const badgeItems = badges.map((b) => `<li class="badge ${b.done ? 'badge--done' : ''}" title="${esc(b.desc)}">
-      <span class="badge__emoji" aria-hidden="true">${b.done ? b.emoji : '🔒'}</span>
-      <b>${esc(b.name)}</b>
-      <small>${b.done ? esc(b.desc) : `${fmtNum(b.cur)} / ${fmtNum(b.goal)}`}</small>
-      ${b.done ? '' : `<span class="badge__bar"><i style="width:${Math.round((b.cur / b.goal) * 100)}%"></i></span>`}
-    </li>`).join('');
+  const row = (href, emoji, title, badge = '', warn = false) => `<li><a class="menu-row" href="#/perfil/${href}">
+      <span class="menu-row__icon" aria-hidden="true">${emoji}</span>
+      <span class="menu-row__title">${title}</span>
+      ${badge ? `<span class="menu-row__badge ${warn ? 'menu-row__badge--warn' : ''}">${badge}</span>` : ''}
+      <span class="menu-row__chev" aria-hidden="true">${icon.back(18)}</span>
+    </a></li>`;
 
   return `<section class="screen screen--nav">
     <div class="hero">
-      <div class="hero__mascot">${mascot(200, lv.stage)}</div>
+      <span class="coins-pill" aria-label="${profile.coins || 0} moedas">🪙 ${fmtNum(profile.coins || 0)}</span>
+      <a class="hero__mascot" href="#/perfil/visual" aria-label="Personalizar o Treinitto">${mascot(200)}<span class="hero__edit" aria-hidden="true">🎨</span></a>
       <span class="eyebrow">${esc(STAGES[lv.stage - 1].name.toUpperCase())}</span>
       <h1 class="display hero__name">${esc(profile.name || 'Você')}</h1>
       <div class="lvl">
@@ -830,10 +848,17 @@ function perfilView() {
         <div class="lvl__info">
           <span class="lvl__title">Nível ${lv.level} · ${esc(lv.title)}</span>
           <span class="lvl__bar" role="progressbar" aria-label="Progresso do nível" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${lv.pct}"><i style="width:${lv.pct}%"></i></span>
-          <small>${lv.to ? `${fmtNum(profile.xp)} / ${fmtNum(lv.to)} XP · faltam ${fmtNum(lv.to - profile.xp)} para ${esc(lv.nextTitle)}` : `${fmtNum(profile.xp)} XP · nível máximo!`}</small>
+          <small>${lv.to ? `${fmtNum(profile.xp)} / ${fmtNum(lv.to)} XP` : `${fmtNum(profile.xp)} XP · máximo!`}</small>
         </div>
       </div>
     </div>
+
+    <ul class="menu">
+      ${row('visual', '🎨', 'Personalizar', `🪙 ${fmtNum(profile.coins || 0)}`)}
+      ${row('conquistas', '🏆', 'Conquistas', `${got}/${badges.length}`)}
+      ${row('ajustes', '⚙️', 'Ajustes')}
+      ${row('backup', '💾', 'Backup', backupLate ? '⏰' : `✓ ${fmtDate(lastB)}`, backupLate)}
+    </ul>
 
     <div class="pstat-grid">
       <div class="pstat">${icon.flame(22)}<b>${profile.streak}</b><small>sequência</small></div>
@@ -845,14 +870,105 @@ function perfilView() {
     <h2 class="section-title">${icon.calendar(18)} Esta semana</h2>
     ${weekStrip(weekDates)}
 
-    <h2 class="section-title">${icon.trend(18)} Evolução do Treinitto</h2>
+    <h2 class="section-title">${icon.trend(18)} Evolução</h2>
     <ol class="evo-path">${stages}</ol>
 
-    <h2 class="section-title">${icon.trophy(18)} Conquistas <span class="muted" style="font-size:14px;margin-left:auto">${got} de ${badges.length}</span></h2>
-    <ul class="badges">${badgeItems}</ul>
+    <div class="spacer"></div>
+    ${bottomNav('perfil')}
+  </section>`;
+}
 
-    <h2 class="section-title">${icon.target(18)} Seus ajustes</h2>
-    <div class="settings">
+// ---------- Loja: personalizar o Treinitto ----------
+const ownsItem = (cat, item) => isFree(item)
+  || (item.level && levelInfo(profile.xp).level >= item.level)
+  || (profile.avatarOwned || []).includes(`${cat}:${item.id}`);
+
+function shopView() {
+  const base = myAvatarBase();
+  const cat = shop.cat;
+  const prev = shop.preview && shop.preview.cat === cat ? itemOf(cat, shop.preview.id) : null;
+  const shown = prev ? { ...base, [cat]: prev.id } : base;
+  const coins = profile.coins || 0;
+  const lvNow = levelInfo(profile.xp).level;
+
+  const tabs = AVATAR_CATS.map((c) => `<button type="button" role="tab" class="shop-tab" aria-selected="${c.id === cat}" data-action="shop-cat" data-cat="${c.id}">
+      <span aria-hidden="true">${c.emoji}</span><small>${c.name}</small></button>`).join('');
+
+  const items = AVATAR_ITEMS[cat].map((it) => {
+    const owned = ownsItem(cat, it);
+    const worn = base[cat] === it.id;
+    const trying = prev?.id === it.id;
+    const status = worn ? `<span class="shop-item__tag shop-item__tag--on">${icon.check(12)}</span>`
+      : owned ? ''
+      : it.level ? `<span class="shop-item__tag">🔒 Nv ${it.level}</span>`
+      : `<span class="shop-item__tag ${coins >= it.price ? 'shop-item__tag--buy' : ''}">🪙 ${it.price}</span>`;
+    return `<li><button type="button" class="shop-item ${worn ? 'shop-item--worn' : ''} ${trying ? 'shop-item--try' : ''} ${owned ? '' : 'shop-item--locked'}"
+        data-action="shop-item" data-cat="${cat}" data-id="${it.id}" aria-label="${esc(it.name)}${worn ? ', vestindo' : owned ? '' : it.level ? `, libera no nível ${it.level}` : `, ${it.price} moedas`}">
+        ${avatarSvg({ ...base, [cat]: it.id }, 96, { className: 'shop-item__img' })}
+        <b>${esc(it.name)}</b>${status}
+      </button></li>`;
+  }).join('');
+
+  let bar = '';
+  if (prev && !ownsItem(cat, prev)) {
+    bar = prev.level
+      ? `<button type="button" class="btn btn--secondary" disabled>🔒 Libera no nível ${prev.level} (você está no ${lvNow})</button>`
+      : coins >= prev.price
+        ? `<button type="button" class="btn btn--primary" data-action="shop-buy">🪙 ${prev.price} · Comprar ${esc(prev.name)}</button>`
+        : `<button type="button" class="btn btn--secondary" disabled>Faltam 🪙 ${prev.price - coins}</button>`;
+    bar += `<button type="button" class="btn btn--ghost" data-action="shop-cancel">${icon.close(18)} Tirar</button>`;
+  }
+
+  return `<section class="screen screen--nav shop">
+    <div class="topbar">
+      <a class="icon-btn" href="#/perfil" aria-label="Voltar ao perfil">${icon.back(24)}</a>
+      <span class="topbar__title">🎨 Personalizar</span>
+      <span class="coins-pill coins-pill--inline" aria-label="${coins} moedas">🪙 ${fmtNum(coins)}</span>
+    </div>
+    <div class="shop-stage ${prev ? 'shop-stage--try' : ''}">${avatarSvg(shown, 230, { className: 'mascot shop-stage__img' })}</div>
+    <div class="shop-tabs" role="tablist" aria-label="Partes do Treinitto">${tabs}</div>
+    <ul class="shop-grid">${items}</ul>
+    ${bar ? `<div class="shop-bar">${bar}</div>` : ''}
+    <p class="muted" style="font-size:13px;text-align:center">🪙 1 por série · +10 por treino · +30 por nível · +20 por conquista</p>
+    <div class="spacer"></div>
+    ${bottomNav('perfil')}
+  </section>`;
+}
+
+// Moldura das subtelas do Perfil (voltar + título).
+function perfilSub(route, title, body) {
+  return `<section class="screen screen--nav">
+    <div class="topbar">
+      <a class="icon-btn" href="#/perfil" aria-label="Voltar ao perfil">${icon.back(24)}</a>
+      <span class="topbar__title">${title}</span>
+      <span style="width:44px"></span>
+    </div>
+    ${body}
+    <div class="spacer"></div>
+    ${bottomNav('perfil')}
+  </section>`;
+}
+
+function conquistasBody() {
+  const badges = achievements(profile, history || [], exercises);
+  const got = badges.filter((b) => b.done).length;
+  const badgeItems = badges.map((b) => `<li class="badge ${b.done ? 'badge--done' : ''}" title="${esc(b.desc)}">
+      <span class="badge__emoji" aria-hidden="true">${b.done ? b.emoji : '🔒'}</span>
+      <b>${esc(b.name)}</b>
+      <small>${b.done ? esc(b.desc) : `${fmtNum(b.cur)} / ${fmtNum(b.goal)}`}</small>
+      ${b.done ? '' : `<span class="badge__bar"><i style="width:${Math.round((b.cur / b.goal) * 100)}%"></i></span>`}
+    </li>`).join('');
+  return `<div class="badges-head"><b>${got}</b><span>/ ${badges.length}</span><span class="lvl__bar" style="flex:1"><i style="width:${Math.round((got / badges.length) * 100)}%"></i></span></div>
+    <ul class="badges">${badgeItems}</ul>
+    <p class="muted" style="font-size:13px;text-align:center">🪙 +20 por conquista</p>`;
+}
+
+function ajustesBody() {
+  const weights = profile.weights || [];
+  const lastW = weights[weights.length - 1];
+  const firstW = weights[0];
+  const goal = goals.find((g) => g.id === profile.goal);
+  return `    <div class="settings">
       <label class="field"><span>Seu nome (aparece na liga)</span>
         <input type="text" maxlength="24" value="${esc(profile.name === 'Você' ? '' : profile.name || '')}" placeholder="Você" data-change="name" autocomplete="nickname"></label>
 
@@ -872,18 +988,17 @@ function perfilView() {
           <button type="button" class="pill-btn" data-action="add-weight">${icon.plus(16)} Registrar</button>
         </div>
         ${lastW ? `<small>Último: <b>${fmtNum(lastW.kg)} kg</b> em ${fmtDate(lastW.date)}${firstW && weights.length > 1 ? ` · ${lastW.kg - firstW.kg > 0 ? '+' : ''}${fmtNum(Math.round((lastW.kg - firstW.kg) * 10) / 10)} kg desde ${fmtDate(firstW.date)}` : ''}</small>${weightChart(weights)}` : '<small>Registre de vez em quando para ver a evolução.</small>'}</div>
-    </div>
+    </div>`;
+}
 
-    <h2 class="section-title">💾 Backup</h2>
+function backupBody() {
+  return `<div class="mascot-row">${mascot(84)}<p class="bubble">Salve um arquivo com tudo. Se trocar de celular, é só restaurar.</p></div>
     <div class="backup">
       <button type="button" class="backup__btn" data-action="export-backup">${icon.download(22)}<span>Salvar</span></button>
       <label class="backup__btn">${icon.upload(22)}<span>Restaurar</span><input type="file" accept="application/json,.json" data-change="import" hidden></label>
     </div>
     ${backupHint()}
-    <p class="muted" style="font-size:13px;text-align:center">${data.mode() === 'firebase' ? '☁️ Dados na nuvem' : '📱 Dados neste aparelho'}</p>
-    <div class="spacer"></div>
-    ${bottomNav('perfil')}
-  </section>`;
+    <p class="muted" style="font-size:13px;text-align:center">${data.mode() === 'firebase' ? '☁️ Dados na nuvem' : '📱 Dados neste aparelho'}</p>`;
 }
 
 // Lembrete discreto: nunca fez backup ou faz mais de 14 dias.
@@ -1154,6 +1269,37 @@ const actions = {
     go('trilha');
   },
 
+  'shop-cat': (el) => { shop = { cat: el.dataset.cat, preview: null }; render(); },
+  'shop-item': async (el) => {
+    const { cat, id } = el.dataset;
+    const it = itemOf(cat, id);
+    if (ownsItem(cat, it)) {                       // já é seu: veste na hora
+      profile.avatar = { ...myAvatarBase(), [cat]: id };
+      shop.preview = null;
+      render();
+      await data.saveProfile(profile);
+    } else {                                      // ainda não é: prova
+      shop.preview = { cat, id };
+      render();
+    }
+  },
+  'shop-cancel': () => { shop.preview = null; render(); },
+  'shop-buy': async () => {
+    const { cat, id } = shop.preview;
+    const it = itemOf(cat, id);
+    if (!it.price || (profile.coins || 0) < it.price) return;
+    unlockAudio();
+    profile.coins -= it.price;
+    profile.avatarOwned = [...new Set([...(profile.avatarOwned || []), `${cat}:${id}`])];
+    profile.avatar = { ...myAvatarBase(), [cat]: id };
+    shop.preview = null;
+    render();
+    confetti(40);
+    beep(880, 0.1); beep(1320, 0.18, 0.1);
+    if (navigator.vibrate) navigator.vibrate([30, 40, 60]);
+    await data.saveProfile(profile);
+  },
+
   'export-backup': async () => {
     const backup = await data.exportAll();
     const name = `treinitto-backup-${today()}.json`;
@@ -1396,6 +1542,14 @@ async function finishLesson() {
     lastResult.levelUp = { level: lvAfter.level, title: lvAfter.title, evolved: lvAfter.stage > lvBefore.stage, stageName: STAGES[lvAfter.stage - 1].name };
   }
   lastResult.newBadges = achievements(profile, history, exercises).filter((b) => b.done && !badgesBefore.has(b.id));
+  // Moedas: 1 por série + 10 por treino + 30 por nível novo + 20 por conquista.
+  const setsDone = s.results.reduce((t, r) => t + r.sets.length, 0);
+  const coins = setsDone + 10 + (lastResult.levelUp ? 30 : 0) + lastResult.newBadges.length * 20;
+  profile.coins = (profile.coins || 0) + coins;
+  lastResult.coins = coins;
+  // Evoluiu? Já veste o item novo da fase.
+  if (lastResult.levelUp?.evolved) profile.avatar = { ...myAvatarBase(), ...stageDiff(lvBefore.stage, lvAfter.stage) };
+  await data.saveProfile(profile);
   go('concluido');
   setTimeout(() => confetti(lastResult.levelUp ? 90 : 50), 150);
 }
@@ -1442,6 +1596,12 @@ async function boot() {
   profile = await data.getProfile();
   refreshWeekAndStreak();
   if (profile.goal) draft = { goal: profile.goal, trainingDays: [...trainingDays()] };
+  // Moedas chegaram depois: quem já tinha XP ganha um saldo inicial proporcional + 50 de boas-vindas.
+  if (profile.coins === undefined || profile.coins === null) {
+    profile.coins = 50 + Math.floor((profile.xp || 0) / 4);
+    profile.avatarOwned = profile.avatarOwned || [];
+    data.saveProfile(profile);
+  }
   const wasOnWorkout = restoreSession();
   window.addEventListener('hashchange', onRoute);
   // Fechou o app no meio do treino? Volta direto para ele. (Se estava na trilha, fica lá com a barra "Continuar".)

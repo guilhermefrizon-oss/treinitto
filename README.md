@@ -74,6 +74,17 @@ Na primeira vez de um exercício com carga, o app pergunta *"Com quanto você fa
 - **Personalizar** (Perfil → 🎨): anilhas, rosto, olhos, bigode, cabeça e pescoço. Itens grátis, comprados com moedas ou liberados por nível (faixa no 3, medalha no 5, anilhas douradas no 7, coroa no 9). Ao evoluir de fase, o Treinitto já veste o item novo.
 - Catálogo e desenho em `js/game.js` (`AVATAR_ITEMS` e `avatarSvg`). Para criar um item, acrescente na lista e desenhe a camada correspondente.
 
+## Divisão pelos dias de treino (js/content.js → SPLITS)
+
+| Dias por semana | Divisão | Treinos da unidade |
+|---|---|---|
+| 2 | Corpo todo A/B | A, B, A, B |
+| 3 | Corpo todo A/B/C | A, B, C |
+| 4 | Superior / Inferior | Superior A, Inferior A, Superior B, Inferior B |
+| 5–6 | ABCD | A (pernas), B (peito/tríceps), C (costas/bíceps), D (ombro/abdômen) |
+
+Nas divisões de 2 a 4 dias cada músculo é treinado 2–3x por semana. A divisão vem dos dias escolhidos no cadastro (ou em Perfil → Ajustes). Se a pessoa mudar os dias, a divisão nova vale a partir da unidade atual; as unidades concluídas continuam como foram feitas (`profile.splits` guarda o histórico).
+
 ## Treino personalizado pelo objetivo (js/content.js → GOAL_RX e prescribe)
 
 Cada exercício é **composto** (multiarticular), **isolado** ou **core**. O objetivo define faixa de repetições, descanso e séries:
@@ -91,7 +102,7 @@ Cada exercício é **composto** (multiarticular), **isolado** ou **core**. O obj
 
 ## Trilha e treinos (js/content.js)
 
-Divisão **ABCD**, igual para todos:
+Divisão **ABCD** (5–6 dias):
 
 - **A · Pernas** (quadríceps, posterior, glúteos e panturrilha)
 - **B · Peito e tríceps**

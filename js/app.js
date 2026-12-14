@@ -3,7 +3,7 @@
 //   #/boas-vindas  #/objetivo  #/trilha  #/treino/<lição>  #/concluido  #/liga
 // ==========================================================
 
-import { unitAt, lessonById, exercises, workouts, levels, goals, rules, alternatives, prescribe, GOAL_RX } from './content.js';
+import { unitAt, lessonById, splitAt, splitForDays, SPLITS, exercises, workouts, levels, goals, rules, alternatives, prescribe, GOAL_RX } from './content.js';
 import { levelInfo, mascotSvg, avatarSvg, stagePreset, STAGES, WEEKDAYS, defaultDays, missedDays, achievements, AVATAR_CATS, AVATAR_ITEMS, DEFAULT_AVATAR, itemOf, isFree } from './game.js';
 import * as data from './data.js';
 
@@ -155,14 +155,34 @@ function resumeBar() {
 
 // ---------- Regras de progresso ----------
 
+// Unidade n com a divisão que vale para ela (muda se a pessoa trocar os dias de treino).
+const unitN = (n) => unitAt(n, splitAt(profile, n));
+const findLesson = (id) => lessonById(id, (n) => splitAt(profile, n));
+
+// Divisão pelos dias: 2 → corpo todo A/B · 3 → A/B/C · 4 → superior/inferior · 5–6 → ABCD.
+// Ao mudar os dias, a divisão nova começa na unidade atual; as unidades já concluídas ficam como estão.
+function ensureSplit() {
+  const desired = splitForDays(trainingDays().length);
+  if (!profile.splits?.length) {
+    const hadAbcd = (profile.completedLessons || []).some((id) => /^u\d+-[a-d]$/.test(id));
+    profile.splits = [{ from: 1, split: hadAbcd ? 'abcd' : desired }];
+  }
+  const last = profile.splits[profile.splits.length - 1];
+  if (last.split === desired) return false;
+  // A divisão nova vale já na unidade atual (o histórico, XP e cargas continuam guardados).
+  const from = currentUnitN();
+  if (last.from >= from) last.split = desired; else profile.splits.push({ from, split: desired });
+  return true;
+}
+
 // Unidade atual = a primeira que ainda tem treino por fazer (a trilha é infinita).
 const currentUnitN = () => {
   const done = new Set(profile.completedLessons);
   let n = 1;
-  while (n < 100000 && unitAt(n).lessons.every((l) => done.has(l.id))) n += 1;
+  while (n < 100000 && unitN(n).lessons.every((l) => done.has(l.id))) n += 1;
   return n;
 };
-const currentLesson = () => unitAt(currentUnitN()).lessons.find((l) => !profile.completedLessons.includes(l.id));
+const currentLesson = () => unitN(currentUnitN()).lessons.find((l) => !profile.completedLessons.includes(l.id));
 
 function refreshWeekAndStreak() {
   // Zera o XP semanal na virada da semana (segunda-feira).
@@ -205,10 +225,7 @@ function nextLoad(item, sets) {
 }
 
 const workoutOf = (lesson) => workouts[lesson.workout];
-const lessonTitle = (lesson) => {
-  const wk = workoutOf(lesson);
-  return /^[A-D]$/.test(wk.letter) ? `Treino ${wk.letter} · ${wk.title}` : wk.title;
-};
+const lessonTitle = (lesson) => workoutOf(lesson).name;
 // Duração estimada: cada série (execução + descanso do exercício) + minutos de cardio.
 const planStats = (plan) => {
   const sets = plan.filter((i) => i.id !== 'cardio').reduce((n, i) => n + i.sets, 0);
@@ -218,7 +235,7 @@ const planStats = (plan) => {
 const planFor = (lesson, levelId) => prescribe(workoutOf(lesson)[levelId], profile.goal || 'massa', levelId);
 
 function newSession(lessonId, levelId) {
-  const lesson = lessonById(lessonId);
+  const lesson = findLesson(lessonId);
   const level = levels.find((lv) => lv.id === levelId) || levels[1];
   if (!lesson) return null;
   const items = planFor(lesson, level.id);
@@ -332,7 +349,7 @@ const views = {
       <div class="stack">
         <h2 class="section-title" id="dias">Em quais dias você treina?</h2>
         ${dayPicker(draft.trainingDays, 'dias')}
-        <p class="muted" style="font-size:14px;font-weight:600">${draft.trainingDays.length} dias por semana. Nos outros, é folga: não quebra sua sequência.</p>
+        <span class="split-chip">${icon.layers(16)}<b>${SPLITS[splitForDays(draft.trainingDays.length)].name}</b><small>${SPLITS[splitForDays(draft.trainingDays.length)].desc}</small></span>
       </div>
       <div class="spacer"></div>
       <button type="button" class="btn btn--primary" data-action="save-onboarding">Continuar</button>
@@ -346,7 +363,7 @@ const views = {
     const done = new Set(profile.completedLessons);
     // Mostra só a unidade anterior, a atual e a próxima (a trilha é infinita).
     const from = Math.max(1, curN - 1);
-    const shown = [from, ...(from < curN ? [curN] : []), curN + 1].map(unitAt);
+    const shown = [from, ...(from < curN ? [curN] : []), curN + 1].map(unitN);
     let mascotPlaced = false;
     let afterCurrent = false;
 
@@ -357,13 +374,13 @@ const views = {
         const title = lessonTitle(l);
         const isDone = done.has(l.id);
         const isCurrent = cur && l.id === cur.id;
-        const openIcon = l.type === 'chest' ? icon.chest(30) : l.type === 'trophy' ? icon.trophy(28) : `<span class="node__letter node__letter--sm">${wk.letter}</span>`;
+        const openIcon = l.type === 'chest' ? icon.chest(30) : l.type === 'trophy' ? icon.trophy(28) : `<span class="node__letter node__letter--sm ${wk.letter.length > 1 ? 'node__letter--xs' : ''}">${wk.letter}</span>`;
         let node;
         if (isDone) node = `<button type="button" class="node node--done" data-action="open-lesson" data-id="${l.id}" aria-label="${esc(title)}, concluído. Refazer">${icon.check(30)}</button>`;
-        else if (isCurrent) node = `<span class="start-tip" aria-hidden="true">${session?.started && session.lesson.id === l.id ? 'CONTINUAR' : 'COMEÇAR'}</span><button type="button" class="node node--current" data-action="open-lesson" data-id="${l.id}" aria-label="${esc(title)}, começar">${l.type === 'chest' ? icon.chest(36) : l.type === 'trophy' ? icon.trophy(36) : `<span class="node__letter">${wk.letter}</span>`}</button>`;
+        else if (isCurrent) node = `<span class="start-tip" aria-hidden="true">${session?.started && session.lesson.id === l.id ? 'CONTINUAR' : 'COMEÇAR'}</span><button type="button" class="node node--current" data-action="open-lesson" data-id="${l.id}" aria-label="${esc(title)}, começar">${l.type === 'chest' ? icon.chest(36) : l.type === 'trophy' ? icon.trophy(36) : `<span class="node__letter ${wk.letter.length > 1 ? 'node__letter--two' : ''}">${wk.letter}</span>`}</button>`;
         // Qualquer treino pode ser feito: a pessoa escolhe. O "da vez" só fica em destaque.
         else node = `<button type="button" class="node node--open" data-action="open-lesson" data-id="${l.id}" aria-label="${esc(title)}">${openIcon}</button>`;
-        const label = /^[A-D]$/.test(wk.letter) ? `${wk.letter} · ${wk.title}` : wk.title.split(' · ')[0];
+        const label = wk.short;
         const showMascot = afterCurrent && !mascotPlaced;
         if (showMascot) mascotPlaced = true;
         if (isCurrent) afterCurrent = true;
@@ -375,7 +392,7 @@ const views = {
       <div class="unit-zone">
         <div class="unit ${unit.n > curN ? 'unit--next' : ''}">
           <div class="unit__text">
-            <span class="unit__eyebrow">${unit.eyebrow}</span>
+            <span class="unit__eyebrow">${unit.eyebrow} · ${SPLITS[unit.split].name.toUpperCase()}</span>
             <h${unit.n === curN ? 1 : 2} class="unit__title">${esc(unit.title)}</h${unit.n === curN ? 1 : 2}>
           </div>
         </div>
@@ -716,10 +733,10 @@ function workoutList() {
 
 // Folha que abre ao tocar num círculo: escolha entre Leve, Normal e Puxado.
 function levelSheet(lessonId) {
-  const lesson = lessonById(lessonId);
+  const lesson = findLesson(lessonId);
   if (!lesson) return '';
   const wk = workoutOf(lesson);
-  const unit = unitAt(lesson.unit);
+  const unit = unitN(lesson.unit);
   const bars = (n) => `<span class="level__bars" aria-hidden="true">${[1, 2, 3].map((b) => `<i class="${b <= n ? 'on' : ''}"></i>`).join('')}</span>`;
 
   const rx = GOAL_RX[profile.goal] || GOAL_RX.massa;
@@ -1006,7 +1023,8 @@ function ajustesBody() {
 
       <div class="field"><span id="pf-dias">Dias de treino</span>
         ${dayPicker(trainingDays(), 'pf-dias', 'profile')}
-        <small>${trainingDays().length} dias por semana · folga não quebra a sequência</small></div>
+        <small>${trainingDays().length} dias por semana · folga não quebra a sequência</small>
+        <span class="split-chip">${icon.layers(16)}<b>${SPLITS[splitForDays(trainingDays().length)].name}</b><small>${SPLITS[splitForDays(trainingDays().length)].desc}</small></span></div>
 
       <div class="field"><span id="pf-obj">Objetivo</span>
         <div class="seg" role="radiogroup" aria-labelledby="pf-obj">
@@ -1295,7 +1313,7 @@ const actions = {
     const i = target.indexOf(d);
     if (i >= 0) { if (target.length > 1) target.splice(i, 1); } else target.push(d);
     target.sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7));
-    if (el.dataset.target === 'profile') { profile.daysPerWeek = target.length; data.saveProfile(profile); }
+    if (el.dataset.target === 'profile') { profile.daysPerWeek = target.length; ensureSplit(); data.saveProfile(profile); }
     render();
   },
 
@@ -1303,6 +1321,7 @@ const actions = {
     profile.goal = draft.goal;
     profile.trainingDays = [...draft.trainingDays];
     profile.daysPerWeek = draft.trainingDays.length;
+    ensureSplit();
     await data.saveProfile(profile);
     go('trilha');
   },
@@ -1642,6 +1661,8 @@ async function boot() {
     profile.avatarOwned = profile.avatarOwned || [];
     data.saveProfile(profile);
   }
+  const hadSplits = Boolean(profile.splits?.length);
+  if (ensureSplit() || !hadSplits) data.saveProfile(profile);
   const wasOnWorkout = restoreSession();
   window.addEventListener('hashchange', onRoute);
   // Fechou o app no meio do treino? Volta direto para ele. (Se estava na trilha, fica lá com a barra "Continuar".)

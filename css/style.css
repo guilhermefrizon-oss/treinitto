@@ -961,3 +961,10 @@ button.set__tap:active .set__check { transform: scale(.88); }
 /* Menu e barra "Continuar" sempre por cima da trilha */
 .bottom-nav { z-index: 10; }
 .resume-bar { z-index: 11; }
+
+/* Divisões: letras de dois caracteres (SA, IB) e o selo da divisão */
+.node__letter--two { font-size: 28px; letter-spacing: -1px; }
+.node__letter--xs { font-size: 22px; letter-spacing: -1px; }
+.split-chip { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; align-self: flex-start;
+  padding: 6px 12px; border-radius: 14px; background: var(--green-l); color: var(--green-d); font-size: 14px; }
+.split-chip small { flex-basis: 100%; padding-left: 22px; margin-top: -2px; font-size: 12px; font-weight: 700; color: var(--green-d); opacity: .8; }

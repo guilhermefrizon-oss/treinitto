@@ -4,7 +4,7 @@
 // então não precisa guardar nada a mais (e funciona com dados antigos).
 // ==========================================================
 
-import { unitAt } from './content.js';
+import { unitAt, splitAt, SPLITS } from './content.js';
 
 // ---------- Níveis ----------
 // Um treino Normal dá ~110 XP. Nível 10 ≈ 85 treinos (uns 5 meses a 4x/semana).
@@ -240,13 +240,16 @@ export function achievements(profile, history, exercises) {
   list.forEach((w) => { const k = weekKey(w.date); (perWeek[k] = perWeek[k] || new Set()).add(w.date); });
   const perfectWeeks = Object.values(perWeek).filter((s) => s.size >= goal).length;
   const done = new Set(profile.completedLessons || []);
-  const unitDone = (u) => unitAt(u + 1).lessons.every((l) => done.has(l.id));
-  const abcd = ['A', 'B', 'C', 'D'].filter((k) => letters.has(k)).length;
+  const unitDone = (u) => unitAt(u + 1, splitAt(profile, u + 1)).lessons.every((l) => done.has(l.id));
+  // Ciclo completo: todos os treinos diferentes da divisão atual.
+  const curSplit = (profile.splits?.length ? profile.splits[profile.splits.length - 1].split : 'abcd');
+  const cycle = [...new Set(SPLITS[curSplit].seq.map(([, wk]) => wk))];
+  const abcd = cycle.filter((k) => letters.has(k)).length;
 
   const a = (id, name, desc, emoji, cur, goalN) => ({ id, name, desc, emoji, cur: Math.min(cur, goalN), goal: goalN, done: cur >= goalN });
   return [
     a('primeiro', 'Primeiro passo', 'Conclua seu primeiro treino', '👟', n, 1),
-    a('abcd', 'Ciclo completo', 'Faça os treinos A, B, C e D', '🔄', abcd, 4),
+    a('abcd', 'Ciclo completo', 'Faça todos os treinos da sua divisão', '🔄', abcd, cycle.length),
     a('seq3', 'Pegando ritmo', '3 treinos na sequência', '🔥', best, 3),
     a('semana', 'Semana perfeita', 'Treine todos os dias marcados de uma semana', '📅', perfectWeeks, 1),
     a('carga', 'Subiu a carga', 'Aumente a carga de um exercício', '📈', ups, 1),

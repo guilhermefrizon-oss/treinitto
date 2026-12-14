@@ -621,3 +621,13 @@ button.node { padding: 0; }
 .wl__icon--go { width: 46px; height: 46px; }
 .wl__num { width: 26px; height: 26px; font-size: 13px; }
 .wl__item { padding: 12px 10px 12px 12px; }
+
+/* Bolinha da série: toque para concluir (e na última feita, para desfazer) */
+.set__tap {
+  width: 44px; height: 44px; margin: -7px -5px; padding: 0;
+  display: grid; place-items: center;
+  background: none; border: none; cursor: pointer;
+}
+button.set__tap:active .set__check { transform: scale(.88); }
+.set--current .set__check { width: 34px; height: 34px; }
+.set__check { transition: transform .08s; }

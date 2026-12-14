@@ -352,7 +352,14 @@ const views = {
       const reps = editable
         ? `<span class="stepper"><button type="button" data-action="reps" data-d="-1" aria-label="${ex.unit === 's' ? 'Menos segundos' : 'Menos repetições'}">−</button><span>${fmtReps(s.reps, ex)}</span><button type="button" data-action="reps" data-d="1" aria-label="${ex.unit === 's' ? 'Mais segundos' : 'Mais repetições'}">+</button></span>`
         : `<span>${fmtReps(s.reps, ex)}</span>`;
-      return `<li class="set ${cls}"><span>${i + 1}</span>${load}${reps}<span class="set__check">${s.done ? icon.check() : ''}</span></li>`;
+      const lastDone = s.done && (i === currentSet - 1 || (allDone && i === sets.length - 1));
+      const circle = `<span class="set__check">${s.done ? icon.check() : ''}</span>`;
+      const check = i === currentSet
+        ? `<button type="button" class="set__tap" data-action="complete-set" aria-label="Concluir série ${i + 1}">${circle}</button>`
+        : lastDone
+          ? `<button type="button" class="set__tap" data-action="undo-set" aria-label="Desfazer série ${i + 1}">${circle}</button>`
+          : `<span class="set__tap" aria-hidden="true">${circle}</span>`;
+      return `<li class="set ${cls}"><span>${i + 1}</span>${load}${reps}${check}</li>`;
     }).join('');
 
     const isLast = nextPending(exIndex) === -1;
@@ -842,12 +849,23 @@ const actions = {
     unlockAudio();
     session.restDoneFlash = false;
     const set = session.sets.find((s) => !s.done);
+    if (!set) return;
     set.done = true;
     session.xp += rules.xpPerSet;
+    if (navigator.vibrate) navigator.vibrate(30);
     if (session.sets.some((s) => !s.done)) startRest(); else stopRest();
     render();
   },
 
+  'undo-set': () => {
+    const done = session.sets.filter((x) => x.done);
+    if (!done.length) return;
+    done[done.length - 1].done = false;
+    session.xp = Math.max(0, session.xp - rules.xpPerSet);
+    session.restDoneFlash = false;
+    stopRest();
+    render();
+  },
   'skip-rest': () => { stopRest(); session.restDoneFlash = false; render(); },
 
   'rest-adjust': (el) => {

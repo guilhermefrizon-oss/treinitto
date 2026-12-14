@@ -95,13 +95,26 @@ const mascot = (w) => `<img class="mascot" src="assets/treinitto.svg" width="${w
 const bottomNav = (active) => {
   const item = (route, label, ic) =>
     `<a href="#/${route}" ${active === route ? 'aria-current="page"' : ''}>${ic(24)}${label}</a>`;
-  return `<nav class="bottom-nav" aria-label="Navegação principal">
+  return `${resumeBar()}<nav class="bottom-nav" aria-label="Navegação principal">
     ${item('trilha', 'Trilha', icon.home)}
     ${item('treinos', 'Treinos', icon.dumbbell)}
     ${item('liga', 'Liga', icon.shield)}
     ${item('perfil', 'Perfil', icon.user)}
   </nav>`;
 };
+
+// Barra "treino em andamento" acima da navegação: volta para o treino de onde parou.
+function resumeBar() {
+  if (!session || !session.started) return '';
+  const done = session.status.filter((x) => x === 'done').length;
+  const total = session.status.filter((x) => x !== 'skipped').length;
+  const resting = session.restLeft > 0 ? ` · descanso <span id="rest-time">${fmtTime(session.restLeft)}</span>` : '';
+  return `<a class="resume-bar" href="#/treino/${session.lesson.id}/${session.level.id}">
+    <span class="resume-bar__icon">${icon.playLine(20)}</span>
+    <span class="resume-bar__text"><b>${esc(lessonTitle(session.lesson))}</b><small>Em andamento · ${done} de ${total} feitos${resting}</small></span>
+    <span class="resume-bar__go">Continuar</span>
+  </a>`;
+}
 
 // ---------- Regras de progresso ----------
 
@@ -287,7 +300,7 @@ const views = {
         const lockedIcon = l.type === 'chest' ? icon.chest(30) : l.type === 'trophy' ? icon.trophy(28) : icon.lock(26);
         let node;
         if (done) node = `<button type="button" class="node node--done" data-action="open-lesson" data-id="${l.id}" aria-label="${esc(title)}, concluído. Refazer">${icon.check(30)}</button>`;
-        else if (isCurrent) node = `<span class="start-tip" aria-hidden="true">COMEÇAR</span><button type="button" class="node node--current" data-action="open-lesson" data-id="${l.id}" aria-label="${esc(title)}, começar">${l.type === 'chest' ? icon.chest(36) : l.type === 'trophy' ? icon.trophy(36) : `<span class="node__letter">${wk.letter}</span>`}</button>`;
+        else if (isCurrent) node = `<span class="start-tip" aria-hidden="true">${session?.started && session.lesson.id === l.id ? 'CONTINUAR' : 'COMEÇAR'}</span><button type="button" class="node node--current" data-action="open-lesson" data-id="${l.id}" aria-label="${esc(title)}, começar">${l.type === 'chest' ? icon.chest(36) : l.type === 'trophy' ? icon.trophy(36) : `<span class="node__letter">${wk.letter}</span>`}</button>`;
         else node = `<button type="button" class="node node--locked" disabled aria-label="${esc(title)}, bloqueado">${lockedIcon}</button>`;
         const label = /^[A-D]$/.test(wk.letter) ? `${wk.letter} · ${wk.title}` : wk.title.split(' · ')[0];
         const showMascot = gi === current + 1;
@@ -381,7 +394,7 @@ const views = {
     return `
     <section class="screen">
       <div class="topbar">
-        <button type="button" class="icon-btn" data-action="quit" aria-label="Sair do treino">${icon.close(24)}</button>
+        <button type="button" class="icon-btn" data-action="leave" aria-label="Voltar ao início (o treino fica salvo)">${icon.back(24)}</button>
         <div class="progress" role="progressbar" aria-label="Progresso do treino" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><div class="progress__bar" style="width:${pct}%"></div></div>
         <span class="xp-pill">${icon.bolt(18)}+${session.xp}</span>
         <button type="button" class="icon-btn" data-action="open-list" aria-label="Ver lista de exercícios">${icon.list(24)}</button>
@@ -561,13 +574,14 @@ function workoutList() {
   } else {
     const canGoOn = s.status[s.exIndex] === 'pending' || nextPending(s.exIndex) !== -1;
     footer = `${canGoOn ? `<button type="button" class="btn btn--primary" data-action="back-to-workout">${icon.playLine(22)} Voltar ao treino</button>` : ''}
-      ${anySetDone() ? `<button type="button" class="btn ${canGoOn ? 'btn--ghost' : 'btn--primary'}" data-action="finish-now">${icon.flag(20)} Finalizar treino agora</button>` : ''}`;
+      ${anySetDone() ? `<button type="button" class="btn ${canGoOn ? 'btn--ghost' : 'btn--primary'}" data-action="finish-now">${icon.flag(20)} Finalizar treino agora</button>` : ''}
+      <button type="button" class="btn btn--ghost btn--danger" data-action="quit">${icon.close(18)} Descartar treino</button>`;
   }
 
   return `
   <section class="screen">
     <div class="topbar">
-      <button type="button" class="icon-btn" data-action="quit" aria-label="Sair do treino">${icon.close(24)}</button>
+      <button type="button" class="icon-btn" data-action="leave" aria-label="Voltar ao início${s.started ? ' (o treino fica salvo)' : ''}">${s.started ? icon.back(24) : icon.close(24)}</button>
       <span class="topbar__title">${s.started ? 'Exercícios do treino' : 'Resumo do treino'}</span>
       ${s.started ? `<span class="xp-pill">${icon.bolt(18)}+${s.xp}</span>` : '<span></span>'}
     </div>
@@ -732,7 +746,7 @@ function parseRoute() {
 function persistSession() {
   if (!session) return;
   const { lesson, level, swapFor, restDoneFlash, ...rest } = session;
-  data.saveSession({ ...rest, lessonId: lesson.id, levelId: level.id, savedAt: Date.now() });
+  data.saveSession({ ...rest, lessonId: lesson.id, levelId: level.id, onWorkout: parseRoute().name === 'treino', savedAt: Date.now() });
 }
 
 function restoreSession() {
@@ -740,13 +754,14 @@ function restoreSession() {
   if (!snap || Date.now() - snap.savedAt > 12 * 3600 * 1000) { data.clearSession(); return; }
   const base = newSession(snap.lessonId, snap.levelId);
   if (!base) { data.clearSession(); return; }
-  const { lessonId, levelId, savedAt, ...rest } = snap;
+  const { lessonId, levelId, savedAt, onWorkout, ...rest } = snap;
   session = { ...base, ...rest, swapFor: null, restDoneFlash: false };
   session.sets = session.allSets[session.exIndex];
   // Descanso que estava rodando continua de onde parou (se ainda não acabou).
   const left = session.restEnd ? Math.ceil((session.restEnd - Date.now()) / 1000) : 0;
   session.restLeft = 0;
   if (left > 0 && session.sets.some((x) => !x.done)) startRest(left);
+  return onWorkout;
 }
 
 // Mantém a tela acesa durante o treino (quando o navegador permite).
@@ -779,10 +794,13 @@ async function onRoute() {
   if (name === 'treino') {
     // Sem nível na rota (link antigo) → volta para a trilha.
     if (!extra && !session) return go('trilha');
-    if (!session || session.lesson.id !== param || (extra && session.level.id !== extra)) session = newSession(param, extra);
+    const other = session && (session.lesson.id !== param || (extra && session.level.id !== extra));
+    if (other && session.started && !confirm(`Você tem um treino em andamento (${lessonTitle(session.lesson)}). Descartar e começar este?`)) {
+      return go(`treino/${session.lesson.id}/${session.level.id}`);
+    }
+    if (!session || other) { stopRest(); session = newSession(param, extra); }
     if (!session) return go('trilha');
   }
-  if (name !== 'treino') stopRest();
   if (name === 'liga') { league = null; render(); league = await data.getLeague(profile); }
   if (name === 'treinos') { history = null; render(); history = await data.getWorkouts(); }
 
@@ -964,8 +982,14 @@ const actions = {
     await finishLesson();
   },
 
+  // Volta para a trilha mantendo o treino salvo (só descarta se nem começou).
+  leave: () => {
+    if (!session.started && !anySetDone()) { session = null; data.clearSession(); }
+    go('trilha');
+  },
+
   quit: () => {
-    if (anySetDone() && !confirm('Sair do treino? O progresso deste treino não será salvo.')) return;
+    if (anySetDone() && !confirm('Descartar este treino? As séries feitas hoje não serão salvas.')) return;
     session = null;
     data.clearSession();
     stopRest();
@@ -1038,10 +1062,10 @@ async function boot() {
   profile = await data.getProfile();
   refreshWeekAndStreak();
   if (profile.goal) draft = { goal: profile.goal, days: profile.daysPerWeek || 4 };
-  restoreSession();
+  const wasOnWorkout = restoreSession();
   window.addEventListener('hashchange', onRoute);
-  // Treino em andamento? Volta direto para ele.
-  if (session && parseRoute().name !== 'treino') location.hash = `#/treino/${session.lesson.id}/${session.level.id}`;
+  // Fechou o app no meio do treino? Volta direto para ele. (Se estava na trilha, fica lá com a barra "Continuar".)
+  if (session && wasOnWorkout && parseRoute().name !== 'treino') location.hash = `#/treino/${session.lesson.id}/${session.level.id}`;
   else onRoute();
   // Ao voltar para o app (trocou de aba, desbloqueou a tela): salva, retoma o descanso e a tela acesa.
   document.addEventListener('visibilitychange', () => {

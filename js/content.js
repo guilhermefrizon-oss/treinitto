@@ -120,6 +120,55 @@ export const exercises = {
     'Cotovelos embaixo dos ombros, corpo em linha reta. Contraia abdômen e glúteos.', { unit: 's' })
 };
 
+// Vídeos de execução no YouTube (ID = o que vem depois de "v="). Para trocar um vídeo, mude só o ID.
+const videos = {
+  'agachamento-livre': 'rM6SDUdl9fs',
+  'leg-press': 'waAxlYvtCcI',
+  'afundo-halteres': '6Zz_RG0EHFE',
+  'cadeira-extensora': 'pJZXbaF-MCM',
+  'mesa-flexora': '8Nat6GRiEoc',
+  'stiff-halteres': 'XlGjQYUN4RQ',
+  'panturrilha-pe': 'qWHH0We_9r0',
+  'agachamento-smith': 'uCT5wfQIQpk',
+  'hack-machine': 'Whp712OHPl8',
+  'cadeira-flexora': 'rdZS_kgnjZs',
+  'panturrilha-sentado': 'Bx6elAOgxMI',
+  'supino-reto': 'WwXS2TeFmeg',
+  'supino-maquina': 'qmSOsrheLEg',
+  'supino-inclinado-halteres': 'G-i3jMIbDmo',
+  'crucifixo-maquina': 'Slz8I1rybUY',
+  'supino-reto-halteres': 'k3XrYKW3Lxs',
+  'flexao': 'HaaWL7Gt4Cs',
+  'crossover': 'ifwx2iuv4kA',
+  'triceps-polia': 'LlJV9owrwX4',
+  'triceps-corda': 'YQ6MRBeyIAE',
+  'triceps-frances': '_XIrAEnCqn8',
+  'triceps-banco': 'uE3GACa6nlU',
+  'puxada-frente': 'BOW9my4J_ek',
+  'remada-baixa': '2YebbYuuBJQ',
+  'remada-curvada': 'hnchPuTZC1w',
+  'remada-unilateral': 'JE3XUqMyHXo',
+  'remada-maquina': 'uQNhosSt0eo',
+  'barra-fixa-graviton': 'yoGQNEHGlak',
+  'pulldown': '7XprSYwflfw',
+  'rosca-direta': 'yopIHJ-jr3w',
+  'rosca-alternada': '865ar4KPodA',
+  'rosca-polia': 'Urrhqbe9Jd4',
+  'rosca-martelo': 'UZCzZJ0_2jg',
+  'desenvolvimento-halteres': '0uB7PH3oFVo',
+  'desenvolvimento-maquina': 'Q7K6DI9R-A8',
+  'elevacao-lateral': 'qDAoUOmdbi4',
+  'elevacao-lateral-polia': 'CCekl3JkW3w',
+  'elevacao-frontal': 'jhxLYSm_P-k',
+  'crucifixo-inverso': 'qDxHMa9ykX0',
+  'encolhimento': 'cZLgyI2OKcs',
+  'abdominal-supra': 'UvmyzOKzWEs',
+  'abdominal-maquina': '_g6RCj4cq4I',
+  'elevacao-pernas': 'oq4Xb_xI618',
+  'prancha': 'OnVIGDpnMow',
+};
+for (const [id, yt] of Object.entries(videos)) if (exercises[id]) exercises[id].youtubeId = yt;
+
 // Exercícios parecidos para trocar na hora (máquina ocupada, incômodo, academia sem o aparelho).
 export const alternatives = {
   'agachamento-livre': ['agachamento-smith', 'hack-machine', 'leg-press'],

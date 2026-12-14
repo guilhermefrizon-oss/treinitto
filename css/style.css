@@ -612,3 +612,6 @@ button.node { padding: 0; }
 .evo__val em { font-style: normal; margin-left: 6px; padding: 1px 6px; border-radius: 999px; background: var(--green-l); color: var(--green-d); font-weight: 800; font-size: 12px; }
 
 .stepper > span { white-space: nowrap; }
+
+.video-link { display: inline-flex; align-items: center; gap: 6px; margin-top: -6px; font-size: 13px; font-weight: 700; color: var(--muted); text-decoration: underline; }
+.video-link svg path { fill: currentColor; }

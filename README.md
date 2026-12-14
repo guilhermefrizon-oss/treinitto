@@ -35,6 +35,16 @@ firestore.rules         regras de segurança do Firestore
 
 Rotas: `#/boas-vindas`, `#/objetivo`, `#/trilha`, `#/treino/<id-da-lição>/<nível>`, `#/concluido` e `#/liga`.
 
+## No dia do treino
+
+- **Resumo do treino:** lista com todos os exercícios, onde dá para trocar (⇄) ou pular (⏸) qualquer um.
+- **Aquecimento:** o primeiro exercício com carga traz 2 séries leves (50% × 12 e 75% × 6), que não contam XP.
+- **Descanso:** timer grande com ±15 s, bipes nos 3 últimos segundos e alerta (som + vibração) no fim. Ele conta pelo relógio, então não atrasa se o navegador pausar.
+- **Última vez:** cada exercício mostra a carga e as repetições do treino anterior.
+- **Trocar exercício:** alternativas parecidas para cada exercício (`alternatives` em js/content.js).
+- **Vídeos:** cada exercício tem um vídeo de execução do YouTube (`videos` em js/content.js), com link de reserva caso o vídeo não carregue dentro do app.
+- **Tela Treinos:** dias treinados na semana, próximo treino, histórico com séries e volume e a evolução das cargas.
+
 ## Trilha e treinos (js/content.js)
 
 Divisão **ABCD**, igual para todos:

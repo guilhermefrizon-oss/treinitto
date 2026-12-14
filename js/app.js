@@ -338,7 +338,8 @@ const views = {
     const position = session.status.slice(0, exIndex).filter((st) => st !== 'skipped').length + 1;
 
     const video = ex.youtubeId
-      ? `<div class="video"><iframe src="https://www.youtube-nocookie.com/embed/${esc(ex.youtubeId)}?rel=0" title="Execução: ${esc(ex.name)}" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture" allowfullscreen loading="lazy"></iframe></div>`
+      ? `<div class="video"><iframe src="https://www.youtube-nocookie.com/embed/${esc(ex.youtubeId)}?rel=0&playsinline=1" title="Execução: ${esc(ex.name)}" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture" allowfullscreen loading="lazy"></iframe></div>
+         <a class="video-link" href="https://www.youtube.com/watch?v=${esc(ex.youtubeId)}" target="_blank" rel="noopener">${icon.play(14)} Não carregou? Abrir no YouTube</a>`
       : `<a class="video" href="https://www.youtube.com/results?search_query=${encodeURIComponent(ex.name + ' execução')}" target="_blank" rel="noopener" aria-label="Ver execução de ${esc(ex.name)} no YouTube">
           <span class="video__play">${icon.play()}</span><span class="video__label">Ver execução no YouTube</span></a>`;
 

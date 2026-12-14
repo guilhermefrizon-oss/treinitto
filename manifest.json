@@ -1,0 +1,15 @@
+{
+  "name": "Treinitto",
+  "short_name": "Treinitto",
+  "description": "Treino de academia em trilhas curtas, com sequência de dias e liga semanal.",
+  "lang": "pt-BR",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#FFF8EE",
+  "theme_color": "#FFF8EE",
+  "icons": [
+    { "src": "assets/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

@@ -1,0 +1,72 @@
+# Treinitto
+
+O "Duolingo da academia": trilhas curtas de treino, sequência de dias, XP e liga semanal, com o Treinitto, o haltere italiano, como mascote.
+
+App de página única em HTML, CSS e JavaScript puro (ES modules), pronto para PWA e com a camada de dados preparada para Firebase.
+
+## Rodar localmente
+
+Como o app usa ES modules, ele precisa de um servidor; abrir o `index.html` direto no navegador não funciona.
+
+```bash
+# qualquer um destes, na pasta do projeto
+npx serve .
+python3 -m http.server 8080
+```
+
+Ou use a extensão **Live Server** do VS Code.
+
+Sem configurar nada, o app roda em **modo local**: os dados ficam no `localStorage` e a liga usa rivais de exemplo.
+
+## Estrutura
+
+```
+index.html              casca do app
+css/style.css           tokens (cores, fontes) + componentes
+js/app.js               rotas, telas e regras (sequência, XP, progressão de carga)
+js/content.js           trilhas, lições, exercícios e regras do jogo
+js/data.js              camada de dados: Firebase ou localStorage
+js/firebase.js          Auth anônimo + Firestore (carregado só se configurado)
+js/firebase-config.js   sua config do Firebase
+assets/                 mascote e ícone
+manifest.json, sw.js    PWA (instalar na tela inicial, abrir offline)
+firestore.rules         regras de segurança do Firestore
+```
+
+Rotas: `#/boas-vindas`, `#/objetivo`, `#/trilha`, `#/treino/<id-da-lição>`, `#/concluido` e `#/liga`.
+
+## Ligar o Firebase
+
+1. Crie um projeto no [Console do Firebase](https://console.firebase.google.com) e adicione um app **Web**.
+2. Em **Authentication › Sign-in method**, ative o provedor **Anônimo**.
+3. Crie o **Firestore Database** e publique as regras de `firestore.rules`.
+4. Cole a config em `js/firebase-config.js`.
+
+Pronto: perfil, histórico e liga passam a ser salvos no Firestore.
+
+```
+users/{uid}                        perfil: objetivo, XP, sequência, cargas, lições concluídas
+users/{uid}/logs/{id}              cada treino finalizado
+leagues/{leagueId}/members/{uid}   nome + XP da semana (ranking)
+```
+
+A versão do SDK do Firebase está fixada em `js/firebase.js` (10.12.2). Para atualizar, troque o número nas três URLs.
+
+## Regras do jogo (js/content.js › rules)
+
+- **XP:** 5 por série concluída, mais 20 de bônus por lição concluída.
+- **Sequência:** sobe 1 por dia com treino. Se você pular um dia, um **congelamento** salva a sequência.
+- **Progressão dupla:** quem bate todas as repetições em todas as séries sobe a carga no próximo treino, usando o `increment` de cada exercício. Se faltar alguma repetição, a carga se mantém.
+- **Liga:** os 5 primeiros sobem e os 2 últimos descem. O XP semanal zera toda segunda-feira.
+
+## Vídeos de execução
+
+Em `js/content.js`, preencha o campo `youtubeId` de cada exercício com o ID do vídeo, que é o trecho depois de `v=` no link. Com o ID preenchido, o vídeo toca dentro do app pelo player do YouTube (modo `youtube-nocookie`). Com o campo vazio, o app mostra um link de busca no YouTube.
+
+## Próximos passos
+
+- Telas **Treinos** e **Perfil** (hoje são provisórias)
+- Login com Google para não perder o progresso ao trocar de aparelho (hoje o Auth é anônimo)
+- Cloud Function para fechar a liga toda semana (promover e rebaixar) e para validar o XP no servidor
+- Ícones PNG (192 e 512 px) no manifest, para instalar no iOS
+- Revisão das trilhas e dos vídeos por um profissional de educação física

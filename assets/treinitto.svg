@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 120">
+<title>Treinitto</title>
+<rect x="20" y="54" width="200" height="12" rx="6" fill="#4A4540"/>
+<rect x="6" y="28" width="18" height="64" rx="8" fill="#1F9D55" stroke="#1E1B18" stroke-width="3"/>
+<rect x="26" y="16" width="24" height="88" rx="10" fill="#1F9D55" stroke="#1E1B18" stroke-width="3"/>
+<rect x="190" y="16" width="24" height="88" rx="10" fill="#D63A2A" stroke="#1E1B18" stroke-width="3"/>
+<rect x="216" y="28" width="18" height="64" rx="8" fill="#D63A2A" stroke="#1E1B18" stroke-width="3"/>
+<rect x="58" y="26" width="124" height="68" rx="34" fill="#FFF4E2" stroke="#1E1B18" stroke-width="3"/>
+<path d="M92 40 q9 -6 18 0 M130 40 q9 -6 18 0" fill="none" stroke="#1E1B18" stroke-width="3.5" stroke-linecap="round"/>
+<ellipse cx="101" cy="52" rx="5.5" ry="7.5" fill="#1E1B18"/>
+<ellipse cx="139" cy="52" rx="5.5" ry="7.5" fill="#1E1B18"/>
+<circle cx="103" cy="49" r="2" fill="#FFFFFF"/>
+<circle cx="141" cy="49" r="2" fill="#FFFFFF"/>
+<ellipse cx="84" cy="68" rx="7" ry="4" fill="#F2A28F"/>
+<ellipse cx="156" cy="68" rx="7" ry="4" fill="#F2A28F"/>
+<path d="M120 66 C112 58 98 58 92 66 C88 71 80 70 80 64 C80 75 94 80 104 74 C110 71 116 70 120 68 C124 70 130 71 136 74 C146 80 160 75 160 64 C160 70 152 71 148 66 C142 58 128 58 120 66 Z" fill="#3B2A20"/>
+<path d="M112 81 q8 6 16 0" fill="none" stroke="#1E1B18" stroke-width="3" stroke-linecap="round"/>
+</svg>

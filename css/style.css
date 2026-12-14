@@ -397,6 +397,45 @@ button.node { padding: 0; }
 .zone--down { color: var(--red-d); }
 .zone--down::before, .zone--down::after { background: var(--red-l); }
 
+/* ---------- Lista de exercícios do treino ---------- */
+
+.topbar__title { flex: 1; text-align: center; font-weight: 800; font-size: 17px; }
+.btn:disabled { opacity: .5; pointer-events: none; }
+
+.wl { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.wl__item {
+  display: flex; align-items: center; gap: 12px;
+  padding: 12px 12px 12px 14px; border-radius: var(--radius);
+  background: var(--card); border: 2px solid var(--line);
+}
+.wl__item--current { border-color: var(--green); background: var(--green-l); }
+.wl__item--skipped { background: transparent; border-style: dashed; }
+.wl__item--skipped .wl__name { text-decoration: line-through; color: var(--muted); }
+.wl__item--skipped .wl__meta, .wl__item--skipped .wl__num { opacity: .6; }
+.wl__num {
+  flex: none; width: 30px; height: 30px; border-radius: 50%;
+  display: grid; place-items: center;
+  background: var(--locked); color: var(--ink); font-weight: 800; font-size: 14px;
+}
+.wl__item--done .wl__num { background: var(--green); color: #fff; }
+.wl__text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; align-items: flex-start; }
+.wl__name { font-weight: 800; font-size: 16px; line-height: 1.25; }
+.wl__meta { font-size: 13px; font-weight: 600; color: var(--muted); }
+.wl__badge {
+  display: inline-flex; align-items: center; gap: 4px; margin-top: 4px;
+  padding: 2px 8px; border-radius: 999px;
+  background: var(--locked); color: var(--muted); font-size: 12px; font-weight: 800;
+}
+.wl__badge--done { background: var(--green-l); color: var(--green-d); }
+.wl__badge--now { background: var(--green-d); color: #fff; }
+.wl__actions { flex: none; display: flex; flex-direction: column; gap: 6px; align-items: stretch; }
+.wl__btn {
+  min-height: 36px; padding: 0 12px; border-radius: 10px;
+  background: var(--card); border: 2px solid var(--line);
+  font: inherit; font-size: 14px; font-weight: 800; color: var(--muted); cursor: pointer;
+}
+.wl__btn--go { border-color: var(--green); color: var(--green-d); }
+
 /* ---------- Escolha de nível (folha inferior) ---------- */
 
 .sheet-backdrop {

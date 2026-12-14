@@ -50,6 +50,8 @@ Cada unidade da trilha é uma volta do ABCD, mais um nó especial: o **Baú bôn
 - **Normal:** 5 a 6 exercícios, 3 séries, descanso de 90 s
 - **Puxado:** 7 a 8 exercícios, 3 a 4 séries, descanso de 120 s
 
+Depois de escolher o nível, abre o **resumo do treino** com todos os exercícios: dá para pular qualquer um antes de começar. Durante o treino, o botão de lista (canto superior direito) reabre essa lista para pular, incluir de volta, fazer outro exercício antes (máquina ocupada) ou finalizar o treino antes da hora. A carga só sobe quando todas as séries do exercício foram feitas com todas as repetições.
+
 A carga é guardada por exercício, então a progressão vale em qualquer nível e em qualquer dia em que o exercício aparecer.
 
 ## Ligar o Firebase

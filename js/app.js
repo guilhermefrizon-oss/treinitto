@@ -41,6 +41,7 @@ const svg = (body, size = 24, extra = '') =>
 const icon = {
   back: (s) => svg('<path d="M15 18l-6-6 6-6"/>', s),
   close: (s) => svg('<path d="M6 6l12 12M18 6L6 18"/>', s),
+  list: (s) => svg('<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>', s),
   check: (s = 16) => svg('<path d="M5 12l5 5 9-10"/>', s, 'stroke-width="4"'),
   dumbbell: (s) => svg('<path d="M6 7v10M3 9v6M18 7v10M21 9v6M6 12h12"/>', s),
   lock: (s) => svg('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>', s),
@@ -107,7 +108,7 @@ function applyStreak() {
 // A carga é guardada por exercício, então vale em qualquer nível e em qualquer dia em que ele aparecer.
 function nextLoad(item, sets) {
   const ex = exercises[item.id];
-  const hitAll = sets.every((s) => s.reps >= item.reps);
+  const hitAll = sets.length === item.sets && sets.every((s) => s.done && s.reps >= item.reps);
   return hitAll ? sets[0].load + ex.increment : sets[0].load;
 }
 
@@ -127,16 +128,42 @@ function newSession(lessonId, levelId) {
   const level = levels.find((lv) => lv.id === levelId) || levels[1];
   if (!lesson) return null;
   const items = workoutOf(lesson)[level.id];
+  const allSets = items.map(buildSets);
   return {
     lesson,
     level,
     items,
+    allSets,                                // séries de cada exercício (guardadas ao pular de um para outro)
+    status: items.map(() => 'pending'),     // pending | done | skipped
+    started: false,
+    view: 'list',                           // list (resumo) | exercise
     exIndex: 0,
     xp: 0,
     restLeft: 0,
-    results: [],
-    sets: buildSets(items[0])
+    sets: allSets[0]
   };
+}
+
+// Próximo exercício pendente depois de "from" (dá a volta na lista). -1 = nenhum.
+function nextPending(from) {
+  const n = session.items.length;
+  for (let k = 1; k < n; k++) {
+    const i = (from + k) % n;
+    if (session.status[i] === 'pending') return i;
+  }
+  return -1;
+}
+
+const anySetDone = () => session.allSets.some((sets) => sets.some((st) => st.done));
+
+function goToExercise(i) {
+  stopRest();
+  session.started = true;
+  session.exIndex = i;
+  session.sets = session.allSets[i];
+  session.view = 'exercise';
+  render();
+  window.scrollTo(0, 0);
 }
 
 function buildSets(item) {
@@ -249,13 +276,17 @@ const views = {
 
   treino: () => {
     if (!session) return views.trilha();
+    if (session.view === 'list') return workoutList();
     const { exIndex, sets, items, level } = session;
     const item = items[exIndex];
     const ex = exercises[item.id];
     const total = items.length;
     const currentSet = sets.findIndex((s) => !s.done);
     const allDone = currentSet === -1;
-    const pct = Math.round(((exIndex + (allDone ? 1 : 0)) / total) * 100);
+    const active = session.status.filter((st) => st !== 'skipped').length || 1;
+    const doneCount = session.status.filter((st) => st === 'done').length + (allDone ? 1 : 0);
+    const pct = Math.round((doneCount / active) * 100);
+    const position = session.status.slice(0, exIndex).filter((st) => st !== 'skipped').length + 1;
 
     const video = ex.youtubeId
       ? `<div class="video"><iframe src="https://www.youtube-nocookie.com/embed/${esc(ex.youtubeId)}?rel=0" title="Execução: ${esc(ex.name)}" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture" allowfullscreen loading="lazy"></iframe></div>`
@@ -274,7 +305,7 @@ const views = {
       return `<li class="set ${cls}"><span>${i + 1}</span>${load}${reps}<span class="set__check">${s.done ? icon.check() : ''}</span></li>`;
     }).join('');
 
-    const isLast = exIndex === total - 1;
+    const isLast = nextPending(exIndex) === -1;
     const action = allDone
       ? `<p class="notice">${!ex.increment ? 'Perfetto! Exercício concluído.' : nextLoad(item, sets) > sets[0].load ? `Perfetto! Próximo treino: ${fmtLoad(nextLoad(item, sets), ex)} ↑` : `Quase lá! Mantenha ${fmtLoad(sets[0].load, ex)} no próximo treino`}</p>
          <button type="button" class="btn btn--primary" data-action="next-exercise">${isLast ? 'Finalizar treino' : 'Próximo exercício'}</button>`
@@ -287,9 +318,10 @@ const views = {
         <button type="button" class="icon-btn" data-action="quit" aria-label="Sair do treino">${icon.close(24)}</button>
         <div class="progress" role="progressbar" aria-label="Progresso do treino" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><div class="progress__bar" style="width:${pct}%"></div></div>
         <span class="xp-pill">${icon.bolt(18)}+${session.xp}</span>
+        <button type="button" class="icon-btn" data-action="open-list" aria-label="Ver lista de exercícios">${icon.list(24)}</button>
       </div>
       <div>
-        <span class="eyebrow">${esc(lessonTitle(session.lesson).toUpperCase())} · ${level.name.toUpperCase()} · ${exIndex + 1} DE ${total}</span>
+        <span class="eyebrow">${esc(lessonTitle(session.lesson).toUpperCase())} · ${level.name.toUpperCase()} · ${position} DE ${active}</span>
         <h1 class="display exercise__title">${esc(ex.name)}</h1>
         <span class="muted" style="font-weight:600">${esc(ex.group)} · ${item.sets}×${fmtReps(item.reps, ex)}</span>
       </div>
@@ -311,7 +343,7 @@ const views = {
       <div class="spacer"></div>
       <img class="mascot" src="assets/treinitto.svg" width="220" height="110" alt="">
       <h1 class="display">Perfetto!</h1>
-      <p class="muted" style="font-weight:700">${esc(lastResult.title)} concluído</p>
+      <p class="muted" style="font-weight:700">${esc(lastResult.title)} concluído${lastResult.skipped ? ` · ${lastResult.skipped} ${lastResult.skipped > 1 ? 'exercícios ficaram de fora' : 'exercício ficou de fora'}` : ''}</p>
       <div class="done__cards">
         <div class="done__card"><strong style="color:var(--gold-text)">+${lastResult.xp}</strong><span>XP</span></div>
         <div class="done__card"><strong style="color:var(--orange-text)">${lastResult.streak}</strong><span>DIAS SEGUIDOS</span></div>
@@ -371,6 +403,67 @@ const views = {
   treinos: () => placeholder('treinos', 'Seus treinos', 'Histórico e treinos livres chegam na próxima versão.'),
   perfil: () => placeholder('perfil', 'Perfil', `Modo de dados: ${data.mode() === 'firebase' ? 'Firebase' : 'local (sem Firebase)'}.`)
 };
+
+// Lista de exercícios do treino: aparece antes de começar e pelo botão de lista durante o treino.
+function workoutList() {
+  const s = session;
+  const wk = workoutOf(s.lesson);
+  const plan = s.items.filter((_, i) => s.status[i] !== 'skipped');
+  const st = planStats(plan, s.level);
+  const pending = s.status.filter((x) => x === 'pending').length;
+
+  const rows = s.items.map((item, i) => {
+    const ex = exercises[item.id];
+    const state = s.status[i];
+    const isCurrent = s.started && i === s.exIndex && state === 'pending';
+    const doneSets = s.allSets[i].filter((x) => x.done).length;
+    const meta = `${item.sets}×${fmtReps(item.reps, ex)} · ${fmtLoad(s.allSets[i][0].load, ex)}`;
+    let badge = '';
+    if (state === 'done') badge = `<span class="wl__badge wl__badge--done">${icon.check(14)} Feito</span>`;
+    else if (state === 'skipped') badge = `<span class="wl__badge">Pulado</span>`;
+    else if (isCurrent) badge = `<span class="wl__badge wl__badge--now">Agora</span>`;
+    else if (doneSets) badge = `<span class="wl__badge">${doneSets} de ${item.sets} séries</span>`;
+
+    let actionsHtml = '';
+    if (state === 'skipped') actionsHtml = `<button type="button" class="wl__btn" data-action="toggle-skip" data-i="${i}">Incluir</button>`;
+    else if (state === 'pending') {
+      actionsHtml = `${s.started && !isCurrent ? `<button type="button" class="wl__btn wl__btn--go" data-action="go-exercise" data-i="${i}">Fazer agora</button>` : ''}
+        <button type="button" class="wl__btn" data-action="toggle-skip" data-i="${i}" aria-label="Pular ${esc(ex.name)}">Pular</button>`;
+    }
+    return `<li class="wl__item wl__item--${state} ${isCurrent ? 'wl__item--current' : ''}">
+      <span class="wl__num">${state === 'done' ? icon.check(16) : i + 1}</span>
+      <span class="wl__text"><span class="wl__name">${esc(ex.name)}</span><span class="wl__meta">${esc(ex.group)} · ${meta}</span>${badge}</span>
+      <span class="wl__actions">${actionsHtml}</span>
+    </li>`;
+  }).join('');
+
+  let footer;
+  if (!s.started) {
+    footer = `<button type="button" class="btn btn--primary" data-action="start-workout" ${pending ? '' : 'disabled'}>${pending ? `Começar treino` : 'Inclua pelo menos 1 exercício'}</button>`;
+  } else {
+    const canGoOn = s.status[s.exIndex] === 'pending' || nextPending(s.exIndex) !== -1;
+    footer = `${canGoOn ? `<button type="button" class="btn btn--primary" data-action="back-to-workout">Voltar ao treino</button>` : ''}
+      ${anySetDone() ? `<button type="button" class="btn ${canGoOn ? 'btn--ghost' : 'btn--primary'}" data-action="finish-now">Finalizar treino agora</button>` : ''}`;
+  }
+
+  return `
+  <section class="screen">
+    <div class="topbar">
+      <button type="button" class="icon-btn" data-action="quit" aria-label="Sair do treino">${icon.close(24)}</button>
+      <span class="topbar__title">${s.started ? 'Exercícios do treino' : 'Resumo do treino'}</span>
+      ${s.started ? `<span class="xp-pill">${icon.bolt(18)}+${s.xp}</span>` : '<span></span>'}
+    </div>
+    <div>
+      <span class="eyebrow">${esc(s.level.name.toUpperCase())} · ${plan.length} EXERCÍCIOS · ~${st.minutes} MIN</span>
+      <h1 class="display exercise__title">${esc(lessonTitle(s.lesson))}</h1>
+      <span class="muted" style="font-weight:600">${esc(wk.muscles)}</span>
+    </div>
+    ${!s.started ? `<div class="mascot-row">${mascot(72)}<p class="bubble tip">Máquina ocupada ou algum incômodo? Pule o exercício aqui, ou durante o treino pelo botão de lista.</p></div>` : ''}
+    <ol class="wl">${rows}</ol>
+    <div class="spacer"></div>
+    ${footer}
+  </section>`;
+}
 
 // Folha que abre ao tocar num círculo: escolha entre Leve, Normal e Puxado.
 function levelSheet(lessonId) {
@@ -510,23 +603,37 @@ const actions = {
 
   'skip-rest': () => { stopRest(); render(); },
 
-  'next-exercise': async () => {
-    const item = session.items[session.exIndex];
-    const load = nextLoad(item, session.sets);
-    session.results.push({ exerciseId: item.id, sets: session.sets.map(({ load: l, reps }) => ({ load: l, reps })), nextLoad: load, up: load > session.sets[0].load });
+  'start-workout': () => {
+    const first = session.status.indexOf('pending');
+    if (first >= 0) goToExercise(first);
+  },
+  'open-list': () => { session.view = 'list'; render(); window.scrollTo(0, 0); },
+  'toggle-skip': (el) => {
+    const i = Number(el.dataset.i);
+    session.status[i] = session.status[i] === 'skipped' ? 'pending' : 'skipped';
+    if (i === session.exIndex) stopRest();
+    render();
+  },
+  'go-exercise': (el) => goToExercise(Number(el.dataset.i)),
+  'back-to-workout': () => {
+    if (session.status[session.exIndex] === 'pending') { session.view = 'exercise'; render(); window.scrollTo(0, 0); return; }
+    const nx = nextPending(session.exIndex);
+    if (nx >= 0) goToExercise(nx);
+  },
+  'finish-now': async () => {
+    if (session.status.includes('pending') && !confirm('Finalizar o treino agora? Os exercícios que faltam ficam como pulados.')) return;
+    await finishLesson();
+  },
 
-    if (session.exIndex < session.items.length - 1) {
-      session.exIndex += 1;
-      session.sets = buildSets(session.items[session.exIndex]);
-      render();
-      window.scrollTo(0, 0);
-      return;
-    }
+  'next-exercise': async () => {
+    session.status[session.exIndex] = 'done';
+    const nx = nextPending(session.exIndex);
+    if (nx >= 0) return goToExercise(nx);
     await finishLesson();
   },
 
   quit: () => {
-    if (session.sets.some((s) => s.done) && !confirm('Sair do treino? O progresso desta lição não será salvo.')) return;
+    if (anySetDone() && !confirm('Sair do treino? O progresso deste treino não será salvo.')) return;
     session = null;
     stopRest();
     go('trilha');
@@ -535,7 +642,19 @@ const actions = {
 
 async function finishLesson() {
   const s = session;
+  stopRest();
   const earned = s.xp + rules.xpLessonBonus;
+
+  // Só entram exercícios com pelo menos 1 série feita. Carga sobe só se fez todas as séries com todas as reps.
+  s.results = [];
+  s.items.forEach((item, i) => {
+    const sets = s.allSets[i];
+    const done = sets.filter((x) => x.done);
+    if (!done.length) return;
+    const load = nextLoad(item, sets);
+    s.results.push({ exerciseId: item.id, sets: done.map(({ load: l, reps }) => ({ load: l, reps })), nextLoad: load, up: load > sets[0].load });
+  });
+  const skipped = s.items.length - s.results.length;
 
   s.results.forEach((r) => { profile.loads[r.exerciseId] = r.nextLoad; });
   if (!profile.completedLessons.includes(s.lesson.id)) profile.completedLessons.push(s.lesson.id);
@@ -546,6 +665,7 @@ async function finishLesson() {
   lastResult = {
     title: `${lessonTitle(s.lesson)} (${s.level.name})`,
     xp: earned,
+    skipped,
     streak: profile.streak,
     loads: s.results
       .filter((r) => exercises[r.exerciseId].increment)

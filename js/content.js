@@ -265,7 +265,7 @@ export const workouts = {
 
 // Trilha infinita: cada unidade é uma volta completa do ABCD + um nó especial.
 // As unidades são geradas sob demanda (unitAt(n)), então a trilha nunca acaba:
-// depois do D vem o A da próxima unidade, com um cenário novo.
+// depois do D vem o A da próxima unidade.
 const UNIT_NAMES = [
   ['Base', 'Aprenda os movimentos de cada grupo'],
   ['Constância', 'Repita a divisão e comece a subir a carga'],
@@ -281,9 +281,6 @@ const UNIT_NAMES = [
   ['Leggenda', 'Poucos chegam até aqui']
 ];
 
-// Cenários de fundo, em rodízio pelas unidades.
-export const SCENES = ['academia', 'parque', 'roma', 'praia', 'montanha'];
-
 const cache = new Map();
 export function unitAt(n) {
   if (cache.has(n)) return cache.get(n);
@@ -297,7 +294,6 @@ export function unitAt(n) {
     eyebrow: `UNIDADE ${n}`,
     title: name + roman,
     desc,
-    scene: SCENES[(n - 1) % SCENES.length],
     lessons: [
       ...['A', 'B', 'C', 'D'].map((k) => ({ id: `u${n}-${k.toLowerCase()}`, workout: k, unit: n })),
       special === 'trophy'

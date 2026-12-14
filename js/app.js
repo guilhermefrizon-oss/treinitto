@@ -4,7 +4,6 @@
 // ==========================================================
 
 import { unitAt, lessonById, exercises, workouts, levels, goals, rules, alternatives } from './content.js';
-import { sceneLayer } from './scenes.js';
 import { levelInfo, mascotSvg, avatarSvg, stagePreset, STAGES, WEEKDAYS, defaultDays, missedDays, achievements, AVATAR_CATS, AVATAR_ITEMS, DEFAULT_AVATAR, itemOf, isFree } from './game.js';
 import * as data from './data.js';
 
@@ -335,30 +334,29 @@ const views = {
     let afterCurrent = false;
 
     const unitBlock = (unit) => {
-      const locked = unit.n > curN;
       const nodes = unit.lessons.map((l, i) => {
         const x = offsets[i % offsets.length];
         const wk = workoutOf(l);
         const title = lessonTitle(l);
         const isDone = done.has(l.id);
         const isCurrent = cur && l.id === cur.id;
-        const lockedIcon = l.type === 'chest' ? icon.chest(30) : l.type === 'trophy' ? icon.trophy(28) : icon.lock(26);
+        const openIcon = l.type === 'chest' ? icon.chest(30) : l.type === 'trophy' ? icon.trophy(28) : `<span class="node__letter node__letter--sm">${wk.letter}</span>`;
         let node;
         if (isDone) node = `<button type="button" class="node node--done" data-action="open-lesson" data-id="${l.id}" aria-label="${esc(title)}, concluído. Refazer">${icon.check(30)}</button>`;
         else if (isCurrent) node = `<span class="start-tip" aria-hidden="true">${session?.started && session.lesson.id === l.id ? 'CONTINUAR' : 'COMEÇAR'}</span><button type="button" class="node node--current" data-action="open-lesson" data-id="${l.id}" aria-label="${esc(title)}, começar">${l.type === 'chest' ? icon.chest(36) : l.type === 'trophy' ? icon.trophy(36) : `<span class="node__letter">${wk.letter}</span>`}</button>`;
-        else node = `<button type="button" class="node node--locked" disabled aria-label="${esc(title)}, bloqueado">${lockedIcon}</button>`;
+        // Qualquer treino pode ser feito: a pessoa escolhe. O "da vez" só fica em destaque.
+        else node = `<button type="button" class="node node--open" data-action="open-lesson" data-id="${l.id}" aria-label="${esc(title)}">${openIcon}</button>`;
         const label = /^[A-D]$/.test(wk.letter) ? `${wk.letter} · ${wk.title}` : wk.title.split(' · ')[0];
         const showMascot = afterCurrent && !mascotPlaced;
         if (showMascot) mascotPlaced = true;
         if (isCurrent) afterCurrent = true;
         const side = x < 0 ? 'path__mascot--right' : '';
-        return `<li class="path__item ${isCurrent ? 'path__item--current' : ''}" style="--x:${x}px">${showMascot ? `<span class="path__mascot ${side}">${mascot(110)}</span>` : ''}${node}<span class="node__label ${isDone || isCurrent ? '' : 'node__label--locked'}" aria-hidden="true">${esc(label)}</span></li>`;
+        return `<li class="path__item ${isCurrent ? 'path__item--current' : ''}" style="--x:${x}px">${showMascot ? `<span class="path__mascot ${side}">${mascot(110)}</span>` : ''}${node}<span class="node__label ${isDone || isCurrent ? '' : 'node__label--open'}" aria-hidden="true">${esc(label)}</span></li>`;
       }).join('');
 
       return `
-      <div class="unit-zone scene--${unit.scene} ${locked ? 'unit-zone--locked' : ''}">
-        ${sceneLayer(unit.scene)}
-        <div class="unit unit--${unit.scene} ${locked ? 'unit--locked' : ''}">
+      <div class="unit-zone">
+        <div class="unit ${unit.n > curN ? 'unit--next' : ''}">
           <div class="unit__text">
             <span class="unit__eyebrow">${unit.eyebrow}</span>
             <h${unit.n === curN ? 1 : 2} class="unit__title">${esc(unit.title)}</h${unit.n === curN ? 1 : 2}>

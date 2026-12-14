@@ -943,41 +943,14 @@ button.set__tap:active .set__check { transform: scale(.88); }
 .shop-bar { display: flex; flex-direction: column; gap: 4px; position: sticky; bottom: calc(84px + env(safe-area-inset-bottom)); z-index: 4; padding: 8px 0; background: var(--bg); }
 .btn:disabled { opacity: .7; }
 
-/* ---------- Cenários da trilha ---------- */
-.unit-zone { position: relative; margin: 0 calc(var(--pad) * -1); padding: 18px var(--pad) 10px; }
-.unit-zone > .unit, .unit-zone > .path { position: relative; z-index: 1; }
-.scene {
-  position: absolute; inset: 0; z-index: 0; pointer-events: none; overflow: hidden;
-  background: var(--scene-bg, transparent);
-  -webkit-mask-image: linear-gradient(transparent, #000 60px, #000 calc(100% - 60px), transparent);
-          mask-image: linear-gradient(transparent, #000 60px, #000 calc(100% - 60px), transparent);
-}
-.scene__prop { position: absolute; transform: translateY(-50%); line-height: 0; }
-.scene__prop--left { left: 8px; }
-.scene__prop--right { right: 8px; }
-.scene__prop svg { display: block; filter: drop-shadow(0 3px 0 rgba(30, 27, 24, .08)); }
-.scene__fog {
-  position: absolute; top: 0; bottom: 0; left: 50%; width: 62%; transform: translateX(-50%);
-  background: linear-gradient(90deg, transparent, rgba(255, 248, 238, .72) 22%, rgba(255, 248, 238, .72) 78%, transparent);
-}
-.unit-zone--locked .scene { filter: grayscale(1); opacity: .55; }
-@media (max-width: 370px) { .scene__prop { transform: translateY(-50%) scale(.82); } .scene__prop--left { left: 0; transform-origin: left center; } .scene__prop--right { right: 0; transform-origin: right center; } }
-
-.scene--academia { --scene-bg: linear-gradient(180deg, #E4EFE8 0%, #EEF1EA 55%, #F1E9DD 100%); }
-.scene--parque   { --scene-bg: linear-gradient(180deg, #DDF0F7 0%, #E3F2DF 50%, #EDE7CF 100%); }
-.scene--roma     { --scene-bg: linear-gradient(180deg, #FCE6CF 0%, #F8DCC2 55%, #F2D1B0 100%); }
-.scene--praia    { --scene-bg: linear-gradient(180deg, #D9EFFA 0%, #E3F3F8 55%, #F7EBC9 100%); }
-.scene--montanha { --scene-bg: linear-gradient(180deg, #E5E3F4 0%, #E9EEF5 55%, #E2EDE4 100%); }
-
-/* Cartão da unidade com a cor do lugar */
-.unit--parque   { background: #2B8A6E; border-bottom-color: #1D6550; }
-.unit--roma     { background: #B4530F; border-bottom-color: #8A3E0A; }
-.unit--praia    { background: #1F6FB2; border-bottom-color: #17558A; }
-.unit--montanha { background: #5B4FA8; border-bottom-color: #433A80; }
-.unit.unit--locked { background: var(--locked-icon); border-bottom-color: #6E655C; }
-
-/* Rótulos legíveis por cima do cenário */
-.node__label { padding: 2px 10px; border-radius: 999px; background: rgba(255, 248, 238, .9); }
+/* ---------- Trilha: unidades ---------- */
+.unit-zone { position: relative; display: flex; flex-direction: column; }
+.unit--next { opacity: .85; }
+/* Treinos livres: todos abertos, o "da vez" em destaque */
+.node--open { background: var(--card); border: 3px solid var(--green); border-bottom-width: 6px; border-bottom-color: var(--green-d); color: var(--green-d); }
+.node--open:active { transform: translateY(3px); border-bottom-width: 3px; }
+.node__letter--sm { font-size: 30px; }
+.node__label--open { color: var(--muted); }
 
 .units-done {
   align-self: center; display: inline-flex; align-items: center; gap: 6px;
@@ -985,7 +958,6 @@ button.set__tap:active .set__check { transform: scale(.88); }
   font-size: 13px; font-weight: 800;
 }
 
-/* Menu e barra "Continuar" sempre por cima da trilha e do cenário */
+/* Menu e barra "Continuar" sempre por cima da trilha */
 .bottom-nav { z-index: 10; }
 .resume-bar { z-index: 11; }
-.scene__fog { background: linear-gradient(90deg, transparent 0%, rgba(255, 248, 238, .55) 30%, rgba(255, 248, 238, .55) 70%, transparent 100%); }

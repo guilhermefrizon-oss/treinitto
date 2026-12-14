@@ -3,7 +3,7 @@
 //   #/boas-vindas  #/objetivo  #/trilha  #/treino/<lição>  #/concluido  #/liga
 // ==========================================================
 
-import { units, exercises, goals, rules } from './content.js';
+import { units, exercises, workouts, levels, goals, rules } from './content.js';
 import * as data from './data.js';
 
 const $app = document.getElementById('app');
@@ -14,12 +14,14 @@ let session = null;                         // treino em andamento
 let lastResult = null;                      // dados da tela de conclusão
 let league = null;
 let restInterval = null;
+let picker = null;                          // lição com a escolha de nível aberta
 
 // ---------- Utilidades ----------
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmtNum = (n) => Number(n).toLocaleString('pt-BR');
-const fmtLoad = (kg) => (kg ? `${fmtNum(kg)} kg` : 'Peso do corpo');
+const fmtLoad = (kg, ex) => (kg ? `${fmtNum(kg)} kg${ex?.perSide ? ' cada' : ''}` : 'Peso do corpo');
+const fmtReps = (n, ex) => (ex?.unit === 's' ? `${n} s` : `${n}`);
 const today = () => new Date().toLocaleDateString('sv-SE');           // AAAA-MM-DD local
 const daysBetween = (a, b) => Math.round((new Date(b) - new Date(a)) / 86400000);
 const weekStart = () => {
@@ -102,29 +104,45 @@ function applyStreak() {
 }
 
 // Progressão dupla: bateu todas as repetições em todas as séries → sobe a carga no próximo treino.
-function nextLoad(exId, sets) {
-  const ex = exercises[exId];
-  const hitAll = sets.every((s) => s.reps >= ex.reps);
+// A carga é guardada por exercício, então vale em qualquer nível e em qualquer dia em que ele aparecer.
+function nextLoad(item, sets) {
+  const ex = exercises[item.id];
+  const hitAll = sets.every((s) => s.reps >= item.reps);
   return hitAll ? sets[0].load + ex.increment : sets[0].load;
 }
 
-function newSession(lessonId) {
+const workoutOf = (lesson) => workouts[lesson.workout];
+const lessonTitle = (lesson) => {
+  const wk = workoutOf(lesson);
+  return /^[A-D]$/.test(wk.letter) ? `Treino ${wk.letter} · ${wk.title}` : wk.title;
+};
+const planStats = (plan, level) => {
+  const sets = plan.reduce((n, i) => n + i.sets, 0);
+  const minutes = Math.max(10, Math.round((sets * (rules.secondsPerSet + level.rest)) / 60 / 5) * 5);
+  return { exercises: plan.length, sets, minutes };
+};
+
+function newSession(lessonId, levelId) {
   const lesson = allLessons().find((l) => l.id === lessonId);
+  const level = levels.find((lv) => lv.id === levelId) || levels[1];
   if (!lesson) return null;
+  const items = workoutOf(lesson)[level.id];
   return {
     lesson,
+    level,
+    items,
     exIndex: 0,
     xp: 0,
     restLeft: 0,
     results: [],
-    sets: buildSets(lesson.exercises[0])
+    sets: buildSets(items[0])
   };
 }
 
-function buildSets(exId) {
-  const ex = exercises[exId];
-  const load = profile.loads[exId] ?? ex.startLoad;
-  return Array.from({ length: ex.sets }, () => ({ load, reps: ex.reps, done: false }));
+function buildSets(item) {
+  const ex = exercises[item.id];
+  const load = profile.loads[item.id] ?? ex.startLoad;
+  return Array.from({ length: item.sets }, () => ({ load, reps: item.reps, done: false }));
 }
 
 // ---------- Telas ----------
@@ -177,24 +195,40 @@ const views = {
     </section>`,
 
   trilha: () => {
-    const unit = units[0];
     const current = currentLessonIndex();
     const offsets = [0, -50, 50, 10, -50, 20];
     const goal = goals.find((g) => g.id === profile.goal);
+    let index = 0;
 
-    const nodes = unit.lessons.map((l, i) => {
-      const x = offsets[i % offsets.length];
-      const done = profile.completedLessons.includes(l.id);
-      const isCurrent = i === current;
-      const lockedIcon = l.type === 'chest' ? icon.chest(30) : l.type === 'trophy' ? icon.trophy(28) : icon.lock(26);
-      let node;
-      if (done) node = `<a class="node node--done" href="#/treino/${l.id}" aria-label="${esc(l.title)}, concluída. Refazer">${icon.check(30)}</a>`;
-      else if (isCurrent) node = `<span class="start-tip" aria-hidden="true">COMEÇAR</span><a class="node node--current" href="#/treino/${l.id}" aria-label="${esc(l.title)}, começar">${l.type === 'chest' ? icon.chest(36) : l.type === 'trophy' ? icon.trophy(36) : icon.dumbbell(38)}</a>`;
-      else node = `<button type="button" class="node node--locked" disabled aria-label="${esc(l.title)}, bloqueada">${lockedIcon}</button>`;
-      const showMascot = i === current + 1;
-      const side = x < 0 ? 'path__mascot--right' : '';
-      return `<li class="path__item" style="--x:${x}px">${showMascot ? `<span class="path__mascot ${side}">${mascot(110)}</span>` : ''}${node}</li>`;
-    }).join('');
+    const unitBlock = (unit, u) => {
+      const nodes = unit.lessons.map((l, i) => {
+        const gi = index++;
+        const x = offsets[i % offsets.length];
+        const wk = workoutOf(l);
+        const title = lessonTitle(l);
+        const done = profile.completedLessons.includes(l.id);
+        const isCurrent = gi === current;
+        const lockedIcon = l.type === 'chest' ? icon.chest(30) : l.type === 'trophy' ? icon.trophy(28) : icon.lock(26);
+        let node;
+        if (done) node = `<button type="button" class="node node--done" data-action="open-lesson" data-id="${l.id}" aria-label="${esc(title)}, concluído. Refazer">${icon.check(30)}</button>`;
+        else if (isCurrent) node = `<span class="start-tip" aria-hidden="true">COMEÇAR</span><button type="button" class="node node--current" data-action="open-lesson" data-id="${l.id}" aria-label="${esc(title)}, começar">${l.type === 'chest' ? icon.chest(36) : l.type === 'trophy' ? icon.trophy(36) : `<span class="node__letter">${wk.letter}</span>`}</button>`;
+        else node = `<button type="button" class="node node--locked" disabled aria-label="${esc(title)}, bloqueado">${lockedIcon}</button>`;
+        const label = /^[A-D]$/.test(wk.letter) ? `${wk.letter} · ${wk.title}` : wk.title.split(' · ')[0];
+        const showMascot = gi === current + 1;
+        const side = x < 0 ? 'path__mascot--right' : '';
+        return `<li class="path__item ${isCurrent ? 'path__item--current' : ''}" style="--x:${x}px">${showMascot ? `<span class="path__mascot ${side}">${mascot(110)}</span>` : ''}${node}<span class="node__label ${done || isCurrent ? '' : 'node__label--locked'}" aria-hidden="true">${esc(label)}</span></li>`;
+      }).join('');
+
+      return `
+      <div class="unit ${u > 0 && index - unit.lessons.length > current ? 'unit--locked' : ''}">
+        <div class="unit__text">
+          <span class="unit__eyebrow">${unit.eyebrow}</span>
+          <h${u === 0 ? 1 : 2} class="unit__title">${unit.title}</h${u === 0 ? 1 : 2}>
+          <span class="unit__desc">${unit.desc}</span>
+        </div>
+      </div>
+      <ol class="path" aria-label="Treinos da unidade ${u + 1}">${nodes}</ol>`;
+    };
 
     return `
     <section class="screen screen--nav">
@@ -206,26 +240,19 @@ const views = {
           <span class="stat stat--xp" aria-label="${fmtNum(profile.xp)} pontos de experiência">${icon.bolt()}${fmtNum(profile.xp)}</span>
         </div>
       </div>
-      <div class="unit">
-        <div class="unit__text">
-          <span class="unit__eyebrow">${unit.eyebrow}</span>
-          <h1 class="unit__title">${unit.title}</h1>
-          <span class="unit__desc">${unit.desc}</span>
-        </div>
-        <button type="button" class="icon-btn" aria-label="Guia da unidade">${icon.book(22)}</button>
-      </div>
-      <ol class="path" aria-label="Lições da unidade" style="list-style:none;margin:0">${nodes}</ol>
+      ${units.map(unitBlock).join('')}
       <div class="spacer"></div>
       ${bottomNav('trilha')}
-    </section>`;
+    </section>
+    ${picker ? levelSheet(picker) : ''}`;
   },
 
   treino: () => {
     if (!session) return views.trilha();
-    const { lesson, exIndex, sets } = session;
-    const exId = lesson.exercises[exIndex];
-    const ex = exercises[exId];
-    const total = lesson.exercises.length;
+    const { exIndex, sets, items, level } = session;
+    const item = items[exIndex];
+    const ex = exercises[item.id];
+    const total = items.length;
     const currentSet = sets.findIndex((s) => !s.done);
     const allDone = currentSet === -1;
     const pct = Math.round(((exIndex + (allDone ? 1 : 0)) / total) * 100);
@@ -239,17 +266,17 @@ const views = {
       const cls = s.done ? 'set--done' : i === currentSet ? 'set--current' : '';
       const editable = i === currentSet;
       const load = editable && ex.increment
-        ? `<span class="stepper"><button type="button" data-action="load" data-d="-1" aria-label="Diminuir carga">−</button><span>${fmtLoad(s.load)}</span><button type="button" data-action="load" data-d="1" aria-label="Aumentar carga">+</button></span>`
-        : `<span style="font-size:15px">${fmtLoad(s.load)}</span>`;
+        ? `<span class="stepper"><button type="button" data-action="load" data-d="-1" aria-label="Diminuir carga">−</button><span>${fmtLoad(s.load, ex)}</span><button type="button" data-action="load" data-d="1" aria-label="Aumentar carga">+</button></span>`
+        : `<span style="font-size:15px">${fmtLoad(s.load, ex)}</span>`;
       const reps = editable
-        ? `<span class="stepper"><button type="button" data-action="reps" data-d="-1" aria-label="Menos repetições">−</button><span>${s.reps}</span><button type="button" data-action="reps" data-d="1" aria-label="Mais repetições">+</button></span>`
-        : `<span>${s.reps}</span>`;
+        ? `<span class="stepper"><button type="button" data-action="reps" data-d="-1" aria-label="${ex.unit === 's' ? 'Menos segundos' : 'Menos repetições'}">−</button><span>${fmtReps(s.reps, ex)}</span><button type="button" data-action="reps" data-d="1" aria-label="${ex.unit === 's' ? 'Mais segundos' : 'Mais repetições'}">+</button></span>`
+        : `<span>${fmtReps(s.reps, ex)}</span>`;
       return `<li class="set ${cls}"><span>${i + 1}</span>${load}${reps}<span class="set__check">${s.done ? icon.check() : ''}</span></li>`;
     }).join('');
 
     const isLast = exIndex === total - 1;
     const action = allDone
-      ? `<p class="notice">${nextLoad(exId, sets) > sets[0].load ? `Perfetto! Próximo treino: ${fmtLoad(nextLoad(exId, sets))} ↑` : `Quase lá! Mantenha ${fmtLoad(sets[0].load)} no próximo treino`}</p>
+      ? `<p class="notice">${!ex.increment ? 'Perfetto! Exercício concluído.' : nextLoad(item, sets) > sets[0].load ? `Perfetto! Próximo treino: ${fmtLoad(nextLoad(item, sets), ex)} ↑` : `Quase lá! Mantenha ${fmtLoad(sets[0].load, ex)} no próximo treino`}</p>
          <button type="button" class="btn btn--primary" data-action="next-exercise">${isLast ? 'Finalizar treino' : 'Próximo exercício'}</button>`
       : `${session.restLeft > 0 ? `<div class="rest">${icon.clock(18)}<span>Descanso <span id="rest-time">${fmtTime(session.restLeft)}</span></span><button type="button" data-action="skip-rest">Pular</button></div>` : ''}
          <button type="button" class="btn btn--primary" data-action="complete-set">Concluir série ${currentSet + 1}</button>`;
@@ -262,9 +289,9 @@ const views = {
         <span class="xp-pill">${icon.bolt(18)}+${session.xp}</span>
       </div>
       <div>
-        <span class="eyebrow">EXERCÍCIO ${exIndex + 1} DE ${total}</span>
+        <span class="eyebrow">${esc(lessonTitle(session.lesson).toUpperCase())} · ${level.name.toUpperCase()} · ${exIndex + 1} DE ${total}</span>
         <h1 class="display exercise__title">${esc(ex.name)}</h1>
-        <span class="muted" style="font-weight:600">${esc(ex.level)} · ${ex.sets}×${ex.reps}</span>
+        <span class="muted" style="font-weight:600">${esc(ex.group)} · ${item.sets}×${fmtReps(item.reps, ex)}</span>
       </div>
       ${video}
       <div class="mascot-row">${mascot(84)}<p class="bubble tip">${esc(ex.tip)}</p></div>
@@ -289,10 +316,10 @@ const views = {
         <div class="done__card"><strong style="color:var(--gold-text)">+${lastResult.xp}</strong><span>XP</span></div>
         <div class="done__card"><strong style="color:var(--orange-text)">${lastResult.streak}</strong><span>DIAS SEGUIDOS</span></div>
       </div>
-      <div class="done__loads">
+      ${lastResult.loads.length ? `<div class="done__loads">
         <h2 class="section-title">Cargas do próximo treino</h2>
-        <ul>${lastResult.loads.map((l) => `<li><span>${esc(l.name)}</span><span>${fmtLoad(l.load)}${l.up ? ' ↑' : ''}</span></li>`).join('')}</ul>
-      </div>
+        <ul>${lastResult.loads.map((l) => `<li><span>${esc(l.name)}</span><span>${fmtLoad(l.load, l.ex)}${l.up ? ' ↑' : ''}</span></li>`).join('')}</ul>
+      </div>` : ''}
       <div class="spacer"></div>
       <a class="btn btn--primary" href="#/trilha">Continuar</a>
     </section>`;
@@ -345,6 +372,41 @@ const views = {
   perfil: () => placeholder('perfil', 'Perfil', `Modo de dados: ${data.mode() === 'firebase' ? 'Firebase' : 'local (sem Firebase)'}.`)
 };
 
+// Folha que abre ao tocar num círculo: escolha entre Leve, Normal e Puxado.
+function levelSheet(lessonId) {
+  const lesson = allLessons().find((l) => l.id === lessonId);
+  if (!lesson) return '';
+  const wk = workoutOf(lesson);
+  const unit = units.find((u) => u.lessons.includes(lesson));
+  const bars = (n) => `<span class="level__bars" aria-hidden="true">${[1, 2, 3].map((b) => `<i class="${b <= n ? 'on' : ''}"></i>`).join('')}</span>`;
+
+  const cards = levels.map((lv, i) => {
+    const plan = wk[lv.id];
+    const st = planStats(plan, lv);
+    const names = plan.map((it) => exercises[it.id].name).join(' · ');
+    return `<li><a class="level level--${lv.id}" href="#/treino/${lesson.id}/${lv.id}">
+      <span class="level__head">${bars(i + 1)}<span class="level__name">${lv.name}</span><span class="level__time">~${st.minutes} min</span></span>
+      <span class="level__meta">${st.exercises} exercícios · ${st.sets} séries · descanso ${lv.rest} s</span>
+      <span class="level__list">${esc(names)}</span>
+    </a></li>`;
+  }).join('');
+
+  return `
+  <div class="sheet-backdrop" data-action="close-picker"></div>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title" tabindex="-1">
+    <div class="sheet__head">
+      <div>
+        <span class="eyebrow">${esc(unit.eyebrow.split(' · ')[0])}</span>
+        <h2 class="display sheet__title" id="sheet-title">${esc(lessonTitle(lesson))}</h2>
+        <span class="muted sheet__muscles">${esc(wk.muscles)}</span>
+      </div>
+      <button type="button" class="icon-btn" data-action="close-picker" aria-label="Fechar">${icon.close(24)}</button>
+    </div>
+    <h3 class="section-title">Escolha o nível de hoje</h3>
+    <ul class="levels">${cards}</ul>
+  </div>`;
+}
+
 function placeholder(route, title, text) {
   return `<section class="screen screen--nav">
     <h1 class="display" style="font-size:28px">${title}</h1>
@@ -357,20 +419,25 @@ function placeholder(route, title, text) {
 // ---------- Renderização e rotas ----------
 
 function parseRoute() {
-  const [name, param] = location.hash.replace(/^#\/?/, '').split('/');
-  return { name: name || (profile.goal ? 'trilha' : 'boas-vindas'), param };
+  const [name, param, extra] = location.hash.replace(/^#\/?/, '').split('/');
+  return { name: name || (profile.goal ? 'trilha' : 'boas-vindas'), param, extra };
 }
 
 function render() {
   const { name } = parseRoute();
   $app.innerHTML = (views[name] || views.trilha)();
+  const sheet = $app.querySelector('.sheet');
+  if (sheet) sheet.focus({ preventScroll: true });
 }
 
 async function onRoute() {
-  const { name, param } = parseRoute();
+  const { name, param, extra } = parseRoute();
+  picker = null;
 
   if (name === 'treino') {
-    if (!session || session.lesson.id !== param) session = newSession(param);
+    // Sem nível na rota (link antigo) → volta para a trilha.
+    if (!extra && !session) return go('trilha');
+    if (!session || session.lesson.id !== param || (extra && session.level.id !== extra)) session = newSession(param, extra);
     if (!session) return go('trilha');
   }
   if (name !== 'treino') stopRest();
@@ -385,7 +452,7 @@ async function onRoute() {
 
 function startRest() {
   stopRest();
-  session.restLeft = rules.restSeconds;
+  session.restLeft = session.level.rest;
   restInterval = setInterval(() => {
     session.restLeft -= 1;
     const el = document.getElementById('rest-time');
@@ -413,8 +480,11 @@ const actions = {
     go('trilha');
   },
 
+  'open-lesson': (el) => { picker = el.dataset.id; render(); },
+  'close-picker': () => { picker = null; render(); },
+
   load: (el) => {
-    const exId = session.lesson.exercises[session.exIndex];
+    const exId = session.items[session.exIndex].id;
     const step = exercises[exId].increment;
     const set = session.sets.find((s) => !s.done);
     set.load = Math.max(0, set.load + step * Number(el.dataset.d));
@@ -425,7 +495,8 @@ const actions = {
 
   reps: (el) => {
     const set = session.sets.find((s) => !s.done);
-    set.reps = Math.max(0, set.reps + Number(el.dataset.d));
+    const step = exercises[session.items[session.exIndex].id].unit === 's' ? 5 : 1;
+    set.reps = Math.max(0, set.reps + step * Number(el.dataset.d));
     render();
   },
 
@@ -440,13 +511,13 @@ const actions = {
   'skip-rest': () => { stopRest(); render(); },
 
   'next-exercise': async () => {
-    const exId = session.lesson.exercises[session.exIndex];
-    const load = nextLoad(exId, session.sets);
-    session.results.push({ exerciseId: exId, sets: session.sets.map(({ load: l, reps }) => ({ load: l, reps })), nextLoad: load, up: load > session.sets[0].load });
+    const item = session.items[session.exIndex];
+    const load = nextLoad(item, session.sets);
+    session.results.push({ exerciseId: item.id, sets: session.sets.map(({ load: l, reps }) => ({ load: l, reps })), nextLoad: load, up: load > session.sets[0].load });
 
-    if (session.exIndex < session.lesson.exercises.length - 1) {
+    if (session.exIndex < session.items.length - 1) {
       session.exIndex += 1;
-      session.sets = buildSets(session.lesson.exercises[session.exIndex]);
+      session.sets = buildSets(session.items[session.exIndex]);
       render();
       window.scrollTo(0, 0);
       return;
@@ -473,15 +544,17 @@ async function finishLesson() {
   applyStreak();
 
   lastResult = {
-    title: s.lesson.title,
+    title: `${lessonTitle(s.lesson)} (${s.level.name})`,
     xp: earned,
     streak: profile.streak,
-    loads: s.results.map((r) => ({ name: exercises[r.exerciseId].name, load: r.nextLoad, up: r.up }))
+    loads: s.results
+      .filter((r) => exercises[r.exerciseId].increment)
+      .map((r) => ({ name: exercises[r.exerciseId].name, load: r.nextLoad, up: r.up, ex: exercises[r.exerciseId] }))
   };
 
   session = null;
   await data.saveProfile(profile);
-  await data.logWorkout({ lessonId: s.lesson.id, date: today(), xp: earned, results: s.results });
+  await data.logWorkout({ lessonId: s.lesson.id, workout: s.lesson.workout, level: s.level.id, date: today(), xp: earned, results: s.results });
   go('concluido');
 }
 
@@ -489,6 +562,10 @@ $app.addEventListener('click', (e) => {
   const el = e.target.closest('[data-action]');
   if (!el || !actions[el.dataset.action]) return;
   actions[el.dataset.action](el);
+});
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && picker) actions['close-picker']();
 });
 
 // ---------- Início ----------

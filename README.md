@@ -33,7 +33,24 @@ manifest.json, sw.js    PWA (instalar na tela inicial, abrir offline)
 firestore.rules         regras de segurança do Firestore
 ```
 
-Rotas: `#/boas-vindas`, `#/objetivo`, `#/trilha`, `#/treino/<id-da-lição>`, `#/concluido` e `#/liga`.
+Rotas: `#/boas-vindas`, `#/objetivo`, `#/trilha`, `#/treino/<id-da-lição>/<nível>`, `#/concluido` e `#/liga`.
+
+## Trilha e treinos (js/content.js)
+
+Divisão **ABCD**, igual para todos:
+
+- **A · Pernas** (quadríceps, posterior, glúteos e panturrilha)
+- **B · Peito e tríceps**
+- **C · Costas e bíceps**
+- **D · Ombro e abdômen**
+
+Cada unidade da trilha é uma volta do ABCD, mais um nó especial: o **Baú bônus** (core) nas unidades 1 e 2 e o **Desafio de corpo todo** no fim da unidade 3. Ao tocar num círculo, a pessoa escolhe o nível do dia:
+
+- **Leve:** 4 exercícios, mais máquinas, 3 séries, descanso de 75 s
+- **Normal:** 5 a 6 exercícios, 3 séries, descanso de 90 s
+- **Puxado:** 7 a 8 exercícios, 3 a 4 séries, descanso de 120 s
+
+A carga é guardada por exercício, então a progressão vale em qualquer nível e em qualquer dia em que o exercício aparecer.
 
 ## Ligar o Firebase
 
@@ -54,7 +71,7 @@ A versão do SDK do Firebase está fixada em `js/firebase.js` (10.12.2). Para at
 
 ## Regras do jogo (js/content.js › rules)
 
-- **XP:** 5 por série concluída, mais 20 de bônus por lição concluída.
+- **XP:** 5 por série concluída, mais 20 de bônus por treino concluído. Quanto mais puxado o nível, mais séries e mais XP.
 - **Sequência:** sobe 1 por dia com treino. Se você pular um dia, um **congelamento** salva a sequência.
 - **Progressão dupla:** quem bate todas as repetições em todas as séries sobe a carga no próximo treino, usando o `increment` de cada exercício. Se faltar alguma repetição, a carga se mantém.
 - **Liga:** os 5 primeiros sobem e os 2 últimos descem. O XP semanal zera toda segunda-feira.

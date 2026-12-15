@@ -4,7 +4,7 @@
 // então não precisa guardar nada a mais (e funciona com dados antigos).
 // ==========================================================
 
-import { unitAt, splitAt, SPLITS } from './content.js';
+import { unitAt, splitAt, orderAt, SPLITS } from './content.js';
 
 // ---------- Níveis ----------
 // Um treino Normal dá ~110 XP. Nível 10 ≈ 85 treinos (uns 5 meses a 4x/semana).
@@ -240,7 +240,7 @@ export function achievements(profile, history, exercises) {
   list.forEach((w) => { const k = weekKey(w.date); (perWeek[k] = perWeek[k] || new Set()).add(w.date); });
   const perfectWeeks = Object.values(perWeek).filter((s) => s.size >= goal).length;
   const done = new Set(profile.completedLessons || []);
-  const unitDone = (u) => unitAt(u + 1, splitAt(profile, u + 1)).lessons.every((l) => done.has(l.id));
+  const unitDone = (u) => unitAt(u + 1, splitAt(profile, u + 1), orderAt(profile, u + 1, splitAt(profile, u + 1))).lessons.every((l) => done.has(l.id));
   // Ciclo completo: todos os treinos diferentes da divisão atual.
   const curSplit = (profile.splits?.length ? profile.splits[profile.splits.length - 1].split : 'abcd');
   const cycle = [...new Set(SPLITS[curSplit].seq.map(([, wk]) => wk))];
@@ -256,12 +256,12 @@ export function achievements(profile, history, exercises) {
     a('dez', 'Frequentador', 'Conclua 10 treinos', '🏋️', n, 10),
     a('puxado', 'Sem medo do puxado', 'Conclua um treino no nível Puxado', '💥', list.some((w) => w.level === 'puxado') ? 1 : 0, 1),
     a('seq7', 'Imparável', '7 treinos na sequência', '⚡', best, 7),
-    a('base', 'Base concluída', 'Termine a Unidade 1', '🧱', unitDone(0) ? 1 : 0, 1),
+    a('base', 'Base concluída', 'Termine a Semana 1', '🧱', unitDone(0) ? 1 : 0, 1),
     a('tonelada', '5 toneladas', 'Levante 5.000 kg em um treino', '🦾', Math.round(maxVol), 5000),
     a('evolucao', 'Evolução constante', 'Aumente a carga 15 vezes', '🚀', ups, 15),
     a('vinte5', 'Rato de academia', 'Conclua 25 treinos', '🐭', n, 25),
     a('semanas4', 'Mês de ferro', '4 semanas perfeitas', '🗓️', perfectWeeks, 4),
-    a('desafio', 'Corpo todo', 'Vença o desafio da Unidade 3', '🏆', list.some((w) => w.workout === 'DESAFIO') ? 1 : 0, 1),
+    a('desafio', 'Corpo todo', 'Vença o desafio da Semana 3', '🏆', list.some((w) => w.workout === 'DESAFIO') ? 1 : 0, 1),
     a('cinquenta', 'Leggenda', 'Conclua 50 treinos', '👑', n, 50)
   ];
 }

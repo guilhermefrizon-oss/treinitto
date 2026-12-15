@@ -245,7 +245,7 @@ button.node { padding: 0; }
   background: var(--card); border: 2px solid var(--line);
   font-size: 14px; font-weight: 800; color: var(--green-d); letter-spacing: .4px;
   white-space: nowrap;
-  animation: bob 1.6s ease-in-out infinite;
+  animation: tipbob 1.6s ease-in-out infinite;
 }
 .start-tip::after {
   content: ""; position: absolute; left: 50%; top: 100%;
@@ -254,7 +254,7 @@ button.node { padding: 0; }
   border-right: 2px solid var(--line); border-bottom: 2px solid var(--line);
   transform: rotate(45deg);
 }
-@keyframes bob { 50% { transform: translate(-50%, -4px); } }
+@keyframes tipbob { 50% { transform: translate(-50%, -4px); } }
 
 .path__mascot { position: absolute; right: calc(100% + 20px); top: 50%; transform: translateY(-50%); }
 .path__mascot--right { right: auto; left: calc(100% + 20px); }
@@ -977,3 +977,67 @@ button.set__tap:active .set__check { transform: scale(.88); }
 .set > :first-child, .sets__head > :first-child { text-align: center; }
 .set__tap { justify-self: center; }
 .sets__head > :nth-child(4) { width: 40px; }
+
+/* Descanso em tela cheia, a cada série */
+.rest-overlay {
+  position: fixed; inset: 0; z-index: 60;
+  display: flex; align-items: center; justify-content: center; padding: 20px;
+  background: #2a73b8; color: #fff;
+  animation: restin .25s ease-out;
+}
+@keyframes restin { from { opacity: 0; } to { opacity: 1; } }
+.rest-overlay__card { width: 100%; max-width: 420px; display: flex; flex-direction: column; align-items: center; gap: 22px; }
+.rest-overlay__title { margin: 0; display: inline-flex; align-items: center; gap: 10px; font-family: var(--display); font-size: 34px; font-weight: 800; letter-spacing: 2px; text-transform: uppercase; }
+.rest-ring {
+  --p: 1; width: min(68vw, 300px); aspect-ratio: 1; border-radius: 50%;
+  display: grid; place-items: center;
+  background: conic-gradient(#fff calc(var(--p) * 360deg), rgba(255, 255, 255, .22) 0);
+}
+.rest-ring__in { width: 86%; aspect-ratio: 1; border-radius: 50%; background: var(--blue-text); display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.rest-ring__time { font-family: var(--display); font-size: clamp(72px, 24vw, 110px); font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+.rest-ring__unit { font-size: 18px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; opacity: .85; }
+.rest-overlay__next { margin: 0; font-size: 17px; font-weight: 800; text-align: center; opacity: .95; }
+.rest-overlay .rest-panel__ctrl { width: 100%; justify-content: center; gap: 14px; margin-top: 0; }
+.rest-overlay .round-btn { background: rgba(255, 255, 255, .15); color: #fff; border-color: #fff; }
+.rest-overlay__go { flex: 1; width: auto; max-width: 200px; background: #fff; color: var(--blue-text); border-color: #d6e4f2; }
+@media (prefers-reduced-motion: reduce) { .rest-overlay { animation: none; } }
+
+/* Anel de progresso no círculo do treino em andamento */
+.node-wrap { position: relative; display: inline-flex; align-items: center; justify-content: center; }
+.pring { position: absolute; left: 50%; top: 50%; width: 132px; height: 132px; transform: translate(-50%, -50%) ; pointer-events: none; overflow: visible; }
+.pring__seg { fill: none; stroke-width: 9; stroke-linecap: round; stroke: var(--line); transition: stroke .4s; }
+.pring__seg--done { stroke: var(--green); }
+.pring__seg--skipped { stroke: var(--locked-d); }
+.node-wrap:has(.pring) { margin: 22px 0 24px; }
+.start-tip--ring { bottom: calc(100% + 6px); }
+
+/* Barra de progresso estilo Duolingo: cantos redondos e brilho no topo */
+.progress { height: 16px; border-radius: 8px; }
+.progress__bar { position: relative; min-width: 0; border-radius: 8px; }
+.progress__bar::after { content: ""; position: absolute; left: 8px; right: 8px; top: 4px; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, .35); }
+.progress__bar[style*="width:0%"]::after { display: none; }
+
+/* Editar semana */
+.wk-edit-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.wk-edit { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 14px; background: var(--card); border: 2px solid var(--line); }
+.wk-edit--done { background: var(--green-l); border-color: var(--green-l); }
+.wk-edit__n { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--line); font-weight: 800; font-size: 13px; }
+.wk-edit__badge { min-width: 40px; height: 40px; padding: 0 6px; border-radius: 50%; display: grid; place-items: center; background: var(--green); color: #fff; font-family: var(--display); font-size: 18px; font-weight: 800; border-bottom: 3px solid var(--green-d); }
+.wk-edit__name { flex: 1; font-weight: 800; font-size: 16px; }
+.wk-edit__name small { color: var(--green-d); font-weight: 800; font-size: 12px; margin-left: 4px; }
+.wk-edit .wl__icon:disabled { opacity: .35; }
+
+/* Ícones de músculo no lugar das letras */
+.node__emoji { font-size: 40px; line-height: 1; filter: drop-shadow(0 2px 0 rgba(0, 0, 0, .18)); }
+.node__emoji--sm { font-size: 32px; filter: none; }
+.wk-edit__badge { font-size: 22px; }
+
+/* Estilo dos botões da trilha: bolinha verde com brilho diagonal e ícone branco */
+.node { position: relative; overflow: hidden; }
+.node::before {
+  content: ""; position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
+  background: linear-gradient(135deg, transparent 36%, rgba(255, 255, 255, .13) 36% 64%, transparent 64%);
+}
+.node--open { background: var(--green); border: none; border-bottom: 6px solid var(--green-d); color: #fff; }
+.mico { filter: drop-shadow(0 2px 0 rgba(0, 0, 0, .2)); position: relative; }
+.node svg { position: relative; }

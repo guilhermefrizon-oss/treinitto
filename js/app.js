@@ -3,7 +3,8 @@
 //   #/boas-vindas  #/objetivo  #/trilha  #/treino/<lição>  #/concluido  #/liga
 // ==========================================================
 
-import { unitAt, lessonById, splitAt, splitForDays, SPLITS, exercises, workouts, levels, goals, rules, alternatives, prescribe, GOAL_RX } from './content.js';
+import { MUSCLE_ICONS } from './muscle-icons.js';
+import { unitAt, lessonById, splitAt, orderAt, orderedSeq, splitForDays, SPLITS, exercises, workouts, levels, goals, rules, alternatives, prescribe, GOAL_RX } from './content.js';
 import { levelInfo, mascotSvg, avatarSvg, stagePreset, STAGES, WEEKDAYS, defaultDays, missedDays, achievements, AVATAR_CATS, AVATAR_ITEMS, DEFAULT_AVATAR, itemOf, isFree } from './game.js';
 import * as data from './data.js';
 
@@ -73,8 +74,14 @@ const go = (route) => { location.hash = `#/${route}`; };
 const svg = (body, size = 24, extra = '') =>
   `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ${extra}>${body}</svg>`;
 
+// Ícones de músculo do caminho (game-icons.net, CC BY 3.0): silhuetas brancas sobre a bolinha verde.
+const muscle = (kind, size = 40) =>
+  `<svg class="mico" width="${size}" height="${size}" viewBox="0 0 512 512" fill="currentColor" aria-hidden="true">${MUSCLE_ICONS[kind] || MUSCLE_ICONS.body}</svg>`;
+
 const icon = {
   back: (s) => svg('<path d="M15 18l-6-6 6-6"/>', s),
+  up: (s) => svg('<path d="M6 15l6-6 6 6"/>', s),
+  down: (s) => svg('<path d="M6 9l6 6 6-6"/>', s),
   close: (s) => svg('<path d="M6 6l12 12M18 6L6 18"/>', s),
   playLine: (s) => svg('<path d="M7 4.5v15l12-7.5z" fill="currentColor"/>', s, 'stroke-width="2"'),
   pause: (s) => svg('<rect x="6" y="5" width="4" height="14" rx="1" fill="currentColor"/><rect x="14" y="5" width="4" height="14" rx="1" fill="currentColor"/>', s, 'stroke-width="1.5"'),
@@ -145,7 +152,7 @@ function resumeBar() {
   if (!session || !session.started) return '';
   const done = session.status.filter((x) => x === 'done').length;
   const total = session.status.filter((x) => x !== 'skipped').length;
-  const resting = session.restLeft > 0 ? ` · descanso <span id="rest-time">${fmtTime(session.restLeft)}</span>` : '';
+  const resting = session.restLeft > 0 ? ` · descanso <span id="rest-time-bar">${fmtTime(session.restLeft)}</span>` : '';
   return `<a class="resume-bar" href="#/treino/${session.lesson.id}/${session.level.id}">
     <span class="resume-bar__icon">${icon.playLine(20)}</span>
     <span class="resume-bar__text"><b>${esc(lessonTitle(session.lesson))}</b><small>Em andamento · ${done} de ${total} feitos${resting}</small></span>
@@ -156,8 +163,8 @@ function resumeBar() {
 // ---------- Regras de progresso ----------
 
 // Unidade n com a divisão que vale para ela (muda se a pessoa trocar os dias de treino).
-const unitN = (n) => unitAt(n, splitAt(profile, n));
-const findLesson = (id) => lessonById(id, (n) => splitAt(profile, n));
+const unitN = (n) => unitAt(n, splitAt(profile, n), orderAt(profile, n, splitAt(profile, n)));
+const findLesson = (id) => lessonById(id, (n) => splitAt(profile, n), (n, sp) => orderAt(profile, n, sp));
 
 // Divisão pelos dias: 2 → corpo todo A/B · 3 → A/B/C · 4 → superior/inferior · 5–6 → ABCD.
 // Ao mudar os dias, a divisão nova começa na unidade atual; as unidades já concluídas ficam como estão.
@@ -309,6 +316,21 @@ function buildSets(item) {
 
 // ---------- Telas ----------
 
+// Anel de progresso do treino em andamento: um segmento por exercício, pintado conforme conclui.
+function progressRing() {
+  const n = session.items.length;
+  const size = 132, c = size / 2, r = 58, gap = n > 1 ? Math.min(14, 120 / n) : 0;
+  const seg = 360 / n;
+  const pt = (deg) => { const a = (deg - 90) * Math.PI / 180; return `${(c + r * Math.cos(a)).toFixed(2)} ${(c + r * Math.sin(a)).toFixed(2)}`; };
+  const arcs = session.status.map((st, i) => {
+    const a0 = i * seg + gap / 2, a1 = (i + 1) * seg - gap / 2;
+    const large = a1 - a0 > 180 ? 1 : 0;
+    return `<path class="pring__seg pring__seg--${st}" d="M ${pt(a0)} A ${r} ${r} 0 ${large} 1 ${pt(a1)}"/>`;
+  }).join('');
+  const done = session.status.filter((x) => x === 'done').length;
+  return `<svg class="pring" viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" role="img" aria-label="${done} de ${n} exercícios feitos">${arcs}</svg>`;
+}
+
 const views = {
   'boas-vindas': () => `
     <section class="screen">
@@ -374,10 +396,11 @@ const views = {
         const title = lessonTitle(l);
         const isDone = done.has(l.id);
         const isCurrent = cur && l.id === cur.id;
-        const openIcon = l.type === 'chest' ? icon.chest(30) : l.type === 'trophy' ? icon.trophy(28) : `<span class="node__letter node__letter--sm ${wk.letter.length > 1 ? 'node__letter--xs' : ''}">${wk.letter}</span>`;
+        const inProg = !!(isCurrent && session?.started && session.lesson.id === l.id);
+        const openIcon = l.type === 'chest' ? icon.chest(30) : l.type === 'trophy' ? icon.trophy(28) : `${muscle(wk.ico, 46)}`;
         let node;
         if (isDone) node = `<button type="button" class="node node--done" data-action="open-lesson" data-id="${l.id}" aria-label="${esc(title)}, concluído. Refazer">${icon.check(30)}</button>`;
-        else if (isCurrent) node = `<span class="start-tip" aria-hidden="true">${session?.started && session.lesson.id === l.id ? 'CONTINUAR' : 'COMEÇAR'}</span><button type="button" class="node node--current" data-action="open-lesson" data-id="${l.id}" aria-label="${esc(title)}, começar">${l.type === 'chest' ? icon.chest(36) : l.type === 'trophy' ? icon.trophy(36) : `<span class="node__letter ${wk.letter.length > 1 ? 'node__letter--two' : ''}">${wk.letter}</span>`}</button>`;
+        else if (isCurrent) node = `<span class="start-tip ${inProg ? 'start-tip--ring' : ''}" aria-hidden="true">${inProg ? 'CONTINUAR' : 'COMEÇAR'}</span><span class="node-wrap">${inProg ? progressRing() : ''}<button type="button" class="node node--current" data-action="open-lesson" data-id="${l.id}" aria-label="${esc(title)}, começar">${l.type === 'chest' ? icon.chest(36) : l.type === 'trophy' ? icon.trophy(36) : `${muscle(wk.ico, 58)}`}</button></span>`;
         // Qualquer treino pode ser feito: a pessoa escolhe. O "da vez" só fica em destaque.
         else node = `<button type="button" class="node node--open" data-action="open-lesson" data-id="${l.id}" aria-label="${esc(title)}">${openIcon}</button>`;
         const label = wk.short;
@@ -396,7 +419,7 @@ const views = {
             <h${unit.n === curN ? 1 : 2} class="unit__title">${esc(unit.title)}</h${unit.n === curN ? 1 : 2}>
           </div>
         </div>
-        <ol class="path" aria-label="Treinos da unidade ${unit.n}">${nodes}</ol>
+        <ol class="path" aria-label="Treinos da semana ${unit.n}">${nodes}</ol>
       </div>`;
     };
 
@@ -410,7 +433,7 @@ const views = {
           <span class="stat stat--xp" aria-label="${fmtNum(profile.xp)} pontos de experiência">${icon.bolt()}${fmtNum(profile.xp)}</span>
         </div>
       </div>
-      ${curN > 2 ? `<span class="units-done">${icon.check(14)} ${curN - 1} unidades concluídas</span>` : ''}
+      ${curN > 2 ? `<span class="units-done">${icon.check(14)} ${curN - 1} ${curN - 1 > 1 ? "semanas concluídas" : "semana concluída"}</span>` : ''}
       ${shown.map(unitBlock).join('')}
       <div class="spacer"></div>
       ${bottomNav('trilha')}
@@ -466,16 +489,7 @@ const views = {
     const action = allDone
       ? `${ex.increment ? `<p class="notice">${nextLoad(item, sets) > sets[0].load ? `${icon.trend(18)} Próximo: ${fmtLoad(nextLoad(item, sets), ex)}` : `${icon.weight(18)} Próximo: ${fmtLoad(sets[0].load, ex)}`}</p>` : ''}
          <button type="button" class="btn btn--primary" data-action="next-exercise">${isLast ? `${icon.flag(22)} Finalizar` : `Próximo ${icon.arrow(22)}`}</button>`
-      : `${session.restLeft > 0 ? `<div class="rest-panel" role="timer" aria-live="off">
-            <span class="rest-panel__label" aria-label="Descanso">${icon.timer(20)}</span>
-            <span class="rest-panel__time" id="rest-time">${fmtTime(session.restLeft)}</span>
-            <div class="rest-panel__ctrl">
-              <button type="button" class="round-btn" data-action="rest-adjust" data-d="-15" aria-label="Menos 15 segundos">${icon.minus(18)}<small>15</small></button>
-              <button type="button" class="round-btn round-btn--main" data-action="skip-rest" aria-label="Pular descanso">${icon.playLine(22)}</button>
-              <button type="button" class="round-btn" data-action="rest-adjust" data-d="15" aria-label="Mais 15 segundos">${icon.plus(18)}<small>15</small></button>
-            </div>
-          </div>` : ''}
-         ${session.restDoneFlash ? `<p class="notice notice--go">${icon.flame2(18)} Bora!</p>` : ''}
+      : `         ${session.restDoneFlash ? `<p class="notice notice--go">${icon.flame2(18)} Bora!</p>` : ''}
          <button type="button" class="btn btn--primary" data-action="complete-set" aria-label="Concluir série ${currentSet + 1}">${icon.check(22)} Série ${currentSet + 1}</button>`;
 
     return `
@@ -508,7 +522,8 @@ const views = {
       ${calibrating ? `<button type="button" class="btn btn--primary" data-action="calib-ok">${icon.check(22)} Confirmar carga</button>
         <button type="button" class="btn btn--ghost" data-action="calib-skip">🤷 Não sei, usar ${fmtLoad(session.calibLoad, ex)}</button>` : action}
     </section>
-    ${session.swapFor !== null ? swapSheet(session.swapFor) : ''}`;
+    ${session.swapFor !== null ? swapSheet(session.swapFor) : ''}
+    ${session.restLeft > 0 && !calibrating ? restOverlay(ex, sets, currentSet) : ''}`;
   },
 
   concluido: () => {
@@ -669,6 +684,8 @@ function workoutList() {
   const plan = s.items.filter((_, i) => s.status[i] !== 'skipped');
   const st = planStats(plan);
   const pending = s.status.filter((x) => x === 'pending').length;
+  const activeN = s.status.filter((x) => x !== 'skipped').length || 1;
+  const listPct = Math.round((s.status.filter((x) => x === 'done').length / activeN) * 100);
 
   const rows = s.items.map((item, i) => {
     const ex = exercises[item.id];
@@ -712,7 +729,7 @@ function workoutList() {
   <section class="screen">
     <div class="topbar">
       <button type="button" class="icon-btn" data-action="leave" aria-label="Voltar ao início${s.started ? ' (o treino fica salvo)' : ''}">${s.started ? icon.back(24) : icon.close(24)}</button>
-      <span class="topbar__title">${s.started ? 'Exercícios' : 'Resumo'}</span>
+      <div class="progress" role="progressbar" aria-label="Progresso do treino" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${listPct}"><div class="progress__bar" style="width:${listPct}%"></div></div>
       ${s.started ? `<span class="xp-pill">${icon.bolt(18)}+${s.xp}</span>` : '<span></span>'}
     </div>
     <div>
@@ -860,6 +877,7 @@ function perfilView() {
   if (sub === 'conquistas') return perfilSub('conquistas', '🏆 Conquistas', conquistasBody());
   if (sub === 'ajustes') return perfilSub('ajustes', '⚙️ Ajustes', ajustesBody());
   if (sub === 'backup') return perfilSub('backup', '💾 Backup', backupBody());
+  if (sub === 'semana') return perfilSub('semana', '🗓️ Editar semana', semanaBody(), '#/perfil/ajustes');
 
   const lv = levelInfo(profile.xp);
   const list = history || [];
@@ -970,7 +988,7 @@ function shopView() {
 
   return `<section class="screen screen--nav shop">
     <div class="topbar">
-      <a class="icon-btn" href="#/perfil" aria-label="Voltar ao perfil">${icon.back(24)}</a>
+      <a class="icon-btn" href="${back}" aria-label="Voltar">${icon.back(24)}</a>
       <span class="topbar__title">🎨 Personalizar</span>
       <span class="coins-pill coins-pill--inline" aria-label="${coins} moedas">🪙 ${fmtNum(coins)}</span>
     </div>
@@ -985,7 +1003,7 @@ function shopView() {
 }
 
 // Moldura das subtelas do Perfil (voltar + título).
-function perfilSub(route, title, body) {
+function perfilSub(route, title, body, back = '#/perfil') {
   return `<section class="screen screen--nav">
     <div class="topbar">
       <a class="icon-btn" href="#/perfil" aria-label="Voltar ao perfil">${icon.back(24)}</a>
@@ -1024,7 +1042,8 @@ function ajustesBody() {
       <div class="field"><span id="pf-dias">Dias de treino</span>
         ${dayPicker(trainingDays(), 'pf-dias', 'profile')}
         <small>${trainingDays().length} dias por semana · folga não quebra a sequência</small>
-        <span class="split-chip">${icon.layers(16)}<b>${SPLITS[splitForDays(trainingDays().length)].name}</b><small>${SPLITS[splitForDays(trainingDays().length)].desc}</small></span></div>
+        <span class="split-chip">${icon.layers(16)}<b>${SPLITS[splitForDays(trainingDays().length)].name}</b><small>${SPLITS[splitForDays(trainingDays().length)].desc}</small></span>
+        <a class="pill-btn" href="#/perfil/semana" style="align-self:flex-start;text-decoration:none">${icon.swap(16)} Editar ordem dos treinos</a></div>
 
       <div class="field"><span id="pf-obj">Objetivo</span>
         <div class="seg" role="radiogroup" aria-labelledby="pf-obj">
@@ -1038,7 +1057,36 @@ function ajustesBody() {
           <button type="button" class="pill-btn" data-action="add-weight">${icon.plus(16)} Registrar</button>
         </div>
         ${lastW ? `<small>Último: <b>${fmtNum(lastW.kg)} kg</b> em ${fmtDate(lastW.date)}${firstW && weights.length > 1 ? ` · ${lastW.kg - firstW.kg > 0 ? '+' : ''}${fmtNum(Math.round((lastW.kg - firstW.kg) * 10) / 10)} kg desde ${fmtDate(firstW.date)}` : ''}</small>${weightChart(weights)}` : '<small>Registre de vez em quando para ver a evolução.</small>'}</div>
+      <small class="muted" style="text-align:center">Ícones de músculo: game-icons.net (CC BY 3.0)</small>
     </div>`;
+}
+
+// Editar semana: a pessoa muda a ordem dos treinos na trilha (vale da semana atual em diante).
+function weekKeys() {
+  const n = currentUnitN();
+  const sp = splitAt(profile, n);
+  return { n, sp, keys: orderedSeq(sp, orderAt(profile, n, sp)).map((e) => e[0]) };
+}
+function semanaBody() {
+  const { n, sp, keys } = weekKeys();
+  const done = new Set(profile.completedLessons);
+  const seq = orderedSeq(sp, orderAt(profile, n, sp));
+  const custom = !!orderAt(profile, n, sp);
+  const rows = seq.map(([k, wkId], i) => {
+    const wk = workouts[wkId];
+    const isDone = done.has(`u${n}-${k}`);
+    return `<li class="wk-edit ${isDone ? 'wk-edit--done' : ''}">
+      <span class="wk-edit__n">${i + 1}</span>
+      <span class="wk-edit__badge">${muscle(wk.ico, 26)}</span>
+      <span class="wk-edit__name">${esc(wk.name)}${isDone ? ` <small>${icon.check(12)} feito</small>` : ''}</span>
+      <button type="button" class="wl__icon" data-action="week-move" data-i="${i}" data-d="-1" aria-label="Subir ${esc(wk.name)}" ${i === 0 ? 'disabled' : ''}>${icon.up(20)}</button>
+      <button type="button" class="wl__icon" data-action="week-move" data-i="${i}" data-d="1" aria-label="Descer ${esc(wk.name)}" ${i === seq.length - 1 ? 'disabled' : ''}>${icon.down(20)}</button>
+    </li>`;
+  }).join('');
+  return `<div class="mascot-row">${mascot(72)}<p class="bubble">Mude a ordem. A trilha segue daqui pra frente.</p></div>
+    <p class="eyebrow" style="margin:4px 0">${icon.calendar(14)} SEMANA ${n} EM DIANTE</p>
+    <ol class="wk-edit-list">${rows}</ol>
+    ${custom ? `<button type="button" class="btn btn--ghost" data-action="week-reset">${icon.undo(18)} Voltar à ordem padrão</button>` : ''}`;
 }
 
 function backupBody() {
@@ -1248,8 +1296,37 @@ async function onRoute() {
 // ---------- Descanso ----------
 
 // O descanso conta pelo relógio (hora de término), então não atrasa se o navegador pausar o timer.
-function startRest(seconds = session.items[session.exIndex]?.rest ?? 90) {
+function restOverlay(ex, sets, currentSet) {
+  const next = sets[currentSet];
+  const total = session.restTotal || session.restLeft;
+  const p = Math.max(0, Math.min(1, session.restLeft / total));
+  return `<div class="rest-overlay" role="timer" aria-label="Descanso">
+    <div class="rest-overlay__card">
+      <p class="rest-overlay__title">${icon.timer(26)} Descanse</p>
+      <div class="rest-ring" id="rest-ring" style="--p:${p}">
+        <div class="rest-ring__in"><span class="rest-ring__time" id="rest-time">${fmtRest(session.restLeft)}</span><span class="rest-ring__unit" id="rest-unit">${session.restLeft < 60 ? 'segundos' : 'min'}</span></div>
+      </div>
+      ${next ? `<p class="rest-overlay__next">Próxima: série ${currentSet + 1} · ${ex.increment ? fmtLoad(next.load, ex) + ' · ' : ''}${fmtReps(next.reps, ex)}</p>` : ''}
+      <div class="rest-panel__ctrl">
+        <button type="button" class="round-btn" data-action="rest-adjust" data-d="-15" aria-label="Menos 15 segundos">${icon.minus(18)}<small>15</small></button>
+        <button type="button" class="btn btn--primary rest-overlay__go" data-action="skip-rest" aria-label="Pular descanso">${icon.playLine(22)} Bora</button>
+        <button type="button" class="round-btn" data-action="rest-adjust" data-d="15" aria-label="Mais 15 segundos">${icon.plus(18)}<small>15</small></button>
+      </div>
+    </div>
+  </div>`;
+}
+const fmtRest = (s) => (s < 60 ? String(s) : fmtTime(s));
+function paintRest() {
+  const t = document.getElementById('rest-time'); if (t) t.textContent = fmtRest(session.restLeft);
+  const u = document.getElementById('rest-unit'); if (u) u.textContent = session.restLeft < 60 ? 'segundos' : 'min';
+  const r = document.getElementById('rest-ring');
+  if (r) r.style.setProperty('--p', Math.max(0, Math.min(1, session.restLeft / (session.restTotal || session.restLeft))));
+  const bar = document.getElementById('rest-time-bar'); if (bar) bar.textContent = fmtTime(session.restLeft);
+}
+
+function startRest(seconds = session.items[session.exIndex]?.rest ?? 90, total = seconds) {
   clearInterval(restInterval);
+  session.restTotal = total;
   session.restEnd = Date.now() + seconds * 1000;
   session.restLeft = seconds;
   restInterval = setInterval(tickRest, 250);
@@ -1260,10 +1337,9 @@ function tickRest() {
   const left = Math.ceil((session.restEnd - Date.now()) / 1000);
   if (left === session.restLeft) return;
   session.restLeft = Math.max(0, left);
-  const el = document.getElementById('rest-time');
   if (session.restLeft <= 0) { stopRest(); restAlert(); render(); }
   else {
-    if (el) el.textContent = fmtTime(session.restLeft);
+    paintRest();
     if (session.restLeft <= 3) beep(660, 0.08);   // contagem final
   }
 }
@@ -1314,6 +1390,25 @@ const actions = {
     if (i >= 0) { if (target.length > 1) target.splice(i, 1); } else target.push(d);
     target.sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7));
     if (el.dataset.target === 'profile') { profile.daysPerWeek = target.length; ensureSplit(); data.saveProfile(profile); }
+    render();
+  },
+
+  'week-move': (el) => {
+    const { n, sp, keys } = weekKeys();
+    const i = Number(el.dataset.i), j = i + Number(el.dataset.d);
+    if (j < 0 || j >= keys.length) return;
+    [keys[i], keys[j]] = [keys[j], keys[i]];
+    profile.orders = (profile.orders || []).filter((e) => !(e.from === n && e.split === sp));
+    profile.orders.push({ from: n, split: sp, keys });
+    data.saveProfile(profile);
+    render();
+  },
+  'week-reset': () => {
+    const { n, sp } = weekKeys();
+    profile.orders = (profile.orders || []).filter((e) => !(e.from === n && e.split === sp));
+    // se houver uma ordem de semanas anteriores, uma entrada padrão a cancela daqui em diante
+    if (orderAt(profile, n, sp)) profile.orders.push({ from: n, split: sp, keys: orderedSeq(sp, null).map((e) => e[0]) });
+    data.saveProfile(profile);
     render();
   },
 
@@ -1394,7 +1489,11 @@ const actions = {
     await data.saveProfile(profile);
   },
 
-  'open-lesson': (el) => { picker = el.dataset.id; render(); },
+  'open-lesson': (el) => {
+    // Treino já em andamento: vai direto para a lista de exercícios, sem escolher nível de novo.
+    if (session?.started && session.lesson.id === el.dataset.id) return go(`treino/${session.lesson.id}/${session.level.id}`);
+    picker = el.dataset.id; render();
+  },
   'close-picker': () => { picker = null; render(); },
 
   load: (el) => {
@@ -1443,9 +1542,8 @@ const actions = {
 
   'rest-adjust': (el) => {
     const left = Math.max(5, session.restLeft + Number(el.dataset.d));
-    startRest(left);
-    const t = document.getElementById('rest-time');
-    if (t) t.textContent = fmtTime(left);
+    startRest(left, Math.max(left, (session.restTotal || left) + Number(el.dataset.d)));
+    paintRest();
     persistSession();
   },
   warmup: (el) => {
@@ -1533,6 +1631,7 @@ const actions = {
   // Volta para a trilha mantendo o treino salvo (só descarta se nem começou).
   leave: () => {
     if (!session.started && !anySetDone()) { session = null; data.clearSession(); }
+    else { session.view = 'list'; persistSession(); }   // ao voltar, abre a lista para escolher o exercício
     go('trilha');
   },
 

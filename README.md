@@ -154,3 +154,7 @@ Em `js/content.js`, preencha o campo `youtubeId` de cada exercício com o ID do 
 - Cloud Function para fechar a liga toda semana (promover e rebaixar) e para validar o XP no servidor
 - Ícones PNG (192 e 512 px) no manifest, para instalar no iOS
 - Revisão das trilhas e dos vídeos por um profissional de educação física
+
+## Créditos
+
+Os ícones de músculo da trilha (bíceps, perna, barra, ombros, costas, corpo todo) vêm de [game-icons.net](https://game-icons.net), licença [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Autores: Lorc, Delapouite e colaboradores. Arquivo: `js/muscle-icons.js`.

@@ -246,44 +246,44 @@ export const levels = [
 // Cada músculo grande recebe ~9–12 séries por semana já no Leve/Normal.
 export const workouts = {
   A: {
-    letter: 'A', title: 'Pernas', name: 'Treino A · Pernas', short: 'A · Pernas', muscles: 'Quadríceps, posterior, glúteos e panturrilha',
+    ico: 'leg', letter: 'A', title: 'Pernas', name: 'Treino A · Pernas', short: 'A · Pernas', muscles: 'Quadríceps, posterior, glúteos e panturrilha',
     leve: w(['leg-press', 3], ['elevacao-pelvica', 3], ['cadeira-extensora', 3], ['mesa-flexora', 3], ['panturrilha-pe', 3]),
     normal: w(['agachamento-livre', 3], ['leg-press', 3], ['elevacao-pelvica', 3], ['cadeira-extensora', 3], ['mesa-flexora', 3], ['panturrilha-pe', 3]),
     puxado: w(['agachamento-livre', 3], ['leg-press', 3], ['elevacao-pelvica', 3], ['stiff-halteres', 3], ['cadeira-extensora', 3], ['mesa-flexora', 3], ['panturrilha-pe', 3])
   },
   B: {
-    letter: 'B', title: 'Peito e tríceps', name: 'Treino B · Peito e tríceps', short: 'B · Peito e tríceps', muscles: 'Peito, tríceps e um pouco de ombro',
+    ico: 'barbell', letter: 'B', title: 'Peito e tríceps', name: 'Treino B · Peito e tríceps', short: 'B · Peito e tríceps', muscles: 'Peito, tríceps e um pouco de ombro',
     leve: w(['supino-maquina', 3], ['supino-inclinado-halteres', 3], ['crucifixo-maquina', 3], ['triceps-polia', 3]),
     normal: w(['supino-reto', 4], ['supino-inclinado-halteres', 3], ['crucifixo-maquina', 3], ['triceps-polia', 3], ['triceps-frances', 3]),
     puxado: w(['supino-reto', 4], ['supino-inclinado-halteres', 4], ['crossover', 3], ['crucifixo-maquina', 3], ['triceps-polia', 3], ['triceps-frances', 3])
   },
   C: {
-    letter: 'C', title: 'Costas e bíceps', name: 'Treino C · Costas e bíceps', short: 'C · Costas e bíceps', muscles: 'Dorsais, meio das costas, bíceps e antebraço',
+    ico: 'bicep', letter: 'C', title: 'Costas e bíceps', name: 'Treino C · Costas e bíceps', short: 'C · Costas e bíceps', muscles: 'Dorsais, meio das costas, bíceps e antebraço',
     leve: w(['puxada-frente', 3], ['remada-baixa', 3], ['remada-maquina', 3], ['rosca-direta', 3]),
     normal: w(['puxada-frente', 4], ['remada-baixa', 3], ['remada-unilateral', 3], ['rosca-direta', 3], ['rosca-martelo', 3]),
     puxado: w(['puxada-frente', 4], ['remada-curvada', 4], ['remada-baixa', 3], ['pulldown', 3], ['rosca-direta', 3], ['rosca-martelo', 3])
   },
   D: {
-    letter: 'D', title: 'Ombro e abdômen', name: 'Treino D · Ombro e abdômen', short: 'D · Ombro e abdômen', muscles: 'Ombros, trapézio e core',
+    ico: 'shoulder', letter: 'D', title: 'Ombro e abdômen', name: 'Treino D · Ombro e abdômen', short: 'D · Ombro e abdômen', muscles: 'Ombros, trapézio e core',
     leve: w(['desenvolvimento-maquina', 3], ['elevacao-lateral', 3], ['crucifixo-inverso', 3], ['abdominal-supra', 3], ['prancha', 3, 30]),
     normal: w(['desenvolvimento-halteres', 3], ['elevacao-lateral', 4], ['crucifixo-inverso', 3], ['encolhimento', 3], ['abdominal-supra', 3], ['prancha', 3, 30]),
     puxado: w(['desenvolvimento-halteres', 4], ['elevacao-lateral', 4], ['crucifixo-inverso', 3], ['encolhimento', 3], ['abdominal-maquina', 3], ['elevacao-pernas', 3])
   },
   // ---------- Corpo todo (2–3 dias por semana): cada músculo ~2–3x por semana ----------
   FA: {
-    letter: 'A', title: 'Corpo todo', name: 'Corpo todo A', short: 'Corpo todo A', muscles: 'Pernas, peito, costas e ombro',
+    ico: 'squat', letter: 'A', title: 'Corpo todo', name: 'Corpo todo A', short: 'Corpo todo A', muscles: 'Pernas, peito, costas e ombro',
     leve: w(['leg-press', 3], ['supino-maquina', 3], ['puxada-frente', 3], ['elevacao-lateral', 2], ['abdominal-supra', 2]),
     normal: w(['agachamento-livre', 3], ['supino-reto', 3], ['puxada-frente', 3], ['mesa-flexora', 2], ['elevacao-lateral', 3], ['triceps-polia', 2]),
     puxado: w(['agachamento-livre', 4], ['supino-reto', 4], ['puxada-frente', 3], ['mesa-flexora', 3], ['elevacao-lateral', 3], ['triceps-polia', 3])
   },
   FB: {
-    letter: 'B', title: 'Corpo todo', name: 'Corpo todo B', short: 'Corpo todo B', muscles: 'Posterior, costas, ombro e peito superior',
+    ico: 'back', letter: 'B', title: 'Corpo todo', name: 'Corpo todo B', short: 'Corpo todo B', muscles: 'Posterior, costas, ombro e peito superior',
     leve: w(['leg-press', 3], ['remada-baixa', 3], ['desenvolvimento-maquina', 3], ['crucifixo-maquina', 2], ['rosca-direta', 2]),
     normal: w(['stiff-halteres', 3], ['leg-press', 3], ['remada-baixa', 3], ['desenvolvimento-halteres', 3], ['supino-inclinado-halteres', 3], ['rosca-direta', 2]),
     puxado: w(['stiff-halteres', 3], ['leg-press', 4], ['remada-curvada', 4], ['desenvolvimento-halteres', 3], ['supino-inclinado-halteres', 3], ['rosca-direta', 3])
   },
   FC: {
-    letter: 'C', title: 'Corpo todo', name: 'Corpo todo C', short: 'Corpo todo C', muscles: 'Glúteos, pernas, peito, costas e braços',
+    ico: 'body', letter: 'C', title: 'Corpo todo', name: 'Corpo todo C', short: 'Corpo todo C', muscles: 'Glúteos, pernas, peito, costas e braços',
     leve: w(['cadeira-extensora', 3], ['mesa-flexora', 3], ['supino-maquina', 3], ['remada-maquina', 3], ['elevacao-lateral', 2]),
     normal: w(['elevacao-pelvica', 3], ['afundo-halteres', 3], ['supino-reto-halteres', 3], ['remada-unilateral', 3], ['elevacao-lateral', 3], ['rosca-martelo', 2], ['triceps-frances', 2]),
     puxado: w(['elevacao-pelvica', 4], ['afundo-halteres', 3], ['supino-reto-halteres', 4], ['remada-unilateral', 3], ['elevacao-lateral', 3], ['triceps-frances', 3])
@@ -291,25 +291,25 @@ export const workouts = {
 
   // ---------- Superior / Inferior (4 dias): cada músculo 2x por semana ----------
   SA: {
-    letter: 'SA', title: 'Superior', name: 'Superior A', short: 'Superior A', muscles: 'Peito, costas, ombro e braços',
+    ico: 'bicep', letter: 'SA', title: 'Superior', name: 'Superior A', short: 'Superior A', muscles: 'Peito, costas, ombro e braços',
     leve: w(['supino-maquina', 3], ['puxada-frente', 3], ['desenvolvimento-maquina', 2], ['remada-baixa', 3], ['rosca-direta', 2]),
     normal: w(['supino-reto', 3], ['puxada-frente', 3], ['desenvolvimento-halteres', 3], ['remada-baixa', 3], ['elevacao-lateral', 3], ['triceps-polia', 2], ['rosca-direta', 2]),
     puxado: w(['supino-reto', 4], ['puxada-frente', 4], ['desenvolvimento-halteres', 3], ['remada-baixa', 3], ['elevacao-lateral', 3], ['triceps-polia', 2], ['rosca-direta', 2])
   },
   IA: {
-    letter: 'IA', title: 'Inferior', name: 'Inferior A', short: 'Inferior A', muscles: 'Quadríceps, posterior, panturrilha e abdômen',
+    ico: 'leg', letter: 'IA', title: 'Inferior', name: 'Inferior A', short: 'Inferior A', muscles: 'Quadríceps, posterior, panturrilha e abdômen',
     leve: w(['leg-press', 3], ['cadeira-extensora', 3], ['mesa-flexora', 3], ['panturrilha-pe', 3], ['abdominal-supra', 2]),
     normal: w(['agachamento-livre', 3], ['leg-press', 3], ['mesa-flexora', 3], ['cadeira-extensora', 3], ['panturrilha-pe', 3], ['abdominal-supra', 3]),
     puxado: w(['agachamento-livre', 4], ['leg-press', 3], ['stiff-halteres', 3], ['cadeira-extensora', 3], ['mesa-flexora', 3], ['panturrilha-pe', 3])
   },
   SB: {
-    letter: 'SB', title: 'Superior', name: 'Superior B', short: 'Superior B', muscles: 'Peito superior, costas, ombros e braços',
+    ico: 'barbell', letter: 'SB', title: 'Superior', name: 'Superior B', short: 'Superior B', muscles: 'Peito superior, costas, ombros e braços',
     leve: w(['supino-inclinado-halteres', 3], ['remada-maquina', 3], ['elevacao-lateral', 3], ['crucifixo-maquina', 2], ['triceps-corda', 2]),
     normal: w(['supino-inclinado-halteres', 3], ['remada-unilateral', 3], ['crucifixo-maquina', 3], ['crucifixo-inverso', 3], ['elevacao-lateral', 3], ['rosca-martelo', 2], ['triceps-frances', 2]),
     puxado: w(['supino-inclinado-halteres', 4], ['remada-curvada', 4], ['crossover', 3], ['crucifixo-inverso', 3], ['elevacao-lateral', 3], ['rosca-martelo', 2], ['triceps-frances', 2])
   },
   IB: {
-    letter: 'IB', title: 'Inferior', name: 'Inferior B', short: 'Inferior B', muscles: 'Glúteos, posterior, quadríceps e core',
+    ico: 'glute', letter: 'IB', title: 'Inferior', name: 'Inferior B', short: 'Inferior B', muscles: 'Glúteos, posterior, quadríceps e core',
     leve: w(['elevacao-pelvica', 3], ['leg-press', 3], ['cadeira-flexora', 3], ['panturrilha-sentado', 3], ['prancha', 2, 30]),
     normal: w(['stiff-halteres', 3], ['elevacao-pelvica', 3], ['afundo-halteres', 3], ['cadeira-flexora', 3], ['panturrilha-sentado', 3], ['prancha', 3, 30]),
     puxado: w(['stiff-halteres', 4], ['elevacao-pelvica', 4], ['afundo-halteres', 3], ['hack-machine', 3], ['cadeira-flexora', 3], ['panturrilha-sentado', 3])
@@ -403,24 +403,40 @@ export function splitAt(profile, n) {
   return list.reduce((cur, e) => (n >= e.from ? e.split : cur), list[0].split);
 }
 
+// Ordem escolhida pela pessoa para os treinos da semana (a partir de uma semana). Sem ela, vale a ordem padrão da divisão.
+export function orderAt(profile, n, split) {
+  const list = (profile?.orders || []).filter((e) => e.split === split && n >= e.from).sort((a, b) => a.from - b.from);
+  return list.length ? list[list.length - 1].keys : null;
+}
+
+// Sequência da divisão na ordem pedida (chaves que faltarem ou sobrarem são ignoradas/acrescentadas no fim).
+export function orderedSeq(split, order) {
+  const base = (SPLITS[split] || SPLITS.abcd).seq;
+  if (!order?.length) return base;
+  const byKey = new Map(base.map((e) => [e[0], e]));
+  const out = order.filter((k) => byKey.has(k)).map((k) => byKey.get(k));
+  base.forEach((e) => { if (!out.includes(e)) out.push(e); });
+  return out;
+}
+
 const cache = new Map();
-export function unitAt(n, split = 'abcd') {
-  const key = `${split}:${n}`;
+export function unitAt(n, split = 'abcd', order = null) {
+  const key = `${split}:${n}:${order ? order.join(',') : ''}`;
   if (cache.has(key)) return cache.get(key);
   const [name, desc] = UNIT_NAMES[(n - 1) % UNIT_NAMES.length];
   const lap = Math.floor((n - 1) / UNIT_NAMES.length);          // segunda volta da lista: "Base II"…
   const roman = ['', ' II', ' III', ' IV', ' V', ' VI', ' VII', ' VIII', ' IX', ' X'][lap] ?? ` ${lap + 1}`;
   const special = n % 3 === 0 ? 'trophy' : 'chest';              // desafio a cada 3 unidades
-  const sp = SPLITS[split] || SPLITS.abcd;
+  const seq = orderedSeq(split, order);
   const u = {
     n,
     split,
     id: `u${n}`,
-    eyebrow: `UNIDADE ${n}`,
+    eyebrow: `SEMANA ${n}`,
     title: name + roman,
     desc,
     lessons: [
-      ...sp.seq.map(([k, wk]) => ({ id: `u${n}-${k}`, workout: wk, unit: n })),
+      ...seq.map(([k, wk]) => ({ id: `u${n}-${k}`, workout: wk, unit: n })),
       special === 'trophy'
         ? { id: `u${n}-desafio`, workout: 'DESAFIO', type: 'trophy', unit: n }
         : { id: `u${n}-bau`, workout: 'BAU', type: 'chest', unit: n }
@@ -431,11 +447,11 @@ export function unitAt(n, split = 'abcd') {
 }
 
 // Acha a lição pelo id ("u12-sb" → unidade 12, Superior B). splitOf(n) diz a divisão daquela unidade.
-export function lessonById(id, splitOf = () => 'abcd') {
+export function lessonById(id, splitOf = () => 'abcd', orderOf = () => null) {
   const m = /^u(\d+)-/.exec(id || '');
   if (!m) return null;
   const n = Number(m[1]);
-  const found = unitAt(n, splitOf(n)).lessons.find((l) => l.id === id);
+  const found = unitAt(n, splitOf(n), orderOf(n, splitOf(n))).lessons.find((l) => l.id === id);
   if (found) return found;
   // Segurança: lição de outra divisão (ex.: treino salvo antes de mudar os dias).
   for (const sp of Object.keys(SPLITS)) {

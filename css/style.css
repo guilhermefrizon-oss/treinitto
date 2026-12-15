@@ -968,3 +968,12 @@ button.set__tap:active .set__check { transform: scale(.88); }
 .split-chip { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; align-self: flex-start;
   padding: 6px 12px; border-radius: 14px; background: var(--green-l); color: var(--green-d); font-size: 14px; }
 .split-chip small { flex-basis: 100%; padding-left: 22px; margin-top: -2px; font-size: 12px; font-weight: 700; color: var(--green-d); opacity: .8; }
+
+/* Séries: valores e cabeçalhos centralizados na coluna, com ou sem os botões − / + */
+.sets__head, .set { grid-template-columns: 28px minmax(0, 1fr) minmax(0, 1fr) 40px; }
+.sets__head > :nth-child(2), .sets__head > :nth-child(3),
+.set > :nth-child(2), .set > :nth-child(3) { justify-self: stretch; text-align: center; }
+.sets__head .th-icon { display: flex; justify-content: center; }
+.set > :first-child, .sets__head > :first-child { text-align: center; }
+.set__tap { justify-self: center; }
+.sets__head > :nth-child(4) { width: 40px; }

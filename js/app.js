@@ -505,7 +505,7 @@ const views = {
         <ol style="list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px">${rows}</ol>
       </div>`}
       <div class="spacer"></div>
-      ${calibrating ? `<button type="button" class="btn btn--primary" data-action="calib-ok">${icon.check(22)} Essa</button>
+      ${calibrating ? `<button type="button" class="btn btn--primary" data-action="calib-ok">${icon.check(22)} Confirmar carga</button>
         <button type="button" class="btn btn--ghost" data-action="calib-skip">🤷 Não sei, usar ${fmtLoad(session.calibLoad, ex)}</button>` : action}
     </section>
     ${session.swapFor !== null ? swapSheet(session.swapFor) : ''}`;

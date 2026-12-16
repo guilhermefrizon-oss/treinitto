@@ -143,7 +143,15 @@ export async function syncDown() {
 export const authEnabled = () => Boolean(fb);
 export async function signIn(email, password) { await fb.signIn(email, password); return syncDown(); }
 export async function signUp(email, password) { await fb.signUp(email, password); return syncDown(); }
-export async function signOutUser() { await flush(); await fb.signOutUser(); cloudState = 'idle'; }
+// Sair limpa os dados deste aparelho (eles estão na nuvem), para a próxima conta não misturar com os desta.
+export async function signOutUser() {
+  await flush();
+  if (cloudState === 'error' && !confirm('Há dados que ainda não foram enviados para a nuvem. Sair mesmo assim e perdê-los?')) return false;
+  await fb.signOutUser();
+  cloudState = 'idle';
+  try { [STORAGE_KEY, HISTORY_KEY, SESSION_KEY].forEach((k) => localStorage.removeItem(k)); } catch { /* modo privado */ }
+  return true;
+}
 export const resetPassword = (email) => fb.resetPassword(email);
 
 // ---------- Perfil ----------

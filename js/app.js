@@ -68,6 +68,8 @@ const weekStart = () => {
 const fmtTime = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
 const go = (route) => { location.hash = `#/${route}`; };
+// Com a nuvem ligada, o app só abre depois do login.
+const needsLogin = () => data.authEnabled() && !data.cloudUser();
 
 // ---------- Ícones (SVG inline, sem dependências) ----------
 
@@ -347,7 +349,6 @@ const views = {
       <div class="stack">
         <a class="btn btn--primary" href="#/objetivo">Começar</a>
         ${profile.goal ? '<a class="btn btn--secondary" href="#/trilha">Continuar minha trilha</a>' : ''}
-        ${data.authEnabled() && !data.cloudUser() ? `<a class="btn btn--ghost" href="#/entrar">${icon.user(18)} Já tenho conta</a>` : ''}
       </div>
     </section>`,
 
@@ -604,8 +605,8 @@ const views = {
   perfil: () => perfilView(),
   entrar: () => `
     <section class="screen">
-      <header class="topbar"><a class="icon-btn" href="#/boas-vindas" aria-label="Voltar">${icon.back(24)}</a><span class="topbar__title">Minha conta</span><span></span></header>
-      <div class="mascot-row">${mascot(84)}<p class="bubble">Entre com sua conta e eu busco seu perfil e seu progresso.</p></div>
+      <div class="welcome__logo" aria-hidden="true">treinitto</div>
+      <div class="mascot-row">${mascot(84)}<p class="bubble">Ciao! Entre ou crie sua conta e eu guardo seu perfil e seu progresso.</p></div>
       ${accountCard()}
     </section>`
 };
@@ -1122,7 +1123,7 @@ function accountCard() {
       </div></div>`;
   }
   return `<form class="acct" data-form="auth" novalidate>
-    <p class="acct__title">${icon.user(20)} Entrar para salvar na nuvem</p>
+    <p class="acct__title">${icon.user(20)} Entrar na sua conta</p>
     <label class="field"><span>E-mail</span><input id="auth-email" type="email" inputmode="email" autocomplete="username" autocapitalize="none" placeholder="voce@email.com" value="${esc(authEmail)}"></label>
     <label class="field"><span>Senha</span><input id="auth-pass" type="password" autocomplete="current-password" placeholder="mínimo 6 caracteres"></label>
     ${authMsg ? `<p class="acct__msg" role="alert">${esc(authMsg)}</p>` : ''}
@@ -1130,6 +1131,7 @@ function accountCard() {
       <button type="submit" class="btn btn--primary" ${authBusy ? 'disabled' : ''}>Entrar</button>
       <button type="button" class="btn btn--secondary" data-action="auth-signup" ${authBusy ? 'disabled' : ''}>Criar conta</button>
     </div>
+    <small style="text-align:center">Primeira vez? Toque em Criar conta.</small>
     <button type="button" class="linkbtn" data-action="auth-reset">Esqueci a senha</button>
   </form>`;
 }
@@ -1342,6 +1344,7 @@ async function keepAwake(on) {
 
 function render() {
   const { name } = parseRoute();
+  if (needsLogin() && name !== 'entrar') { go('entrar'); return; }
   $app.innerHTML = (views[name] || views.trilha)();
   if (session) session.popSet = null;       // animação da série roda uma vez só
   persistSession();
@@ -1353,6 +1356,7 @@ function render() {
 async function onRoute() {
   const { name, param, extra } = parseRoute();
   picker = null;
+  if (needsLogin() && name !== 'entrar') return go('entrar');
 
   if (name === 'treino') {
     // Sem nível na rota (link antigo) → volta para a trilha.
@@ -1469,8 +1473,10 @@ const actions = {
   'pick-goal': (el) => { draft.goal = el.dataset.id; render(); },
   'auth-signup': () => doAuth('signup'),
   'auth-signout': async () => {
-    if (!confirm('Sair da conta? Seus dados continuam salvos na nuvem e neste aparelho.')) return;
-    await data.signOutUser(); render();
+    if (!confirm('Sair da conta? Seus dados continuam salvos na nuvem. Ao entrar de novo, tudo volta.')) return;
+    if (!(await data.signOutUser())) return;
+    location.hash = '#/entrar';
+    location.reload();
   },
   'auth-reset': async () => {
     const email = document.getElementById('auth-email')?.value.trim();
@@ -1881,6 +1887,7 @@ async function boot() {
     if (parseRoute().name === 'treino') keepAwake(session.started);
   });
   window.addEventListener('pagehide', () => { persistSession(); data.flush(); });
+  data.onCloudUser((u) => { if (!u && parseRoute().name !== 'entrar') go('entrar'); });
   // Com a conta ligada: busca o que mudou em outro aparelho (sem travar a abertura do app).
   if (data.cloudUser()) {
     data.syncDown().then(async (r) => {

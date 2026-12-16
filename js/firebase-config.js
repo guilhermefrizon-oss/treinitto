@@ -10,12 +10,12 @@
 // ==========================================================
 
 export const firebaseConfig = {
-  apiKey: '',
-  authDomain: '',
-  projectId: '',
-  storageBucket: '',
-  messagingSenderId: '',
-  appId: ''
+  apiKey: 'AIzaSyB3nALKaR7BdNB_61juKONdgPPtEP4_Dt8',
+  authDomain: 'treinitto.firebaseapp.com',
+  projectId: 'treinitto',
+  storageBucket: 'treinitto.firebasestorage.app',
+  messagingSenderId: '563609113571',
+  appId: '1:563609113571:web:b3fab0c1ab3d8d2fa806d6'
 };
 
 // Liga em que novos usuários entram enquanto não há

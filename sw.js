@@ -1,6 +1,6 @@
 // Service worker simples: guarda os arquivos do app para abrir offline.
 // Ao mudar arquivos, troque a versão para forçar atualização.
-const CACHE = 'treinitto-v29';
+const CACHE = 'treinitto-v30';
 const FILES = [
   './', 'index.html', 'manifest.json', 'css/style.css',
   'js/app.js', 'js/muscle-icons.js', 'js/content.js', 'js/data.js', 'js/game.js', 'js/firebase-config.js',

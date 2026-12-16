@@ -45,47 +45,148 @@ export async function init() {
   }
 }
 
+// ---------- Nuvem ----------
+// O aparelho é a fonte rápida (funciona offline); a nuvem é a cópia que acompanha a pessoa entre aparelhos.
+// Cada gravação vai primeiro para o localStorage e depois, com um pequeno atraso, para o Firestore.
+
 export const mode = () => (fb ? 'firebase' : 'local');
+export const cloudUser = () => (fb ? fb.user() : null);
+export const onCloudUser = (fn) => (fb ? fb.onUser(fn) : () => {});
+
+let cloudState = 'idle';          // 'idle' | 'pending' | 'synced' | 'error'
+let lastSyncAt = null;
+export const syncStatus = () => ({ state: cloudState, at: lastSyncAt });
+
+const timers = {};
+function later(key, ms, fn) {
+  clearTimeout(timers[key]);
+  timers[key] = setTimeout(async () => {
+    delete timers[key];
+    cloudState = 'pending';
+    try { await fn(); cloudState = Object.keys(timers).length ? 'pending' : 'synced'; lastSyncAt = Date.now(); }
+    catch (err) { console.warn('[Treinitto] Não consegui sincronizar agora.', err); cloudState = 'error'; }
+  }, ms);
+}
+const canCloud = () => Boolean(fb && fb.user());
+
+const readLocal = (key) => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
+const entryKey = (e) => e.at || `${e.date}|${e.lessonId}|${e.level}|${e.xp}|${e.minutes ?? ''}`;
+
+async function pushProfile() {
+  const p = readLocal(STORAGE_KEY);
+  if (!p) return;
+  await fb.saveProfile(p);
+  try { await fb.updateLeagueEntry(p.leagueId || DEFAULT_LEAGUE_ID, p.name, p.weeklyXp); } catch { /* a liga é secundária */ }
+}
+
+// Manda para a nuvem o que ainda está pendente (chamado ao sair do app).
+export async function flush() {
+  if (!canCloud()) return;
+  const keys = Object.keys(timers);
+  keys.forEach((k) => clearTimeout(timers[k]));
+  keys.forEach((k) => delete timers[k]);
+  try {
+    if (keys.includes('profile')) await pushProfile();
+    if (keys.includes('session')) { const sn = readLocal(SESSION_KEY); if (sn) await fb.saveSession(sn); }
+    if (keys.length) { cloudState = 'synced'; lastSyncAt = Date.now(); }
+  } catch (err) { cloudState = 'error'; console.warn(err); }
+}
+
+// Junta o que está no aparelho com o que está na nuvem. Devolve { changed } se o aparelho recebeu dados novos.
+// Regra do perfil: ganha quem tem mais XP (o XP nunca diminui); empate, o mais recente.
+export async function syncDown() {
+  if (!canCloud()) return { changed: false };
+  cloudState = 'pending';
+  let changed = false;
+  try {
+    const localP = readLocal(STORAGE_KEY);
+    const cloudP = await fb.getProfile();
+    const hasLocal = Boolean(localP && (localP.goal || localP.xp));
+    if (cloudP && (!hasLocal || (cloudP.xp || 0) > (localP.xp || 0) || ((cloudP.xp || 0) === (localP.xp || 0) && (cloudP.updatedAt || 0) > (localP.updatedAt || 0)))) {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(cloudP)); changed = true; } catch { /* modo privado */ }
+    } else if (hasLocal) {
+      await pushProfile();
+    }
+
+    // Histórico: une os dois lados, sem repetir.
+    const localH = readLocal(HISTORY_KEY) || [];
+    const cloudH = await fb.getWorkouts();
+    const have = new Set(cloudH.map(entryKey));
+    const haveLocal = new Set(localH.map(entryKey));
+    const missingInCloud = localH.filter((e) => !have.has(entryKey(e)));
+    const missingHere = cloudH.filter((e) => !haveLocal.has(entryKey(e)));
+    for (const e of missingInCloud) await fb.logWorkout(e, entryKey(e));
+    if (missingHere.length) {
+      const merged = [...localH, ...missingHere].sort((a, b) => String(b.date).localeCompare(String(a.date)) || (b.at || 0) - (a.at || 0));
+      try { localStorage.setItem(HISTORY_KEY, JSON.stringify(merged.slice(0, HISTORY_MAX))); changed = true; } catch { /* modo privado */ }
+    }
+
+    // Treino em andamento: vale o mais recente.
+    const localS = readLocal(SESSION_KEY);
+    const cloudS = await fb.getSession();
+    if (cloudS && (!localS || (cloudS.savedAt || 0) > (localS.savedAt || 0))) {
+      try { localStorage.setItem(SESSION_KEY, JSON.stringify(cloudS)); changed = true; } catch { /* modo privado */ }
+    } else if (localS && (!cloudS || (localS.savedAt || 0) > (cloudS.savedAt || 0))) {
+      await fb.saveSession(localS);
+    }
+    cloudState = 'synced';
+    lastSyncAt = Date.now();
+  } catch (err) {
+    console.warn('[Treinitto] Sincronização falhou.', err);
+    cloudState = 'error';
+    return { changed, error: err };
+  }
+  return { changed };
+}
+
+// ---------- Conta ----------
+export const authEnabled = () => Boolean(fb);
+export async function signIn(email, password) { await fb.signIn(email, password); return syncDown(); }
+export async function signUp(email, password) { await fb.signUp(email, password); return syncDown(); }
+export async function signOutUser() { await flush(); await fb.signOutUser(); cloudState = 'idle'; }
+export const resetPassword = (email) => fb.resetPassword(email);
+
+// ---------- Perfil ----------
 
 export async function getProfile() {
-  let saved = null;
-  if (fb) {
-    saved = await fb.getProfile();
-  } else {
-    try { saved = JSON.parse(localStorage.getItem(STORAGE_KEY)); } catch { saved = null; }
-  }
-  return { ...DEFAULT_PROFILE, ...(saved || {}) };
+  return { ...DEFAULT_PROFILE, ...(readLocal(STORAGE_KEY) || {}) };
 }
 
 export async function saveProfile(profile) {
-  if (fb) {
-    await fb.saveProfile(profile);
-    await fb.updateLeagueEntry(profile.leagueId, profile.name, profile.weeklyXp);
-  } else {
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(profile)); } catch { /* modo privado */ }
-  }
+  profile.updatedAt = Date.now();
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(profile)); } catch { /* modo privado */ }
+  if (canCloud()) later('profile', 1500, pushProfile);
 }
 
 // O histórico também fica no aparelho, para a tela Treinos abrir rápido e funcionar offline.
 export async function logWorkout(entry) {
+  entry.at = entry.at || Date.now();
   try {
     const list = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
     list.unshift(entry);
     localStorage.setItem(HISTORY_KEY, JSON.stringify(list.slice(0, HISTORY_MAX)));
   } catch { /* modo privado */ }
-  if (fb) await fb.logWorkout(entry);
+  if (canCloud()) {
+    cloudState = 'pending';
+    try { await fb.logWorkout(entry, entryKey(entry)); cloudState = 'synced'; lastSyncAt = Date.now(); } catch (err) { cloudState = 'error'; console.warn(err); }
+  }
 }
 
 // Treino em andamento: salvo no aparelho a cada toque, para sobreviver a recarregar a página,
-// trocar de app ou a tela bloquear. Não vai para o Firebase (é rascunho).
+// trocar de app ou a tela bloquear. Vai para a nuvem com um atraso (e ao sair do app).
 export function saveSession(snapshot) {
   try { localStorage.setItem(SESSION_KEY, JSON.stringify(snapshot)); } catch { /* modo privado */ }
+  if (canCloud()) later('session', 4000, async () => { const sn = readLocal(SESSION_KEY); if (sn) await fb.saveSession(sn); });
 }
 export function loadSession() {
   try { return JSON.parse(localStorage.getItem(SESSION_KEY)); } catch { return null; }
 }
 export function clearSession() {
   try { localStorage.removeItem(SESSION_KEY); } catch { /* modo privado */ }
+  if (canCloud()) {
+    clearTimeout(timers.session); delete timers.session;
+    fb.clearSession().catch((err) => console.warn(err));
+  }
 }
 
 // ---------- Backup ----------
@@ -107,9 +208,6 @@ export async function importAll(backup) {
 }
 
 export async function getWorkouts() {
-  if (fb) {
-    try { return await fb.getWorkouts(); } catch (err) { console.error(err); }
-  }
   try { return JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]'); } catch { return []; }
 }
 
@@ -127,7 +225,9 @@ const MOCK_RIVALS = [
 ];
 
 export async function getLeague(profile) {
-  if (fb) return fb.getLeague(profile.leagueId);
+  if (canCloud()) {
+    try { return await fb.getLeague(profile.leagueId || DEFAULT_LEAGUE_ID); } catch (err) { console.warn(err); }
+  }
   return [...MOCK_RIVALS, { name: profile.name, weeklyXp: profile.weeklyXp, me: true }]
     .sort((a, b) => b.weeklyXp - a.weeklyXp);
 }

@@ -155,6 +155,19 @@ Em `js/content.js`, preencha o campo `youtubeId` de cada exercício com o ID do 
 - Ícones PNG (192 e 512 px) no manifest, para instalar no iOS
 - Revisão das trilhas e dos vídeos por um profissional de educação física
 
+## Salvar na nuvem (Firebase)
+
+O app já guarda tudo no aparelho. Para o perfil, o histórico e o treino em andamento acompanharem a pessoa em qualquer aparelho, ligue o Firebase (grátis no plano Spark):
+
+1. Em [console.firebase.google.com](https://console.firebase.google.com) → **Adicionar projeto** (pode desligar o Google Analytics).
+2. **Criação → Authentication → Vamos começar → E-mail/senha → Ativar**.
+3. **Criação → Firestore Database → Criar banco de dados** (modo produção, região `southamerica-east1`).
+4. Aba **Regras** do Firestore: cole o conteúdo de `firestore.rules` e **Publicar**.
+5. **Authentication → Configurações → Domínios autorizados**: adicione `localhost` e `guilhermefrizon-oss.github.io` (e o IP/endereço que você usar nos testes).
+6. **Configurações do projeto (engrenagem) → Seus apps → Web (`</>`)** → registre o app e copie o `firebaseConfig` para `js/firebase-config.js`.
+
+Pronto: em **Perfil → Ajustes** (ou **Já tenho conta** na tela inicial) a pessoa cria a conta ou entra. Os dados vão primeiro para o aparelho e depois para a nuvem; ao entrar em outro aparelho, tudo chega junto. Em conflito, vale o perfil com mais XP (empate: o mais recente).
+
 ## Créditos
 
 Os ícones de músculo da trilha (bíceps, perna, barra, ombros, costas, corpo todo) vêm de [game-icons.net](https://game-icons.net), licença [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Autores: Lorc, Delapouite e colaboradores. Arquivo: `js/muscle-icons.js`.

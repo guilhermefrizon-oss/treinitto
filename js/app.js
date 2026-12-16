@@ -347,6 +347,7 @@ const views = {
       <div class="stack">
         <a class="btn btn--primary" href="#/objetivo">Começar</a>
         ${profile.goal ? '<a class="btn btn--secondary" href="#/trilha">Continuar minha trilha</a>' : ''}
+        ${data.authEnabled() && !data.cloudUser() ? `<a class="btn btn--ghost" href="#/entrar">${icon.user(18)} Já tenho conta</a>` : ''}
       </div>
     </section>`,
 
@@ -600,7 +601,13 @@ const views = {
 
   // Telas ainda não desenhadas
   treinos: () => treinosView(),
-  perfil: () => perfilView()
+  perfil: () => perfilView(),
+  entrar: () => `
+    <section class="screen">
+      <header class="topbar"><a class="icon-btn" href="#/boas-vindas" aria-label="Voltar">${icon.back(24)}</a><span class="topbar__title">Minha conta</span><span></span></header>
+      <div class="mascot-row">${mascot(84)}<p class="bubble">Entre com sua conta e eu busco seu perfil e seu progresso.</p></div>
+      ${accountCard()}
+    </section>`
 };
 
 // Primeira vez com carga: seletor grande para informar a carga real.
@@ -1036,6 +1043,7 @@ function ajustesBody() {
   const firstW = weights[0];
   const goal = goals.find((g) => g.id === profile.goal);
   return `    <div class="settings">
+      ${accountCard()}
       <label class="field"><span>Seu nome (aparece na liga)</span>
         <input type="text" maxlength="24" value="${esc(profile.name === 'Você' ? '' : profile.name || '')}" placeholder="Você" data-change="name" autocomplete="nickname"></label>
 
@@ -1089,6 +1097,82 @@ function semanaBody() {
     ${custom ? `<button type="button" class="btn btn--ghost" data-action="week-reset">${icon.undo(18)} Voltar à ordem padrão</button>` : ''}`;
 }
 
+
+// ---------- Conta (nuvem) ----------
+
+const fmtClock = (ms) => new Date(ms).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+let authMsg = '';          // mensagem de erro/sucesso do formulário de conta
+let authBusy = false;
+let authEmail = '';         // o e-mail digitado não some quando o formulário é redesenhado
+
+function accountCard() {
+  if (!data.authEnabled()) {
+    return `<div class="acct"><p class="acct__title">${icon.shield(20)} Salvar na nuvem</p>
+      <small>Ainda não está ligado. Siga o passo a passo do README (Firebase) para guardar seu perfil e seu progresso online.</small></div>`;
+  }
+  const u = data.cloudUser();
+  if (u) {
+    const st = data.syncStatus();
+    const label = st.state === 'error' ? 'Sem conexão. Tento de novo sozinho.' : st.state === 'pending' ? 'Salvando…' : st.at ? `Tudo salvo às ${fmtClock(st.at)}` : 'Conectado';
+    return `<div class="acct acct--on"><p class="acct__title">${icon.check(20)} Salvo na nuvem</p>
+      <small>${esc(u.email)} · ${label}</small>
+      <div class="acct__row">
+        <button type="button" class="btn btn--secondary" data-action="sync-now">${icon.swap(18)} Sincronizar</button>
+        <button type="button" class="btn btn--ghost" data-action="auth-signout">Sair</button>
+      </div></div>`;
+  }
+  return `<form class="acct" data-form="auth" novalidate>
+    <p class="acct__title">${icon.user(20)} Entrar para salvar na nuvem</p>
+    <label class="field"><span>E-mail</span><input id="auth-email" type="email" inputmode="email" autocomplete="username" autocapitalize="none" placeholder="voce@email.com" value="${esc(authEmail)}"></label>
+    <label class="field"><span>Senha</span><input id="auth-pass" type="password" autocomplete="current-password" placeholder="mínimo 6 caracteres"></label>
+    ${authMsg ? `<p class="acct__msg" role="alert">${esc(authMsg)}</p>` : ''}
+    <div class="acct__row">
+      <button type="submit" class="btn btn--primary" ${authBusy ? 'disabled' : ''}>Entrar</button>
+      <button type="button" class="btn btn--secondary" data-action="auth-signup" ${authBusy ? 'disabled' : ''}>Criar conta</button>
+    </div>
+    <button type="button" class="linkbtn" data-action="auth-reset">Esqueci a senha</button>
+  </form>`;
+}
+
+const authError = (err) => {
+  const c = err?.code || '';
+  if (/invalid-credential|wrong-password|user-not-found/.test(c)) return 'E-mail ou senha incorretos.';
+  if (c.includes('email-already-in-use')) return 'Esse e-mail já tem conta. Toque em Entrar.';
+  if (c.includes('weak-password')) return 'Senha fraca: use pelo menos 6 caracteres.';
+  if (c.includes('invalid-email')) return 'E-mail inválido.';
+  if (c.includes('network')) return 'Sem internet agora. Tente de novo.';
+  if (c.includes('too-many-requests')) return 'Muitas tentativas. Espere um pouco.';
+  return 'Não deu certo. Tente de novo.';
+};
+
+// Depois de entrar: o aparelho recebeu dados da nuvem → recarrega perfil, histórico e treino em andamento.
+async function adoptCloud() {
+  profile = await data.getProfile();
+  history = null;
+  refreshWeekAndStreak();
+  if (profile.goal) draft = { goal: profile.goal, trainingDays: [...trainingDays()] };
+  if (ensureSplit()) data.saveProfile(profile);
+  session = null;
+  restoreSession();
+}
+
+async function doAuth(kind) {
+  const email = document.getElementById('auth-email')?.value.trim();
+  const pass = document.getElementById('auth-pass')?.value;
+  if (email) authEmail = email;
+  if (!email || !pass) { authMsg = 'Preencha e-mail e senha.'; return render(); }
+  authBusy = true; authMsg = ''; render();
+  try {
+    const r = await (kind === 'signup' ? data.signUp(email, pass) : data.signIn(email, pass));
+    authBusy = false;
+    if (r.changed) await adoptCloud();
+    location.hash = profile.goal ? '#/trilha' : '#/objetivo';
+    render();
+  } catch (err) {
+    authBusy = false; authMsg = authError(err); render();
+  }
+}
+
 function backupBody() {
   return `<div class="mascot-row">${mascot(84)}<p class="bubble">Salve um arquivo com tudo. Se trocar de celular, é só restaurar.</p></div>
     <div class="backup">
@@ -1096,7 +1180,7 @@ function backupBody() {
       <label class="backup__btn">${icon.upload(22)}<span>Restaurar</span><input type="file" accept="application/json,.json" data-change="import" hidden></label>
     </div>
     ${backupHint()}
-    <p class="muted" style="font-size:13px;text-align:center">${data.mode() === 'firebase' ? '☁️ Dados na nuvem' : '📱 Dados neste aparelho'}</p>`;
+    ${accountCard()}`;
 }
 
 // Lembrete discreto: nunca fez backup ou faz mais de 14 dias.
@@ -1383,6 +1467,23 @@ function stopRest() {
 
 const actions = {
   'pick-goal': (el) => { draft.goal = el.dataset.id; render(); },
+  'auth-signup': () => doAuth('signup'),
+  'auth-signout': async () => {
+    if (!confirm('Sair da conta? Seus dados continuam salvos na nuvem e neste aparelho.')) return;
+    await data.signOutUser(); render();
+  },
+  'auth-reset': async () => {
+    const email = document.getElementById('auth-email')?.value.trim();
+    if (email) authEmail = email;
+    if (!email) { authMsg = 'Digite seu e-mail acima e toque de novo.'; return render(); }
+    try { await data.resetPassword(email); authMsg = 'Enviei um e-mail para refazer a senha.'; } catch (err) { authMsg = authError(err); }
+    render();
+  },
+  'sync-now': async () => {
+    const r = await data.syncDown();
+    if (r.changed) await adoptCloud();
+    render();
+  },
   'toggle-day': (el) => {
     const d = Number(el.dataset.d);
     const target = el.dataset.target === 'profile' ? profile.trainingDays : draft.trainingDays;
@@ -1718,6 +1819,10 @@ $app.addEventListener('click', (e) => {
   actions[el.dataset.action](el);
 });
 
+$app.addEventListener('submit', (e) => {
+  if (e.target.dataset.form === 'auth') { e.preventDefault(); doAuth('signin'); }
+});
+
 $app.addEventListener('change', async (e) => {
   if (e.target.dataset.change === 'import') {
     const f = e.target.files?.[0];
@@ -1769,12 +1874,22 @@ async function boot() {
   else onRoute();
   // Ao voltar para o app (trocou de aba, desbloqueou a tela): salva, retoma o descanso e a tela acesa.
   document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') data.flush();
     if (!session) return;
     if (document.visibilityState === 'hidden') { persistSession(); return; }
     if (session.restEnd && restInterval) tickRest();
     if (parseRoute().name === 'treino') keepAwake(session.started);
   });
-  window.addEventListener('pagehide', persistSession);
+  window.addEventListener('pagehide', () => { persistSession(); data.flush(); });
+  // Com a conta ligada: busca o que mudou em outro aparelho (sem travar a abertura do app).
+  if (data.cloudUser()) {
+    data.syncDown().then(async (r) => {
+      if (!r.changed) return;
+      const onWorkout = parseRoute().name === 'treino';
+      await adoptCloud();
+      if (!onWorkout) onRoute();
+    });
+  }
 }
 
 boot().catch((err) => {

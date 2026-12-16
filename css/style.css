@@ -1041,3 +1041,13 @@ button.set__tap:active .set__check { transform: scale(.88); }
 .node--open { background: var(--green); border: none; border-bottom: 6px solid var(--green-d); color: #fff; }
 .mico { filter: drop-shadow(0 2px 0 rgba(0, 0, 0, .2)); position: relative; }
 .node svg { position: relative; }
+
+/* Conta na nuvem */
+.acct { display: flex; flex-direction: column; gap: 12px; padding: 16px; border-radius: 18px; background: var(--card); border: 2px solid var(--line); margin-top: 14px; }
+.acct--on { background: var(--green-l); border-color: var(--green-l); }
+.acct__title { margin: 0; display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 17px; }
+.acct small { color: var(--muted); font-weight: 600; font-size: 13px; }
+.acct__row { display: flex; gap: 10px; }
+.acct__row .btn { flex: 1; }
+.acct__msg { margin: 0; font-weight: 700; font-size: 14px; color: #b3321f; }
+.linkbtn { background: none; border: 0; padding: 4px; font: inherit; font-weight: 700; font-size: 14px; color: var(--muted); text-decoration: underline; cursor: pointer; align-self: center; }

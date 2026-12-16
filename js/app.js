@@ -736,7 +736,12 @@ window.addEventListener('message', (e) => {
   const st = d.event === 'onStateChange' ? d.info : d.info?.playerState;
   if (st === undefined || st === null) return;
   const f = [...document.querySelectorAll('.yt iframe')].find((x) => x.contentWindow === e.source);
-  if (f) f.closest('.yt').dataset.state = st === 1 || st === 3 ? 'playing' : 'paused';
+  if (f) {
+    const box = f.closest('.yt');
+    box.dataset.state = st === 1 || st === 3 ? 'playing' : 'paused';
+    if (box.dataset.state === 'paused') delete box.dataset.shown;
+    else if (!box.dataset.shown) requestAnimationFrame(() => { box.dataset.shown = '1'; });
+  }
 });
 
 // Lista de exercícios do treino: aparece antes de começar e pelo botão de lista durante o treino.
@@ -1781,6 +1786,7 @@ const actions = {
     const box = el.closest('.yt');
     const playing = box.dataset.state === 'playing';
     box.dataset.state = playing ? 'paused' : 'playing';
+    if (playing) delete box.dataset.shown; else requestAnimationFrame(() => { box.dataset.shown = '1'; });
     ytCommand(box, playing ? 'pauseVideo' : 'playVideo');
   },
   'open-detail': (el) => { session.detailFor = Number(el.dataset.i); render(); },

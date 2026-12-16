@@ -1068,3 +1068,9 @@ button.set__tap:active .set__check { transform: scale(.88); }
 .yt[data-state=playing] .yt__ico--play { display: none; }
 .yt[data-state=playing] .yt__ico--pause { opacity: .9; }
 .yt[data-state=paused] .yt__ico--pause { display: none; }
+
+/* Esconde a camada do YouTube no celular: ela aparece nos primeiros segundos e nas bordas.
+   O vídeo só aparece 3s depois do play (a capa fica por cima) e é ampliado para cortar título e logo. */
+.yt iframe { width: 100%; height: 100%; top: 0; left: 0; transform: scale(1.35); transform-origin: center; transition: none; }
+.yt[data-state=playing] iframe { opacity: 1; transition: opacity .35s ease 3s; }
+.yt[data-state=playing]:not([data-shown]) iframe { opacity: 0; }

@@ -769,16 +769,22 @@ function workoutList() {
     let actionsHtml = '';
     if (state === 'skipped') actionsHtml = `<button type="button" class="wl__icon wl__icon--go" data-action="go-exercise" data-i="${i}" aria-label="Voltar para ${esc(ex.name)} e fazer agora" title="Voltar e fazer">${icon.playLine(20)}</button>`;
     else if (state === 'pending') {
-      const canSwap = (alternatives[item.id] || []).length && !doneSets;
-      const swapBtn = canSwap ? `<button type="button" class="wl__icon" data-action="open-swap" data-i="${i}" aria-label="Trocar ${esc(ex.name)} por outro" title="Trocar">${icon.swap(20)}</button>` : '';
-      const skipBtn = `<button type="button" class="wl__icon" data-action="toggle-skip" data-i="${i}" aria-label="Pular ${esc(ex.name)}" title="Pular">${icon.pause(20)}</button>`;
+      const canSwapBtn = (alternatives[item.id] || []).length && !doneSets;
+      const swapBtn = canSwapBtn ? `<button type="button" class="wl__icon" data-action="open-swap" data-i="${i}" aria-label="Trocar ${esc(ex.name)} por outro" title="Trocar">${icon.swap(20)}</button>` : '';
+      const laterBtn = isCurrent && i < s.items.length - 1 ? `<button type="button" class="wl__icon" data-action="move-later" data-i="${i}" aria-label="Deixar ${esc(ex.name)} para depois" title="Deixar pra depois">${icon.pause(20)}</button>` : '';
       const playBtn = isCurrent ? '' : `<button type="button" class="wl__icon wl__icon--go" data-action="go-exercise" data-i="${i}" aria-label="${s.started ? 'Fazer' : 'Começar por'} ${esc(ex.name)} agora" title="Fazer agora">${icon.playLine(20)}</button>`;
-      actionsHtml = swapBtn + skipBtn + playBtn;
+      actionsHtml = swapBtn + laterBtn + playBtn;
     }
-    return `<li class="wl__item wl__item--${state} ${isCurrent ? 'wl__item--current' : ''}">
+    const canSwap = state === 'pending' && (alternatives[item.id] || []).length && !doneSets;
+    const swipe = state === 'pending' ? (canSwap ? 'both' : 'skip') : state === 'skipped' ? 'skip' : 'none';
+    return `<li class="wl__row" data-swipe="${swipe}" data-i="${i}">
+      <span class="wl__bg wl__bg--skip" aria-hidden="true">${state === 'skipped' ? `${icon.undo(20)} Incluir` : `${icon.close(18)} Pular`}</span>
+      <span class="wl__bg wl__bg--swap" aria-hidden="true">${icon.swap(20)} Trocar</span>
+      <div class="wl__item wl__item--${state} ${isCurrent ? 'wl__item--current' : ''}">
       <span class="wl__num">${state === 'done' ? icon.check(16) : i + 1}</span>
       <button type="button" class="wl__text" data-action="open-detail" data-i="${i}" aria-label="Ver detalhes de ${esc(ex.name)}"><span class="wl__name">${esc(ex.name)}</span><span class="wl__meta">${meta}</span>${item.swappedFrom ? `<span class="wl__last">${icon.swap(13)} ${esc(exercises[item.swappedFrom].name)}</span>` : ''}${badge}</button>
       <span class="wl__actions">${actionsHtml}</span>
+      </div>
     </li>`;
   }).join('');
 
@@ -809,6 +815,7 @@ function workoutList() {
       </div>
     </div>
     ${!s.started ? `<div class="warm-hint" aria-label="Aqueça 5 minutos na bike ou esteira">🚴 <b>5′</b> <span>aquecimento</span></div>` : ''}
+    ${pending ? `<p class="wl__hint">Arraste o exercício: <b>→ pular</b> · <b>← trocar</b></p>` : ''}
     <ol class="wl">${rows}</ol>
     <div class="spacer"></div>
     ${footer}
@@ -1789,6 +1796,18 @@ const actions = {
     if (playing) delete box.dataset.shown; else requestAnimationFrame(() => { box.dataset.shown = '1'; });
     ytCommand(box, playing ? 'pauseVideo' : 'playVideo');
   },
+  'move-later': (el) => {
+    const i = Number(el.dataset.i), n = session.items.length;
+    if (i >= n - 1) return;
+    const toEnd = (arr) => arr.push(arr.splice(i, 1)[0]);
+    toEnd(session.items); toEnd(session.allSets); toEnd(session.status);
+    const remap = (k) => (k === i ? n - 1 : k > i ? k - 1 : k);
+    session.exIndex = remap(session.exIndex);
+    session.sets = session.allSets[session.exIndex];
+    if (session.warmup) session.warmup.index = remap(session.warmup.index);
+    if (typeof session.tipFor === 'number') session.tipFor = remap(session.tipFor);
+    render();
+  },
   'open-detail': (el) => { session.detailFor = Number(el.dataset.i); render(); },
   'close-detail': () => { session.detailFor = null; render(); },
   'back-to-workout': () => {
@@ -1891,6 +1910,50 @@ async function finishLesson() {
   go('concluido');
   setTimeout(() => confetti(lastResult.levelUp ? 90 : 50), 150);
 }
+
+// Arrastar o exercício na lista: → pula (ou inclui de volta), ← troca.
+let drag = null;
+let justDragged = false;
+$app.addEventListener('pointerdown', (e) => {
+  const row = e.target.closest('.wl__row');
+  if (!row || row.dataset.swipe === 'none' || e.target.closest('.wl__icon')) return;
+  drag = { row, card: row.querySelector('.wl__item'), x: e.clientX, y: e.clientY, dx: 0, on: false, id: e.pointerId };
+});
+$app.addEventListener('pointermove', (e) => {
+  if (!drag || e.pointerId !== drag.id) return;
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  if (!drag.on) {
+    if (Math.abs(dx) < 12 || Math.abs(dx) < Math.abs(dy) * 1.5) { if (Math.abs(dy) > 12) drag = null; return; }
+    drag.on = true;
+    drag.card.style.transition = 'none';
+    try { drag.row.setPointerCapture(e.pointerId); } catch {}
+  }
+  const canLeft = drag.row.dataset.swipe === 'both';
+  drag.dx = Math.max(canLeft ? -130 : 0, Math.min(130, dx));
+  drag.card.style.transform = `translateX(${drag.dx}px)`;
+  drag.row.classList.toggle('wl__row--right', drag.dx > 0);
+  drag.row.classList.toggle('wl__row--left', drag.dx < 0);
+  drag.row.classList.toggle('wl__row--ready', Math.abs(drag.dx) > 80);
+});
+const endDrag = () => {
+  if (!drag) return;
+  const { row, card, dx, on } = drag;
+  drag = null;
+  if (!on) return;
+  justDragged = true;
+  setTimeout(() => { justDragged = false; }, 300);
+  card.style.transition = 'transform .18s ease';
+  card.style.transform = '';
+  row.classList.remove('wl__row--right', 'wl__row--left', 'wl__row--ready');
+  const i = Number(row.dataset.i);
+  if (dx > 80) actions['toggle-skip']({ dataset: { i } });
+  else if (dx < -80) actions['open-swap']({ dataset: { i } });
+};
+$app.addEventListener('pointerup', endDrag);
+$app.addEventListener('pointercancel', endDrag);
+$app.addEventListener('click', (e) => {
+  if (justDragged) { e.stopPropagation(); e.preventDefault(); return; }
+}, true);
 
 $app.addEventListener('click', (e) => {
   const el = e.target.closest('[data-action]');

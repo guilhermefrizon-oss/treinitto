@@ -1074,3 +1074,19 @@ button.set__tap:active .set__check { transform: scale(.88); }
 .yt iframe { width: 100%; height: 100%; top: 0; left: 0; transform: scale(1.35); transform-origin: center; transition: none; }
 .yt[data-state=playing] iframe { opacity: 1; transition: opacity .35s ease 3s; }
 .yt[data-state=playing]:not([data-shown]) iframe { opacity: 0; }
+
+/* Lista com gesto de arrastar */
+.wl__row { position: relative; border-radius: var(--radius); overflow: hidden; }
+.wl__row > .wl__item { position: relative; z-index: 1; touch-action: pan-y; background-clip: padding-box; }
+.wl__item--pending, .wl__item--done { background: var(--card); }
+.wl__item--current { background: var(--green-l); }
+.wl__item--skipped { background: var(--bg, #FFF7EC); }
+.wl__bg { position: absolute; top: 0; bottom: 0; display: none; align-items: center; gap: 6px; padding: 0 18px; font-weight: 800; font-size: 15px; color: #fff; }
+.wl__bg--skip { left: 0; right: 0; justify-content: flex-start; background: #8A8178; }
+.wl__bg--swap { left: 0; right: 0; justify-content: flex-end; background: #1CB0F6; }
+.wl__row--right .wl__bg--skip, .wl__row--left .wl__bg--swap { display: flex; }
+.wl__row--ready .wl__bg { filter: brightness(.9); }
+.wl__bg svg { flex: none; }
+.wl__hint { margin: -4px 0 0; text-align: center; font-size: 13px; font-weight: 600; color: var(--muted); }
+.wl__hint b { color: var(--ink); }
+.wl__text { -webkit-user-select: none; user-select: none; }

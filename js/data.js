@@ -39,6 +39,9 @@ export async function init() {
   try {
     fb = await import('./firebase.js');
     await fb.init(firebaseConfig);
+    // Lembra que esta pessoa já entrou: se o Firebase demorar a responder (internet fraca), o app abre sem pedir login de novo.
+    try { if (fb.user()) localStorage.setItem(LOGIN_HINT, '1'); else if (fb.settled()) localStorage.removeItem(LOGIN_HINT); } catch {}
+    fb.onUser((u) => { try { if (u) localStorage.setItem(LOGIN_HINT, '1'); else localStorage.removeItem(LOGIN_HINT); } catch {} });
   } catch (err) {
     console.error('[Treinitto] Firebase indisponível, usando modo local.', err);
     fb = null;
@@ -50,6 +53,11 @@ export async function init() {
 // Cada gravação vai primeiro para o localStorage e depois, com um pequeno atraso, para o Firestore.
 
 export const mode = () => (fb ? 'firebase' : 'local');
+const LOGIN_HINT = 'treinitto-login-hint';
+// Firebase ainda não respondeu, mas esta pessoa já tinha entrado neste aparelho.
+export const authPending = () => {
+  try { return Boolean(fb && !fb.user() && !fb.settled() && localStorage.getItem(LOGIN_HINT)); } catch { return false; }
+};
 export const cloudUser = () => (fb ? fb.user() : null);
 export const onCloudUser = (fn) => (fb ? fb.onUser(fn) : () => {});
 

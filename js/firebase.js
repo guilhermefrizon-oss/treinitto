@@ -23,6 +23,7 @@ import {
 let auth;
 let db;
 let current = null;             // { uid, email } ou null
+let resolved = false;           // o Firebase já respondeu quem está logado?
 const listeners = new Set();
 
 // Espera o Firebase dizer quem está logado (ou que ninguém está). Não trava offline: desiste em 4 s.
@@ -34,6 +35,7 @@ export async function init(config) {
     const timer = setTimeout(resolve, 4000);
     onAuthStateChanged(auth, (u) => {
       current = u ? { uid: u.uid, email: u.email } : null;
+      resolved = true;
       clearTimeout(timer);
       resolve();
       listeners.forEach((fn) => fn(current));
@@ -42,6 +44,7 @@ export async function init(config) {
 }
 
 export const user = () => current;
+export const settled = () => resolved;
 export const onUser = (fn) => { listeners.add(fn); return () => listeners.delete(fn); };
 
 export async function signIn(email, password) { await signInWithEmailAndPassword(auth, email, password); }

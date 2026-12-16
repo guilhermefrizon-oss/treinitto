@@ -69,7 +69,7 @@ const fmtTime = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}
 
 const go = (route) => { location.hash = `#/${route}`; };
 // Com a nuvem ligada, o app só abre depois do login.
-const needsLogin = () => data.authEnabled() && !data.cloudUser();
+const needsLogin = () => data.authEnabled() && !data.cloudUser() && !data.authPending();
 
 // ---------- Ícones (SVG inline, sem dependências) ----------
 
@@ -2010,13 +2010,17 @@ async function boot() {
   }
   const hadSplits = Boolean(profile.splits?.length);
   if (ensureSplit() || !hadSplits) data.saveProfile(profile);
-  const wasOnWorkout = restoreSession();
+  restoreSession();
   window.addEventListener('hashchange', onRoute);
-  // Fechou o app no meio do treino? Volta direto para ele. (Se estava na trilha, fica lá com a barra "Continuar".)
-  if (session && wasOnWorkout && parseRoute().name !== 'treino') location.hash = `#/treino/${session.lesson.id}/${session.level.id}`;
-  else onRoute();
+  // Ao abrir o app, sempre começa na trilha (treino em andamento aparece com "Continuar").
+  if (profile.goal && parseRoute().name !== 'entrar') window.history.replaceState(null, '', '#/trilha');
+  onRoute();
   // Ao voltar para o app (trocou de aba, desbloqueou a tela): salva, retoma o descanso e a tela acesa.
+  let hiddenAt = 0;
   document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') hiddenAt = Date.now();
+    // Ficou mais de 10 minutos fora? Ao voltar, abre na trilha.
+    else if (hiddenAt && Date.now() - hiddenAt > 10 * 60 * 1000 && !['trilha', 'entrar'].includes(parseRoute().name)) { go('trilha'); }
     if (document.visibilityState === 'hidden') data.flush();
     if (!session) return;
     if (document.visibilityState === 'hidden') { persistSession(); return; }
@@ -2024,7 +2028,10 @@ async function boot() {
     if (parseRoute().name === 'treino') keepAwake(session.started);
   });
   window.addEventListener('pagehide', () => { persistSession(); data.flush(); });
-  data.onCloudUser((u) => { if (!u && parseRoute().name !== 'entrar') go('entrar'); });
+  data.onCloudUser((u) => {
+    if (!u && parseRoute().name !== 'entrar') go('entrar');
+    else if (u && parseRoute().name === 'entrar') go(profile.goal ? 'trilha' : 'objetivo');
+  });
   // Com a conta ligada: busca o que mudou em outro aparelho (sem travar a abertura do app).
   if (data.cloudUser()) {
     data.syncDown().then(async (r) => {

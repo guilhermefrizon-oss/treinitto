@@ -1051,3 +1051,8 @@ button.set__tap:active .set__check { transform: scale(.88); }
 .acct__row .btn { flex: 1; }
 .acct__msg { margin: 0; font-weight: 700; font-size: 14px; color: #b3321f; }
 .linkbtn { background: none; border: 0; padding: 4px; font: inherit; font-weight: 700; font-size: 14px; color: var(--muted); text-decoration: underline; cursor: pointer; align-self: center; }
+
+/* Lista: o texto do exercício é um botão (abre os detalhes) */
+.wl__text { background: none; border: 0; padding: 0; margin: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.sheet .video { margin: 4px 0 10px; border-radius: 16px; overflow: hidden; }
+.sheet .tip-row { margin-bottom: 12px; }

@@ -257,6 +257,7 @@ function newSession(lessonId, levelId) {
     status: items.map(() => 'pending'),     // pending | done | skipped
     started: false,
     view: 'list',                           // list (resumo) | exercise
+    detailFor: null,                        // índice do exercício com os detalhes abertos
     swapFor: null,                          // índice do exercício com a troca aberta
     warmup: null,                           // { index, sets } séries de aquecimento do 1º exercício
     startedAt: null,
@@ -445,7 +446,7 @@ const views = {
 
   treino: () => {
     if (!session) return views.trilha();
-    if (session.view === 'list') return workoutList() + (session.swapFor !== null ? swapSheet(session.swapFor) : '');
+    if (session.view === 'list') return workoutList() + (session.swapFor !== null ? swapSheet(session.swapFor) : session.detailFor != null ? detailSheet(session.detailFor) : '');
     const { exIndex, sets, items, level } = session;
     const item = items[exIndex];
     const ex = exercises[item.id];
@@ -497,7 +498,7 @@ const views = {
     return `
     <section class="screen">
       <div class="topbar">
-        <button type="button" class="icon-btn" data-action="leave" aria-label="Voltar ao início (o treino fica salvo)">${icon.back(24)}</button>
+        <button type="button" class="icon-btn" data-action="open-list" aria-label="Voltar para a lista de exercícios">${icon.back(24)}</button>
         <div class="progress" role="progressbar" aria-label="Progresso do treino" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><div class="progress__bar" style="width:${pct}%"></div></div>
         <span class="xp-pill">${icon.bolt(18)}+${session.xp}</span>
         <button type="button" class="icon-btn" data-action="open-list" aria-label="Ver lista de exercícios">${icon.list(24)}</button>
@@ -655,6 +656,35 @@ function warmupBlock() {
   </div>`;
 }
 
+// Folha de detalhe: toque no exercício da lista, só para ver como é (sem começar).
+function detailSheet(i) {
+  const item = session.items[i];
+  const ex = exercises[item.id];
+  const state = session.status[i];
+  const video = ex.youtubeId
+    ? `<div class="video"><iframe src="https://www.youtube-nocookie.com/embed/${esc(ex.youtubeId)}?rel=0&playsinline=1" title="Execução: ${esc(ex.name)}" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture" allowfullscreen loading="lazy"></iframe></div>`
+    : `<a class="video" href="https://www.youtube.com/results?search_query=${encodeURIComponent(ex.name + ' execução')}" target="_blank" rel="noopener" aria-label="Ver execução de ${esc(ex.name)} no YouTube"><span class="video__play">${icon.play()}</span><span class="video__label">Ver execução no YouTube</span></a>`;
+  const load = ex.increment ? `<span class="tag">${icon.weight(14)}${isNewLoad(item.id) ? '?' : fmtLoad(session.allSets[i][0].load, ex)}</span>` : '';
+  const go = state === 'done' ? '' : state === 'skipped'
+    ? `<button type="button" class="btn btn--primary" data-action="go-exercise" data-i="${i}">${icon.playLine(22)} Voltar e fazer</button>`
+    : `<button type="button" class="btn btn--primary" data-action="go-exercise" data-i="${i}">${icon.playLine(22)} ${session.started ? 'Fazer agora' : 'Começar por este'}</button>`;
+  return `
+  <div class="sheet-backdrop" data-action="close-detail"></div>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="detail-title" tabindex="-1">
+    <div class="sheet__head">
+      <div>
+        <span class="eyebrow">${icon.target(14)} ${esc(ex.group).toUpperCase()}</span>
+        <h2 class="display sheet__title" id="detail-title">${esc(ex.name)}</h2>
+        <span class="tags"><span class="tag">${icon.repeat(14)}${item.sets}×${fmtTarget(item, ex)}</span>${load}<span class="tag">${icon.timer(14)}${item.rest}s</span></span>
+      </div>
+      <button type="button" class="icon-btn" data-action="close-detail" aria-label="Fechar">${icon.close(24)}</button>
+    </div>
+    ${video}
+    <div class="mascot-row tip-row">${mascot(72)}<p class="bubble tip">${esc(ex.tip)}</p></div>
+    ${go}
+  </div>`;
+}
+
 // Folha de troca: exercícios parecidos para a mesma função.
 function swapSheet(i) {
   const item = session.items[i];
@@ -708,7 +738,7 @@ function workoutList() {
     else if (doneSets) badge = `<span class="wl__badge">${doneSets} de ${item.sets} séries</span>`;
 
     let actionsHtml = '';
-    if (state === 'skipped') actionsHtml = `<button type="button" class="wl__icon" data-action="toggle-skip" data-i="${i}" aria-label="Incluir ${esc(ex.name)} de volta" title="Incluir de volta">${icon.undo(20)}</button>`;
+    if (state === 'skipped') actionsHtml = `<button type="button" class="wl__icon wl__icon--go" data-action="go-exercise" data-i="${i}" aria-label="Voltar para ${esc(ex.name)} e fazer agora" title="Voltar e fazer">${icon.playLine(20)}</button>`;
     else if (state === 'pending') {
       const canSwap = (alternatives[item.id] || []).length && !doneSets;
       const swapBtn = canSwap ? `<button type="button" class="wl__icon" data-action="open-swap" data-i="${i}" aria-label="Trocar ${esc(ex.name)} por outro" title="Trocar">${icon.swap(20)}</button>` : '';
@@ -718,7 +748,7 @@ function workoutList() {
     }
     return `<li class="wl__item wl__item--${state} ${isCurrent ? 'wl__item--current' : ''}">
       <span class="wl__num">${state === 'done' ? icon.check(16) : i + 1}</span>
-      <span class="wl__text"><span class="wl__name">${esc(ex.name)}</span><span class="wl__meta">${meta}</span>${item.swappedFrom ? `<span class="wl__last">${icon.swap(13)} ${esc(exercises[item.swappedFrom].name)}</span>` : ''}${badge}</span>
+      <button type="button" class="wl__text" data-action="open-detail" data-i="${i}" aria-label="Ver detalhes de ${esc(ex.name)}"><span class="wl__name">${esc(ex.name)}</span><span class="wl__meta">${meta}</span>${item.swappedFrom ? `<span class="wl__last">${icon.swap(13)} ${esc(exercises[item.swappedFrom].name)}</span>` : ''}${badge}</button>
       <span class="wl__actions">${actionsHtml}</span>
     </li>`;
   }).join('');
@@ -1308,7 +1338,7 @@ function celebrateExercise() {
 // Foto do treino em andamento (só dados, sem funções) para salvar no aparelho.
 function persistSession() {
   if (!session) return;
-  const { lesson, level, swapFor, restDoneFlash, popSet, ...rest } = session;
+  const { lesson, level, swapFor, detailFor, restDoneFlash, popSet, ...rest } = session;
   data.saveSession({ ...rest, lessonId: lesson.id, levelId: level.id, onWorkout: parseRoute().name === 'treino', savedAt: Date.now() });
 }
 
@@ -1318,7 +1348,7 @@ function restoreSession() {
   const base = newSession(snap.lessonId, snap.levelId);
   if (!base) { data.clearSession(); return; }
   const { lessonId, levelId, savedAt, onWorkout, ...rest } = snap;
-  session = { ...base, ...rest, swapFor: null, restDoneFlash: false };
+  session = { ...base, ...rest, swapFor: null, detailFor: null, restDoneFlash: false };
   session.items = session.items.map(normItem);
   session.sets = session.allSets[session.exIndex];
   // Descanso que estava rodando continua de onde parou (se ainda não acabou).
@@ -1717,7 +1747,14 @@ const actions = {
     if (i === session.exIndex) stopRest();
     render();
   },
-  'go-exercise': (el) => goToExercise(Number(el.dataset.i)),
+  'go-exercise': (el) => {
+    const i = Number(el.dataset.i);
+    if (session.status[i] === 'skipped') session.status[i] = 'pending';
+    session.detailFor = null;
+    goToExercise(i);
+  },
+  'open-detail': (el) => { session.detailFor = Number(el.dataset.i); render(); },
+  'close-detail': () => { session.detailFor = null; render(); },
   'back-to-workout': () => {
     if (session.status[session.exIndex] === 'pending') { session.view = 'exercise'; render(); window.scrollTo(0, 0); return; }
     const nx = nextPending(session.exIndex);
@@ -1855,6 +1892,7 @@ $app.addEventListener('change', async (e) => {
 
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && picker) actions['close-picker']();
+  else if (e.key === 'Escape' && session?.detailFor != null) actions['close-detail']();
   else if (e.key === 'Escape' && session?.swapFor !== null && session?.swapFor !== undefined) actions['close-swap']();
 });
 

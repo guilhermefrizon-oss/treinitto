@@ -462,8 +462,7 @@ const views = {
     const showTip = session.tipFor === exIndex ? session.showTip : !lastSets(item.id);
 
     const video = ex.youtubeId
-      ? `<div class="video"><a class="video__open" href="https://www.youtube.com/watch?v=${esc(ex.youtubeId)}" target="_blank" rel="noopener" aria-label="Abrir vídeo no YouTube">${icon.external(16)}</a><iframe src="https://www.youtube-nocookie.com/embed/${esc(ex.youtubeId)}?rel=0&playsinline=1" title="Execução: ${esc(ex.name)}" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture" allowfullscreen loading="lazy"></iframe></div>
-`
+      ? ytBox(ex)
       : `<a class="video" href="https://www.youtube.com/results?search_query=${encodeURIComponent(ex.name + ' execução')}" target="_blank" rel="noopener" aria-label="Ver execução de ${esc(ex.name)} no YouTube">
           <span class="video__play">${icon.play()}</span><span class="video__label">Ver execução no YouTube</span></a>`;
 
@@ -662,7 +661,7 @@ function detailSheet(i) {
   const ex = exercises[item.id];
   const state = session.status[i];
   const video = ex.youtubeId
-    ? `<div class="video"><iframe src="https://www.youtube-nocookie.com/embed/${esc(ex.youtubeId)}?rel=0&playsinline=1" title="Execução: ${esc(ex.name)}" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture" allowfullscreen loading="lazy"></iframe></div>`
+    ? ytBox(ex)
     : `<a class="video" href="https://www.youtube.com/results?search_query=${encodeURIComponent(ex.name + ' execução')}" target="_blank" rel="noopener" aria-label="Ver execução de ${esc(ex.name)} no YouTube"><span class="video__play">${icon.play()}</span><span class="video__label">Ver execução no YouTube</span></a>`;
   const load = ex.increment ? `<span class="tag">${icon.weight(14)}${isNewLoad(item.id) ? '?' : fmtLoad(session.allSets[i][0].load, ex)}</span>` : '';
   const go = state === 'done' ? '' : state === 'skipped'
@@ -714,6 +713,31 @@ function swapSheet(i) {
     <ul class="levels">${cards}</ul>
   </div>`;
 }
+
+// Vídeo do YouTube sem a interface do YouTube: só a capa, play e pause.
+function ytBox(ex) {
+  const id = esc(ex.youtubeId);
+  return `<div class="video yt" data-state="paused" style="background-image:url(https://i.ytimg.com/vi/${id}/hqdefault.jpg)">
+    <iframe src="https://www.youtube-nocookie.com/embed/${id}?enablejsapi=1&controls=0&rel=0&modestbranding=1&playsinline=1&disablekb=1&fs=0&iv_load_policy=3&origin=${encodeURIComponent(location.origin)}" title="Execução: ${esc(ex.name)}" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture" tabindex="-1"></iframe>
+    <button type="button" class="yt__btn" data-action="yt-toggle" aria-label="Tocar ou pausar o vídeo"><span class="yt__ico yt__ico--play">${icon.playLine(30)}</span><span class="yt__ico yt__ico--pause">${icon.pause(22)}</span></button>
+  </div>`;
+}
+function ytCommand(box, func) {
+  const f = box.querySelector('iframe');
+  if (f?.contentWindow) f.contentWindow.postMessage(JSON.stringify({ event: 'command', func, args: '' }), '*');
+}
+// O player avisa quando toca/pausa; usamos isso para trocar o botão.
+document.addEventListener('load', (e) => {
+  if (e.target?.tagName === 'IFRAME' && e.target.closest?.('.yt')) e.target.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), '*');
+}, true);
+window.addEventListener('message', (e) => {
+  if (!/youtube/.test(e.origin)) return;
+  let d; try { d = JSON.parse(e.data); } catch { return; }
+  const st = d.event === 'onStateChange' ? d.info : d.info?.playerState;
+  if (st === undefined || st === null) return;
+  const f = [...document.querySelectorAll('.yt iframe')].find((x) => x.contentWindow === e.source);
+  if (f) f.closest('.yt').dataset.state = st === 1 || st === 3 ? 'playing' : 'paused';
+});
 
 // Lista de exercícios do treino: aparece antes de começar e pelo botão de lista durante o treino.
 function workoutList() {
@@ -1752,6 +1776,12 @@ const actions = {
     if (session.status[i] === 'skipped') session.status[i] = 'pending';
     session.detailFor = null;
     goToExercise(i);
+  },
+  'yt-toggle': (el) => {
+    const box = el.closest('.yt');
+    const playing = box.dataset.state === 'playing';
+    box.dataset.state = playing ? 'paused' : 'playing';
+    ytCommand(box, playing ? 'pauseVideo' : 'playVideo');
   },
   'open-detail': (el) => { session.detailFor = Number(el.dataset.i); render(); },
   'close-detail': () => { session.detailFor = null; render(); },

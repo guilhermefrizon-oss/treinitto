@@ -1056,3 +1056,15 @@ button.set__tap:active .set__check { transform: scale(.88); }
 .wl__text { background: none; border: 0; padding: 0; margin: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .sheet .video { margin: 4px 0 10px; border-radius: 16px; overflow: hidden; }
 .sheet .tip-row { margin-bottom: 12px; }
+
+/* Player do YouTube só com play e pause: capa por baixo, vídeo aparece ao tocar */
+.yt { background-size: cover; background-position: center; }
+.yt iframe { opacity: 0; pointer-events: none; transition: opacity .15s; }
+.yt[data-state=playing] iframe { opacity: 1; }
+.yt__btn { position: absolute; inset: 0; z-index: 2; border: 0; background: transparent; padding: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.yt__ico { position: absolute; display: grid; place-items: center; border-radius: 50%; color: #fff; background: var(--green-d); box-shadow: 0 4px 0 var(--green-dd); }
+.yt__ico--play { width: 64px; height: 64px; left: calc(50% - 32px); top: calc(50% - 32px); }
+.yt__ico--pause { width: 40px; height: 40px; right: 10px; bottom: 10px; background: rgba(0,0,0,.55); box-shadow: none; opacity: 0; }
+.yt[data-state=playing] .yt__ico--play { display: none; }
+.yt[data-state=playing] .yt__ico--pause { opacity: .9; }
+.yt[data-state=paused] .yt__ico--pause { display: none; }

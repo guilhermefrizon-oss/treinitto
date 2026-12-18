@@ -227,6 +227,26 @@ const videos = {
   'elevacao-pernas': 'oq4Xb_xI618',
   'prancha': 'OnVIGDpnMow',
   'elevacao-pelvica': 'np35bxrQqRI',
+  // Treino da academia (EVO)
+  'afundo-bulgaro': 'AvXzI8V6DQ4',
+  'pelvica-maquina': '9UPvhCLa1IQ',
+  'agachamento-sumo': 'WB_4TySrqNA',
+  'step-up': '2bPG0d294yc',
+  'prancha-remada': 'Fmbgs2kJZvw',
+  'puxada-aberta': 'BOW9my4J_ek',
+  'remada-apoio': 'vKBji0phMZw',
+  'remada-curvada-cross': 'Jhxnduk-7dw',
+  'facepull': 'QVO3jdjaNFg',
+  'abdominal-declinado': 'zsoYzrB4iyE',
+  'rdl-smith': 'ToyM79yT6AY',
+  'gluteo-cross': 'a_9Ca8kXlzE',
+  'cadeira-abdutora': 'FCOinIQvLnc',
+  'cadeira-solear': 'rFMzndsnuUE',
+  'desenvolvimento-arnold': 'Qjv_6bwRlnE',
+  'elevacao-frontal-anilha': 'oNqxsWGvZBM',
+  'remada-alta': 'yrYrgVF-0RM',
+  'triceps-coice': 'DXGH9_WAP50',
+  'triceps-testa': 'bJ-bYXxxAbc',
 };
 for (const [id, yt] of Object.entries(videos)) if (exercises[id]) exercises[id].youtubeId = yt;
 
@@ -242,7 +262,7 @@ export const alternatives = {
   'cadeira-flexora': ['mesa-flexora', 'stiff-halteres'],
   'stiff-halteres': ['mesa-flexora', 'cadeira-flexora'],
   'panturrilha-pe': ['panturrilha-sentado'],
-  'panturrilha-sentado': ['panturrilha-pe'],
+  'panturrilha-sentado': ['panturrilha-pe', 'cadeira-solear'],
   'supino-reto': ['supino-reto-halteres', 'supino-maquina', 'flexao'],
   'supino-reto-halteres': ['supino-reto', 'supino-maquina', 'flexao'],
   'supino-maquina': ['supino-reto-halteres', 'supino-reto', 'flexao'],
@@ -285,7 +305,14 @@ export const alternatives = {
   'desenvolvimento-arnold': ['desenvolvimento-halteres', 'desenvolvimento-maquina'],
   'remada-alta': ['elevacao-lateral'],
   'triceps-testa': ['triceps-frances', 'triceps-corda'],
-  'triceps-coice': ['triceps-polia', 'triceps-corda']
+  'triceps-coice': ['triceps-polia', 'triceps-corda'],
+  'prancha-remada': ['remada-unilateral'],
+  'facepull': ['crucifixo-inverso'],
+  'crucifixo-inverso': ['facepull'],
+  'abdominal-declinado': ['abdominal-supra', 'abdominal-maquina', 'elevacao-pernas'],
+  'gluteo-cross': ['pelvica-maquina', 'cadeira-abdutora'],
+  'cadeira-abdutora': ['gluteo-cross'],
+  'elevacao-frontal-anilha': ['elevacao-lateral']
 };
 
 // Treino da academia (ficha EVO): séries, repetições, descanso e observações exatamente como foram passados.

@@ -126,13 +126,56 @@ export const exercises = {
     'Ritmo em que dá para falar frases curtas, mas não cantar. Termine suado, não exausto.', { unit: 'min' })
 };
 
+Object.assign(exercises, {
+  // ---------- Treino da academia (EVO) ----------
+  'prancha-remada': ex('Prancha alta com remada', 'Abdômen e costas', 4, 1,
+    'Prancha alta com os pés abertos. Reme um halter de cada vez sem girar o quadril.', { perSide: true }),
+  'puxada-aberta': ex('Puxada frente aberta', 'Costas', 35, 5,
+    'Pegada mais aberta que os ombros. Puxe a barra até a altura do peito, levando os cotovelos para baixo.'),
+  'remada-apoio': ex('Remada com apoio', 'Costas', 20, 5,
+    'Peito apoiado no banco. Puxe um braço de cada vez e junte a escápula no fim.', { perSide: true }),
+  'remada-curvada-cross': ex('Remada curvada no cross', 'Costas', 20, 2.5,
+    'Tronco inclinado, coluna neutra. Puxe a polia em direção ao umbigo.'),
+  'facepull': ex('Face pull', 'Ombro posterior', 15, 2.5,
+    'Corda na altura do rosto. Puxe abrindo os cotovelos para os lados e aperte as escápulas.'),
+  'abdominal-declinado': ex('Abdominal supra no banco declinado', 'Abdômen', 0, 0,
+    'Costas no banco declinado. Suba só o tronco, sem puxar o pescoço.'),
+  'afundo-bulgaro': ex('Afundo búlgaro no Smith', 'Quadríceps e glúteos', 10, 5,
+    'Pé de trás apoiado no banco. Desça com o tronco reto até o joelho de trás quase tocar o chão.', { perSide: true }),
+  'pelvica-maquina': ex('Elevação pélvica na máquina', 'Glúteos', 30, 5,
+    'Suba o quadril até o corpo ficar reto e aperte o glúteo 1 segundo no alto.'),
+  'agachamento-sumo': ex('Agachamento sumô', 'Quadríceps e glúteos', 20, 2,
+    'Pés bem abertos, pontas para fora. Desça com o tronco reto, joelhos na direção dos pés.'),
+  'step-up': ex('Step-up no caixote', 'Quadríceps e glúteos', 6, 2,
+    'Suba empurrando com o pé que está no caixote, sem impulso da perna de trás.', { perSide: true }),
+  'rdl-smith': ex('RDL no Smith', 'Posterior de coxa e glúteos', 20, 5,
+    'Joelhos levemente flexionados. Leve o quadril para trás com a barra rente às pernas.'),
+  'gluteo-cross': ex('Glúteo no cross (polia)', 'Glúteos', 10, 2.5,
+    'Tornozeleira na polia baixa. Estenda a perna para trás sem arquear a lombar.'),
+  'cadeira-abdutora': ex('Cadeira abdutora (tronco à frente)', 'Glúteos', 30, 5,
+    'Incline o tronco à frente e abra as pernas controlando a volta.'),
+  'cadeira-solear': ex('Cadeira solear', 'Panturrilha', 20, 5,
+    'Joelhos a 90°. Suba até a ponta dos pés e segure 1 segundo.'),
+  'desenvolvimento-arnold': ex('Desenvolvimento Arnold', 'Ombro', 8, 2,
+    'Comece com as palmas voltadas para você e gire enquanto sobe os halteres.', { perSide: true }),
+  'elevacao-frontal-anilha': ex('Elevação frontal com anilha', 'Ombro', 5, 2.5,
+    'Segure a anilha com as duas mãos e suba até a altura dos olhos, sem balançar o corpo.'),
+  'remada-alta': ex('Remada alta', 'Ombro e trapézio', 15, 2.5,
+    'Puxe a barra rente ao corpo até a altura do peito, cotovelos acima das mãos.'),
+  'triceps-coice': ex('Tríceps coice', 'Tríceps', 4, 1,
+    'Tronco inclinado e cotovelo colado ao corpo. Estenda o braço para trás.', { perSide: true }),
+  'triceps-testa': ex('Tríceps testa', 'Tríceps', 15, 2.5,
+    'Cotovelos apontando para o teto. Desça a barra até a testa e estenda sem abrir os cotovelos.'),
+});
+
 // Tipo de cada exercício: define repetições e descanso de acordo com o objetivo.
 // compound = multiarticular (mais carga, mais descanso) · isolation = isolado · core = abdômen/peso do corpo.
 const COMPOUND = ['agachamento-livre', 'leg-press', 'afundo-halteres', 'stiff-halteres', 'agachamento-smith', 'hack-machine',
   'elevacao-pelvica', 'supino-reto', 'supino-maquina', 'supino-inclinado-halteres', 'supino-reto-halteres', 'flexao',
   'puxada-frente', 'remada-baixa', 'remada-curvada', 'remada-unilateral', 'remada-maquina', 'barra-fixa-graviton',
-  'desenvolvimento-halteres', 'desenvolvimento-maquina'];
-const CORE = ['abdominal-supra', 'abdominal-maquina', 'elevacao-pernas', 'prancha', 'triceps-banco'];
+  'desenvolvimento-halteres', 'desenvolvimento-maquina',
+  'puxada-aberta', 'remada-apoio', 'remada-curvada-cross', 'afundo-bulgaro', 'pelvica-maquina', 'agachamento-sumo', 'step-up', 'rdl-smith', 'desenvolvimento-arnold'];
+const CORE = ['abdominal-declinado', 'prancha-remada', 'abdominal-supra', 'abdominal-maquina', 'elevacao-pernas', 'prancha', 'triceps-banco'];
 for (const [id, e] of Object.entries(exercises)) {
   e.kind = id === 'cardio' ? 'cardio' : COMPOUND.includes(id) ? 'compound' : CORE.includes(id) ? 'core' : 'isolation';
 }
@@ -229,8 +272,30 @@ export const alternatives = {
   'abdominal-supra': ['abdominal-maquina', 'elevacao-pernas'],
   'abdominal-maquina': ['abdominal-supra', 'elevacao-pernas'],
   'elevacao-pernas': ['abdominal-supra', 'abdominal-maquina'],
-  'elevacao-pelvica': ['stiff-halteres', 'afundo-halteres']
+  'elevacao-pelvica': ['stiff-halteres', 'afundo-halteres'],
+  'puxada-aberta': ['puxada-frente', 'pulldown'],
+  'remada-apoio': ['remada-unilateral', 'remada-maquina'],
+  'remada-curvada-cross': ['remada-baixa', 'remada-maquina'],
+  'afundo-bulgaro': ['afundo-halteres', 'step-up'],
+  'pelvica-maquina': ['elevacao-pelvica', 'gluteo-cross'],
+  'agachamento-sumo': ['leg-press', 'agachamento-smith'],
+  'step-up': ['afundo-halteres', 'afundo-bulgaro'],
+  'rdl-smith': ['stiff-halteres', 'cadeira-flexora'],
+  'cadeira-solear': ['panturrilha-sentado'],
+  'desenvolvimento-arnold': ['desenvolvimento-halteres', 'desenvolvimento-maquina'],
+  'remada-alta': ['elevacao-lateral'],
+  'triceps-testa': ['triceps-frances', 'triceps-corda'],
+  'triceps-coice': ['triceps-polia', 'triceps-corda']
 };
+
+// Treino da academia (ficha EVO): séries, repetições, descanso e observações exatamente como foram passados.
+// reps: '8-10' (faixa), '15/12/10' (uma por série) ou número. rest em segundos ("1 a 2" min = 90 s; sem intervalo = 60 s).
+const ev = (...items) => items.map(([id, sets, reps, rest, note]) => {
+  const r = String(reps);
+  const perSet = r.includes('/') ? r.split('/').map(Number) : null;
+  const [repMin, repMax] = perSet ? [Math.min(...perSet), Math.max(...perSet)] : r.includes('-') ? r.split('-').map(Number) : [Number(r), Number(r)];
+  return { id, sets, custom: { repMin, repMax, rest, ...(perSet ? { perSet } : {}), ...(note ? { note } : {}) } };
+});
 
 // [id do exercício, séries, (opcional) repetições/segundos fixos — só para core]
 // As repetições e o descanso vêm do objetivo da pessoa (ver GOAL_RX e prescribe()).
@@ -315,6 +380,45 @@ export const workouts = {
     puxado: w(['stiff-halteres', 4], ['elevacao-pelvica', 4], ['afundo-halteres', 3], ['hack-machine', 3], ['cadeira-flexora', 3], ['panturrilha-sentado', 3])
   },
 
+  // ---------- Treino da academia (EVO), 4 dias ----------
+  EA: {
+    ico: 'leg', letter: 'A', title: 'Quadríceps', name: 'Treino A · Quadríceps', short: 'A · Quadríceps', muscles: 'Quadríceps, glúteos e pernas', fixed: true,
+    normal: ev(['afundo-bulgaro', 2, 10, 60, 'No Smith. 10 repetições em cada perna.'],
+      ['pelvica-maquina', 3, '8-10', 90],
+      ['agachamento-sumo', 3, '15/12/10', 90, 'Aumente a carga a cada série.'],
+      ['cadeira-extensora', 3, '8-10', 90, '2 drops na última série.'],
+      ['step-up', 3, '8-10', 90, 'No cross (polia).'])
+  },
+  EB: {
+    ico: 'back', letter: 'B', title: 'Costas e bíceps', name: 'Treino B · Costas e bíceps', short: 'B · Costas e bíceps', muscles: 'Costas, bíceps e abdômen', fixed: true,
+    normal: ev(['prancha-remada', 2, 10, 60, '10 repetições de cada lado.'],
+      ['puxada-aberta', 3, '8-10', 90, '+ Rosca martelo, 10 reps (bi-set).'],
+      ['remada-apoio', 3, '8-10', 90, 'Unilateral.'],
+      ['remada-curvada-cross', 3, '8-10', 90, '+ Rosca direta, 10 reps (bi-set).'],
+      ['facepull', 3, '8-10', 90, '+ Crucifixo invertido com halteres, 10 reps (bi-set).'],
+      ['crucifixo-inverso', 3, '8-10', 90, 'Drop na última série.'],
+      ['abdominal-declinado', 2, 15, 60, '+ Abdominal infra no banco declinado, 10 reps (bi-set).'])
+  },
+  EC: {
+    ico: 'glute', letter: 'C', title: 'Posterior', name: 'Treino C · Posterior', short: 'C · Posterior', muscles: 'Posterior de coxa, glúteos e panturrilha', fixed: true,
+    normal: ev(['rdl-smith', 3, '15/12/10', 60, 'Aumente a carga a cada série.'],
+      ['cadeira-flexora', 3, '8-10', 90, 'Pico de contração: segure 1 s a cada repetição.'],
+      ['leg-press', 3, '8-10', 90],
+      ['gluteo-cross', 3, '8-10', 90, '+ Abdução de quadril, 10 reps (bi-set).'],
+      ['cadeira-abdutora', 3, '8-10', 90, '+ 10 movimentos com o tronco declinado.'],
+      ['cadeira-solear', 2, 20, 60])
+  },
+  ED: {
+    ico: 'shoulder', letter: 'D', title: 'Superiores', name: 'Treino D · Superiores', short: 'D · Superiores', muscles: 'Ombros, tríceps e abdômen', fixed: true,
+    normal: ev(['desenvolvimento-arnold', 3, '15/12/10', 90, 'Aumente a carga a cada série.'],
+      ['elevacao-lateral', 3, '15/12/10', 90, 'Aumente a carga a cada série.'],
+      ['elevacao-frontal-anilha', 3, 15, 90, 'Isometria de 5 s a cada 5 repetições.'],
+      ['remada-alta', 3, 15, 90, 'Drop na última série.'],
+      ['triceps-coice', 3, '8-10', 90, '+ Tríceps francês, 10 reps (bi-set).'],
+      ['triceps-testa', 3, '8-10', 90, '+ Tríceps fechado, 10 reps (bi-set).'],
+      ['abdominal-declinado', 2, 15, 60])
+  },
+
   // Baú bônus: treino curto de core, entre uma volta do ABCD e outra.
   BAU: {
     letter: '+', title: 'Baú bônus · Core', name: 'Baú bônus · Core', short: 'Baú bônus', muscles: 'Abdômen e estabilidade',
@@ -333,6 +437,8 @@ export const workouts = {
 
 // ---------- Prescrição por objetivo ----------
 // reps = [mín, máx] (faixa) · rest = descanso em segundos · por tipo de exercício.
+for (const wk of Object.values(workouts)) if (wk.fixed) { wk.leve = wk.normal; wk.puxado = wk.normal; }
+
 export const GOAL_RX = {
   massa: {
     compound: { reps: [8, 12], rest: 120 }, isolation: { reps: [10, 15], rest: 75 }, core: { reps: [12, 20], rest: 45 }
@@ -353,6 +459,9 @@ export const GOAL_RX = {
 // Monta o treino do dia já personalizado: séries, faixa de repetições e descanso de cada exercício.
 export function prescribe(plan, goalId = 'massa', levelId = 'normal') {
   const rx = GOAL_RX[goalId] || GOAL_RX.massa;
+  if (plan.some((it) => it.custom)) {
+    return plan.map((it) => ({ id: it.id, sets: it.sets, ...it.custom, custom: true }));
+  }
   let items = plan.map((it) => {
     const e = exercises[it.id];
     const r = rx[e.kind] || rx.isolation;
@@ -393,6 +502,7 @@ export const SPLITS = {
   fb2: { name: 'Corpo todo A/B', desc: 'Cada músculo 2x por semana', seq: [['fa', 'FA'], ['fb', 'FB'], ['fa2', 'FA'], ['fb2', 'FB']] },
   fb3: { name: 'Corpo todo A/B/C', desc: 'Cada músculo 3x por semana', seq: [['fa', 'FA'], ['fb', 'FB'], ['fc', 'FC']] },
   ul: { name: 'Superior / Inferior', desc: 'Cada músculo 2x por semana', seq: [['sa', 'SA'], ['ia', 'IA'], ['sb', 'SB'], ['ib', 'IB']] },
+  evo: { name: 'Treino EVO', desc: 'A quadríceps · B costas e bíceps · C posterior · D superiores', seq: [['ea', 'EA'], ['eb', 'EB'], ['ec', 'EC'], ['ed', 'ED']] },
   abcd: { name: 'ABCD', desc: 'Um grupo por dia, mais volume por treino', seq: [['a', 'A'], ['b', 'B'], ['c', 'C'], ['d', 'D']] }
 };
 export const splitForDays = (n) => (n <= 2 ? 'fb2' : n === 3 ? 'fb3' : n === 4 ? 'ul' : 'abcd');

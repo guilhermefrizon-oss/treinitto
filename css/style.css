@@ -1090,3 +1090,7 @@ button.set__tap:active .set__check { transform: scale(.88); }
 .wl__hint { margin: -4px 0 0; text-align: center; font-size: 13px; font-weight: 600; color: var(--muted); }
 .wl__hint b { color: var(--ink); }
 .wl__text { -webkit-user-select: none; user-select: none; }
+
+/* Observações da ficha da academia */
+.wl__note { display: block; margin-top: 6px; padding: 6px 10px; border-left: 3px solid var(--green-d); background: var(--green-l); border-radius: 0 10px 10px 0; font-size: 13px; font-weight: 700; color: var(--ink); line-height: 1.3; }
+.ex-note { margin: 10px 0 0; padding: 8px 12px; border-left: 4px solid var(--green-d); background: var(--green-l); border-radius: 0 12px 12px 0; font-size: 15px; font-weight: 700; line-height: 1.35; }

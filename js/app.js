@@ -28,7 +28,7 @@ const fmtLoad = (kg, ex) => (kg ? `${fmtNum(kg)} kg${ex?.perSide ? ' cada' : ''}
 const fmtReps = (n, ex) => (ex?.unit === 's' ? `${n} s` : ex?.unit === 'min' ? `${n} min` : `${n}`);
 // Alvo do exercício: faixa "8–12", tempo "30–45 s" ou "15 min".
 const fmtTarget = (item, ex) => {
-  const r = item.repMin === item.repMax ? `${item.repMin}` : `${item.repMin}–${item.repMax}`;
+  const r = item.perSet ? item.perSet.join('/') : item.repMin === item.repMax ? `${item.repMin}` : `${item.repMin}–${item.repMax}`;
   return ex?.unit === 's' ? `${r} s` : ex?.unit === 'min' ? `${r} min` : r;
 };
 // Sessões salvas antes da faixa de repetições tinham só "reps".
@@ -170,8 +170,9 @@ const findLesson = (id) => lessonById(id, (n) => splitAt(profile, n), (n, sp) =>
 
 // Divisão pelos dias: 2 → corpo todo A/B · 3 → A/B/C · 4 → superior/inferior · 5–6 → ABCD.
 // Ao mudar os dias, a divisão nova começa na unidade atual; as unidades já concluídas ficam como estão.
+const desiredSplit = () => (profile.plan === 'evo' ? 'evo' : splitForDays(trainingDays().length));
 function ensureSplit() {
-  const desired = splitForDays(trainingDays().length);
+  const desired = desiredSplit();
   if (!profile.splits?.length) {
     const hadAbcd = (profile.completedLessons || []).some((id) => /^u\d+-[a-d]$/.test(id));
     profile.splits = [{ from: 1, split: hadAbcd ? 'abcd' : desired }];
@@ -229,7 +230,7 @@ function applyStreak() {
 function nextLoad(item, sets) {
   const ex = exercises[item.id];
   // Faixa de repetições: só sobe a carga quando TODAS as séries chegaram no topo da faixa.
-  const hitAll = sets.length === item.sets && sets.every((s) => s.done && s.reps >= item.repMax);
+  const hitAll = sets.length === item.sets && sets.every((s, k) => s.done && s.reps >= (item.perSet?.[k] ?? item.repMax));
   return hitAll ? sets[0].load + ex.increment : sets[0].load;
 }
 
@@ -312,7 +313,7 @@ function buildSets(item) {
   const sameLoad = last?.sets?.[0]?.load === load && ex.unit !== 's' && ex.unit !== 'min';
   return Array.from({ length: item.sets }, (_, i) => ({
     load,
-    reps: sameLoad && last.sets[i] ? Math.min(item.repMax, Math.max(item.repMin, last.sets[i].reps)) : item.repMin,
+    reps: item.perSet ? item.perSet[i] ?? item.repMax : sameLoad && last.sets[i] ? Math.min(item.repMax, Math.max(item.repMin, last.sets[i].reps)) : item.repMin,
     done: false
   }));
 }
@@ -506,6 +507,7 @@ const views = {
         ${exDots(exIndex)}
         <h1 class="display exercise__title">${esc(ex.name)}</h1>
         <div class="tags"><span class="tag tag--lg">${icon.target(16)}${esc(ex.group)}</span><span class="tag tag--lg">${icon.repeat(16)}${item.sets}×${fmtTarget(item, ex)}</span>${item.rest ? `<span class="tag tag--lg">${icon.clock(16)}${item.rest} s</span>` : ''}</div>
+        ${item.note ? `<p class="ex-note">${esc(item.note)}</p>` : ''}
       </div>
       ${video}
       <div class="ex-tools">
@@ -675,6 +677,7 @@ function detailSheet(i) {
         <span class="eyebrow">${icon.target(14)} ${esc(ex.group).toUpperCase()}</span>
         <h2 class="display sheet__title" id="detail-title">${esc(ex.name)}</h2>
         <span class="tags"><span class="tag">${icon.repeat(14)}${item.sets}×${fmtTarget(item, ex)}</span>${load}<span class="tag">${icon.timer(14)}${item.rest}s</span></span>
+        ${item.note ? `<p class="ex-note">${esc(item.note)}</p>` : ''}
       </div>
       <button type="button" class="icon-btn" data-action="close-detail" aria-label="Fechar">${icon.close(24)}</button>
     </div>
@@ -782,7 +785,7 @@ function workoutList() {
       <span class="wl__bg wl__bg--swap" aria-hidden="true">${icon.swap(20)} Trocar</span>
       <div class="wl__item wl__item--${state} ${isCurrent ? 'wl__item--current' : ''}">
       <span class="wl__num">${state === 'done' ? icon.check(16) : i + 1}</span>
-      <button type="button" class="wl__text" data-action="open-detail" data-i="${i}" aria-label="Ver detalhes de ${esc(ex.name)}"><span class="wl__name">${esc(ex.name)}</span><span class="wl__meta">${meta}</span>${item.swappedFrom ? `<span class="wl__last">${icon.swap(13)} ${esc(exercises[item.swappedFrom].name)}</span>` : ''}${badge}</button>
+      <button type="button" class="wl__text" data-action="open-detail" data-i="${i}" aria-label="Ver detalhes de ${esc(ex.name)}"><span class="wl__name">${esc(ex.name)}</span><span class="wl__meta">${meta}</span>${item.note ? `<span class="wl__note">${esc(item.note)}</span>` : ''}${item.swappedFrom ? `<span class="wl__last">${icon.swap(13)} ${esc(exercises[item.swappedFrom].name)}</span>` : ''}${badge}</button>
       <span class="wl__actions">${actionsHtml}</span>
       </div>
     </li>`;
@@ -1117,8 +1120,15 @@ function ajustesBody() {
       <div class="field"><span id="pf-dias">Dias de treino</span>
         ${dayPicker(trainingDays(), 'pf-dias', 'profile')}
         <small>${trainingDays().length} dias por semana · folga não quebra a sequência</small>
-        <span class="split-chip">${icon.layers(16)}<b>${SPLITS[splitForDays(trainingDays().length)].name}</b><small>${SPLITS[splitForDays(trainingDays().length)].desc}</small></span>
+        <span class="split-chip">${icon.layers(16)}<b>${SPLITS[desiredSplit()].name}</b><small>${SPLITS[desiredSplit()].desc}</small></span>
         <a class="pill-btn" href="#/perfil/semana" style="align-self:flex-start;text-decoration:none">${icon.swap(16)} Editar ordem dos treinos</a></div>
+
+      <div class="field"><span id="pf-plano">Seu treino</span>
+        <div class="seg" role="radiogroup" aria-labelledby="pf-plano">
+          <button type="button" role="radio" aria-checked="${profile.plan !== 'evo'}" data-action="set-plan" data-id="auto">Montado pelo app</button>
+          <button type="button" role="radio" aria-checked="${profile.plan === 'evo'}" data-action="set-plan" data-id="evo">Treino da academia</button>
+        </div>
+        <small>${profile.plan === 'evo' ? 'A, B, C e D como na sua ficha da academia, com as observações.' : 'Divisão automática conforme os dias e o objetivo.'}</small></div>
 
       <div class="field"><span id="pf-obj">Objetivo</span>
         <div class="seg" role="radiogroup" aria-labelledby="pf-obj">
@@ -1651,6 +1661,12 @@ const actions = {
     render();
   },
 
+  'set-plan': async (el) => {
+    profile.plan = el.dataset.id === 'evo' ? 'evo' : null;
+    ensureSplit();
+    render();
+    await data.saveProfile(profile);
+  },
   'set-goal': async (el) => { profile.goal = el.dataset.id; render(); await data.saveProfile(profile); },
   'add-weight': async () => {
     const input = document.getElementById('weight-input');
@@ -1665,6 +1681,8 @@ const actions = {
   'open-lesson': (el) => {
     // Treino já em andamento: vai direto para a lista de exercícios, sem escolher nível de novo.
     if (session?.started && session.lesson.id === el.dataset.id) return go(`treino/${session.lesson.id}/${session.level.id}`);
+    const lesson = findLesson(el.dataset.id);
+    if (lesson && workoutOf(lesson).fixed) return go(`treino/${lesson.id}/normal`);
     picker = el.dataset.id; render();
   },
   'close-picker': () => { picker = null; render(); },
@@ -1761,7 +1779,8 @@ const actions = {
     const original = old.swappedFrom || old.id;
     // Recalcula faixa e descanso para o tipo do exercício novo (composto/isolado), mantendo as séries.
     const rx = prescribe([{ id: el.dataset.id, sets: old.sets, fixed: old.repMin }], profile.goal || 'massa', session.level.id)[0];
-    const next = { ...old, id: el.dataset.id, repMin: rx.repMin, repMax: rx.repMax, rest: rx.rest };
+    // Treino da academia: a prescrição é da ficha, então só troca o exercício (sem a observação do antigo).
+    const next = old.custom ? { ...old, id: el.dataset.id, note: undefined } : { ...old, id: el.dataset.id, repMin: rx.repMin, repMax: rx.repMax, rest: rx.rest };
     if (next.id === original) delete next.swappedFrom; else next.swappedFrom = original;
     session.items[i] = next;
     session.allSets[i] = buildSets(next);

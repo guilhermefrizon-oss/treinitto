@@ -321,7 +321,7 @@ button.node { padding: 0; }
 
 .stepper { display: flex; align-items: center; gap: 2px; }
 .stepper button {
-  width: 30px; height: 30px; border-radius: 9px;
+  width: 44px; height: 44px; border-radius: 9px;
   border: 2px solid var(--line); background: var(--bg);
   font-weight: 800; font-size: 16px; line-height: 1; color: var(--green-d);
 }
@@ -538,7 +538,7 @@ button.node { padding: 0; }
 .last b { color: var(--ink); }
 .pill-btn {
   display: inline-flex; align-items: center; gap: 6px;
-  min-height: 40px; padding: 0 14px; border-radius: 999px;
+  min-height: 44px; padding: 0 14px; border-radius: 999px;
   background: var(--card); border: 2px solid var(--line); border-bottom-width: 3px;
   font: inherit; font-size: 14px; font-weight: 800; color: var(--green-d); cursor: pointer;
 }
@@ -579,7 +579,7 @@ button.node { padding: 0; }
 .week-dots i.on { background: var(--gold); }
 .week-card__stats { display: flex; gap: 14px; flex-wrap: wrap; font-size: 14px; }
 .week-card__stats span { display: inline-flex; align-items: center; gap: 4px; }
-.week-card__stats svg[stroke] { color: #CDEBD6; }
+.week-card__stats svg[stroke] { color: #EAF8EF; }
 
 .next-card {
   display: flex; align-items: center; gap: 12px;
@@ -616,7 +616,7 @@ button.node { padding: 0; }
 .video-link { display: inline-flex; align-items: center; gap: 6px; margin-top: -6px; font-size: 13px; font-weight: 700; color: var(--muted); text-decoration: underline; }
 .video-link svg path { fill: currentColor; }
 .wl__actions { gap: 4px; align-items: center; }
-.wl__icon:not(.wl__icon--go) { width: 36px; height: 36px; border-bottom-width: 2px; }
+.wl__icon:not(.wl__icon--go) { width: 44px; height: 44px; border-bottom-width: 2px; }
 .wl__icon:not(.wl__icon--go) svg { width: 17px; height: 17px; }
 .wl__icon--go { width: 46px; height: 46px; }
 .wl__num { width: 26px; height: 26px; font-size: 13px; }
@@ -644,7 +644,7 @@ button.set__tap:active .set__check { transform: scale(.88); }
 .resume-bar__icon { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; background: rgba(255,255,255,.18); flex: none; }
 .resume-bar__text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .resume-bar__text b { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.resume-bar__text small { font-size: 13px; font-weight: 700; color: #CDEBD6; }
+.resume-bar__text small { font-size: 13px; font-weight: 700; color: #EAF8EF; }
 .resume-bar__go { flex: none; padding: 8px 12px; border-radius: 999px; background: #fff; color: var(--green-d); font-weight: 800; font-size: 14px; }
 .btn--danger { color: var(--red-d, #B42A1A); }
 
@@ -670,7 +670,7 @@ button.set__tap:active .set__check { transform: scale(.88); }
 .week__day--missed .week__dot { border: 2px solid var(--red, #D63A2A); opacity: .55; }
 .week__day--rest .week__dot { border-color: transparent; background: var(--locked); }
 .week__day--today small { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
-.week-card .week__day small { color: #CDEBD6; }
+.week-card .week__day small { color: #EAF8EF; }
 .week-card .week__day--today small { color: #fff; }
 .week-card .week__day--rest .week__dot { background: rgba(255,255,255,.15); color: #CDEBD6; }
 .week-card .week__day--planned .week__dot { border-color: #CDEBD6; }
@@ -686,7 +686,7 @@ button.set__tap:active .set__check { transform: scale(.88); }
 .lvl { display: flex; align-items: center; gap: 12px; width: 100%; margin-top: 10px; padding: 12px 14px; border-radius: var(--radius); background: var(--card); border: 2px solid var(--line); text-align: left; }
 .lvl__badge {
   flex: none; width: 48px; height: 48px; border-radius: 14px; display: grid; place-items: center;
-  background: var(--gold); color: #fff; font-family: var(--display); font-size: 24px; font-weight: 800;
+  background: var(--gold); color: #5a3d00; font-family: var(--display); font-size: 24px; font-weight: 800;
   box-shadow: inset 0 -4px 0 rgba(0,0,0,.15);
 }
 .lvl__info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
@@ -1118,3 +1118,18 @@ button.set__tap:active .set__check { transform: scale(.88); }
 .stars--node .stars__s:nth-child(2) { transform: translateY(-4px); }
 .stars--big { gap: 6px; margin: 4px 0 6px; justify-content: center; }
 .stars--big .stars__s:nth-child(2) { transform: translateY(-8px); }
+
+/* Fotos do exercício: início e fim se alternam */
+.pics { position: relative; width: 100%; aspect-ratio: 3 / 2; border-radius: 18px; overflow: hidden; background: #fff; border: 2px solid var(--line); margin: 10px 0; }
+.pics img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.pics__b { animation: picsfade 2.4s ease-in-out infinite; }
+@keyframes picsfade { 0%, 35% { opacity: 0; } 50%, 85% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .pics__b { animation: none; opacity: 0; } }
+
+/* Semana leve */
+.deload-card { margin: 14px 16px 0; padding: 14px 16px; border-radius: 18px; background: #eef6ff; border: 2px solid #bcd9f5; display: flex; flex-direction: column; gap: 6px; font-size: 14px; line-height: 1.35; }
+.deload-card b { font-size: 16px; color: #1d5a94; }
+.deload-card__row { display: flex; gap: 8px; margin-top: 6px; }
+.deload-card__row .btn { flex: 1; min-height: 44px; }
+.deload-card--on { background: #eef6ff; }
+.notice--deload { background: #eef6ff; color: #1d5a94; }

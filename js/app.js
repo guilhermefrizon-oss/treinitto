@@ -244,8 +244,22 @@ function nextLoad(item, sets) {
   const ex = exercises[item.id];
   // Faixa de repetições: só sobe a carga quando TODAS as séries chegaram no topo da faixa.
   const hitAll = sets.length === item.sets && sets.every((s, k) => s.done && s.reps >= (item.perSet?.[k] ?? item.repMax));
-  return hitAll ? sets[0].load + ex.increment : sets[0].load;
+  if (hitAll) return sets[0].load + ex.increment;
+  // Falhou (ficou abaixo do mínimo da faixa) duas vezes seguidas com a mesma carga: desce um degrau.
+  if (failedMin(item, sets) && (profile.misses?.[item.id] || 0) >= 1 && ex.increment) return Math.max(ex.increment, sets[0].load - ex.increment);
+  return sets[0].load;
 }
+const timed = (ex) => ex.unit === 's' || ex.unit === 'min';
+function failedMin(item, sets) {
+  if (timed(exercises[item.id])) return false;
+  return sets.some((x) => x.done && x.reps < item.repMin);
+}
+
+// Semana leve (deload): a cada ~6 semanas, 1 semana com 85% das cargas para recuperar.
+const DELOAD_EVERY = 6;
+const isDeload = (unitN) => profile.deload?.unit === unitN;
+const deloadSuggested = () => !profile.deload && currentUnitN() - (profile.lastDeloadUnit || 0) >= DELOAD_EVERY && profile.completedLessons.length >= DELOAD_EVERY * 3;
+const deloadLoad = (load, ex) => ex.increment && !timed(ex) ? Math.max(ex.increment, Math.round((load * 0.85) / ex.increment) * ex.increment) : load;
 
 const workoutOf = (lesson) => workouts[lesson.workout];
 const lessonTitle = (lesson) => workoutOf(lesson).name;
@@ -262,13 +276,15 @@ function newSession(lessonId, levelId) {
   const level = levels.find((lv) => lv.id === levelId) || levels[1];
   if (!lesson) return null;
   const items = planFor(lesson, level.id);
-  const allSets = items.map(buildSets);
+  const deload = isDeload(lesson.unit);
+  const allSets = items.map((it) => buildSets(it, deload));
   return {
     lesson,
     level,
     items,
     allSets,                                // séries de cada exercício (guardadas ao pular de um para outro)
     status: items.map(() => 'pending'),     // pending | done | skipped
+    deload,
     started: false,
     view: 'list',                           // list (resumo) | exercise
     detailFor: null,                        // índice do exercício com os detalhes abertos
@@ -319,9 +335,10 @@ function goToExercise(i) {
   window.scrollTo(0, 0);
 }
 
-function buildSets(item) {
+function buildSets(item, dl = !!session?.deload) {
   const ex = exercises[item.id];
-  const load = profile.loads[item.id] ?? ex.startLoad;
+  const base = profile.loads[item.id] ?? ex.startLoad;
+  const load = dl ? deloadLoad(base, ex) : base;
   // Repetições iniciais: as da última vez (se a carga é a mesma), senão o começo da faixa.
   const last = profile.lastSets?.[item.id];
   const sameLoad = last?.sets?.[0]?.load === load && ex.unit !== 's' && ex.unit !== 'min';
@@ -401,6 +418,7 @@ const views = {
     const offsets = [0, -50, 50, 10, -50, 20];
     const goal = goals.find((g) => g.id === profile.goal);
     const done = new Set(profile.completedLessons);
+    const deloadBanner = deloadSuggested() ? `<div class="deload-card" role="region" aria-label="Semana leve"><b>Hora de uma semana leve?</b><span>Já se passaram ${DELOAD_EVERY} semanas de treino pesado. Uma semana com 15% menos carga ajuda a recuperar e voltar mais forte.</span><div class="deload-card__row"><button type="button" class="btn btn--primary" data-action="start-deload">Fazer semana leve</button><button type="button" class="btn btn--ghost" data-action="skip-deload">Agora não</button></div></div>` : (isDeload(curN) ? `<div class="deload-card deload-card--on" role="status"><b>Semana leve ativa</b><span>Cargas 15% menores nesta semana. Depois dela, tudo volta ao normal.</span></div>` : '');
     // Mostra só a unidade anterior, a atual e a próxima (a trilha é infinita).
     const from = Math.max(1, curN - 1);
     const shown = [from, ...(from < curN ? [curN] : []), curN + 1].map(unitN);
@@ -455,6 +473,7 @@ const views = {
         </div>
       </div>
       ${curN > 2 ? `<span class="units-done">${icon.check(14)} ${curN - 1} ${curN - 1 > 1 ? "semanas concluídas" : "semana concluída"}</span>` : ''}
+      ${deloadBanner}
       ${shown.map(unitBlock).join('')}
       <div class="spacer"></div>
       ${bottomNav('trilha')}
@@ -484,6 +503,7 @@ const views = {
       : `<a class="video" href="https://www.youtube.com/results?search_query=${encodeURIComponent(ex.name + ' execução')}" target="_blank" rel="noopener" aria-label="Ver execução de ${esc(ex.name)} no YouTube">
           <span class="video__play">${icon.play()}</span><span class="video__label">Ver execução no YouTube</span></a>`;
 
+    const pics = exPics(ex);
     const rows = sets.map((s, i) => {
       const cls = s.done ? 'set--done' : i === currentSet ? 'set--current' : '';
       const editable = i === currentSet;
@@ -528,6 +548,7 @@ const views = {
         ${item.note ? `<p class="ex-note">${esc(item.note)}</p>` : ''}
       </div>
       ${video}
+      ${pics}
       <div class="ex-tools">
         ${lastSets(item.id) ? `<span class="tag tag--lg tag--last" title="Última vez">${icon.history(16)}${esc(lastSets(item.id))}</span>` : `<span class="tag tag--lg tag--new">${icon.flame2(16)}Novo</span>`}
         <span class="ex-tools__gap"></span>
@@ -572,7 +593,7 @@ const views = {
       </div>` : ''}
       ${lastResult.loads.length ? `<div class="done__loads">
         <h2 class="section-title">Cargas do próximo treino</h2>
-        <ul>${lastResult.loads.map((l) => `<li><span>${esc(l.name)}</span><span>${fmtLoad(l.load, l.ex)}${l.up ? ' ↑' : ''}</span></li>`).join('')}</ul>
+        <ul>${lastResult.loads.map((l) => `<li><span>${esc(l.name)}</span><span>${fmtLoad(l.load, l.ex)}${l.up ? ' ↑' : l.down ? ' ↓' : ''}</span></li>`).join('')}</ul>
       </div>` : ''}
       <div class="spacer"></div>
       <a class="btn btn--primary" href="#/trilha">Continuar ${icon.arrow(22)}</a>
@@ -701,6 +722,7 @@ function detailSheet(i) {
       <button type="button" class="icon-btn" data-action="close-detail" aria-label="Fechar">${icon.close(24)}</button>
     </div>
     ${video}
+    ${exPics(ex)}
     <div class="mascot-row tip-row">${mascot(72)}<p class="bubble tip">${esc(ex.tip)}</p></div>
     ${go}
   </div>`;
@@ -734,6 +756,12 @@ function swapSheet(i) {
     </div>
     <ul class="levels">${cards}</ul>
   </div>`;
+}
+
+// Fotos do exercício (posição inicial e final), alternando sozinhas.
+function exPics(ex) {
+  if (!ex.img) return '';
+  return `<div class="pics" role="img" aria-label="Posição inicial e final: ${esc(ex.name)}"><img src="assets/ex/${ex.img}-0.webp" alt="" loading="lazy" width="420" height="280"><img class="pics__b" src="assets/ex/${ex.img}-1.webp" alt="" loading="lazy" width="420" height="280"></div>`;
 }
 
 // Vídeo do YouTube sem a interface do YouTube: só a capa, play e pause.
@@ -841,6 +869,7 @@ function workoutList() {
       </div>
     </div>
     ${!s.started ? `<div class="warm-hint" aria-label="Aqueça 5 minutos na bike ou esteira">🚴 <b>5′</b> <span>aquecimento</span></div>` : ''}
+    ${s.deload ? `<p class="notice notice--deload" role="status">${icon.weight(18)} <b>Semana leve:</b> cargas com 15% a menos para recuperar. Suas cargas normais voltam na próxima semana.</p>` : ''}
     ${pending ? `<p class="wl__hint">Arraste o exercício: <b>→ pular</b> · <b>← trocar</b></p>` : ''}
     <ol class="wl">${rows}</ol>
     <div class="spacer"></div>
@@ -1165,7 +1194,7 @@ function ajustesBody() {
           <button type="button" class="pill-btn" data-action="add-weight">${icon.plus(16)} Registrar</button>
         </div>
         ${lastW ? `<small>Último: <b>${fmtNum(lastW.kg)} kg</b> em ${fmtDate(lastW.date)}${firstW && weights.length > 1 ? ` · ${lastW.kg - firstW.kg > 0 ? '+' : ''}${fmtNum(Math.round((lastW.kg - firstW.kg) * 10) / 10)} kg desde ${fmtDate(firstW.date)}` : ''}</small>${weightChart(weights)}` : '<small>Registre de vez em quando para ver a evolução.</small>'}</div>
-      <small class="muted" style="text-align:center">Ícones de músculo: game-icons.net (CC BY 3.0)</small>
+      <small class="muted" style="text-align:center">Ícones de músculo: game-icons.net (CC BY 3.0) · Fotos dos exercícios: free-exercise-db (domínio público)</small>
     </div>`;
 }
 
@@ -1873,6 +1902,15 @@ const actions = {
     session.status[i] = 'pending';
     render();
   },
+  'start-deload': () => {
+    profile.deload = { unit: currentUnitN() };
+    profile.lastDeloadUnit = currentUnitN();
+    data.saveProfile(profile); render();
+  },
+  'skip-deload': () => {
+    profile.lastDeloadUnit = currentUnitN() - 3;   // pergunta de novo em ~3 semanas
+    data.saveProfile(profile); render();
+  },
   'open-detail': (el) => { session.detailFor = Number(el.dataset.i); render(); },
   'close-detail': () => { session.detailFor = null; render(); },
   'back-to-workout': () => {
@@ -1924,7 +1962,7 @@ async function finishLesson() {
     const done = sets.filter((x) => x.done);
     if (!done.length) return;
     const load = nextLoad(item, sets);
-    s.results.push({ exerciseId: item.id, sets: done.map(({ load: l, reps }) => ({ load: l, reps })), nextLoad: load, up: load > sets[0].load });
+    s.results.push({ exerciseId: item.id, sets: done.map(({ load: l, reps }) => ({ load: l, reps })), nextLoad: s.deload ? (profile.loads[item.id] ?? sets[0].load) : load, up: !s.deload && load > sets[0].load, down: !s.deload && load < sets[0].load, missed: failedMin(item, sets) });
   });
   const skipped = s.items.length - s.results.length;
 
@@ -1932,6 +1970,7 @@ async function finishLesson() {
   s.results.forEach((r) => {
     profile.loads[r.exerciseId] = r.nextLoad;
     profile.lastSets[r.exerciseId] = { date: today(), sets: r.sets };
+    if (!s.deload) { profile.misses = profile.misses || {}; profile.misses[r.exerciseId] = r.missed && !r.down ? (profile.misses[r.exerciseId] || 0) + 1 : 0; }
   });
   const plannedSets = s.items.reduce((t, it) => t + it.sets, 0);
   const doneSets = s.allSets.reduce((t, sets) => t + sets.filter((x) => x.done).length, 0);
@@ -1950,7 +1989,7 @@ async function finishLesson() {
     streak: profile.streak,
     loads: s.results
       .filter((r) => exercises[r.exerciseId].increment)
-      .map((r) => ({ name: exercises[r.exerciseId].name, load: r.nextLoad, up: r.up, ex: exercises[r.exerciseId] }))
+      .map((r) => ({ name: exercises[r.exerciseId].name, load: r.nextLoad, up: r.up, down: r.down, ex: exercises[r.exerciseId] }))
   };
 
   session = null;

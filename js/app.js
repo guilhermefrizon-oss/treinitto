@@ -400,11 +400,13 @@ const views = {
         const wk = workoutOf(l);
         const title = lessonTitle(l);
         const isDone = done.has(l.id);
-        const isCurrent = cur && l.id === cur.id;
-        const inProg = !!(isCurrent && session?.started && session.lesson.id === l.id);
+        // O treino em andamento (mesmo fora de ordem) é o que fica em destaque.
+        const progId = session?.started ? session.lesson.id : null;
+        const isCurrent = !isDone && (progId ? l.id === progId : !!cur && l.id === cur.id);
+        const inProg = isCurrent && !!progId;
         const openIcon = l.type === 'chest' ? icon.chest(30) : l.type === 'trophy' ? icon.trophy(28) : `${muscle(wk.ico, 46)}`;
         let node;
-        if (isDone) node = `<button type="button" class="node node--done" data-action="open-lesson" data-id="${l.id}" aria-label="${esc(title)}, concluído. Refazer">${icon.check(30)}</button>`;
+        if (isDone) node = `<span class="node-wrap"><button type="button" class="node node--done" data-action="open-lesson" data-id="${l.id}" aria-label="${esc(title)}, concluído. Refazer">${icon.check(34)}</button><span class="node__star" aria-hidden="true">★</span></span>`;
         else if (isCurrent) node = `<span class="start-tip ${inProg ? 'start-tip--ring' : ''}" aria-hidden="true">${inProg ? 'CONTINUAR' : 'COMEÇAR'}</span><span class="node-wrap">${inProg ? progressRing() : ''}<button type="button" class="node node--current" data-action="open-lesson" data-id="${l.id}" aria-label="${esc(title)}, começar">${l.type === 'chest' ? icon.chest(36) : l.type === 'trophy' ? icon.trophy(36) : `${muscle(wk.ico, 58)}`}</button></span>`;
         // Qualquer treino pode ser feito: a pessoa escolhe. O "da vez" só fica em destaque.
         else node = `<button type="button" class="node node--open" data-action="open-lesson" data-id="${l.id}" aria-label="${esc(title)}">${openIcon}</button>`;
@@ -413,7 +415,7 @@ const views = {
         if (showMascot) mascotPlaced = true;
         if (isCurrent) afterCurrent = true;
         const side = x < 0 ? 'path__mascot--right' : '';
-        return `<li class="path__item ${isCurrent ? 'path__item--current' : ''}" style="--x:${x}px">${showMascot ? `<span class="path__mascot ${side}">${mascot(110)}</span>` : ''}${node}<span class="node__label ${isDone || isCurrent ? '' : 'node__label--open'}" aria-hidden="true">${esc(label)}</span></li>`;
+        return `<li class="path__item ${isCurrent ? 'path__item--current' : ''}" style="--x:${x}px">${showMascot ? `<span class="path__mascot ${side}">${mascot(110)}</span>` : ''}${node}<span class="node__label ${isDone ? 'node__label--done' : isCurrent ? '' : 'node__label--open'}" aria-hidden="true">${esc(label)}</span></li>`;
       }).join('');
 
       return `

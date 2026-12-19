@@ -503,7 +503,6 @@ const views = {
       : `<a class="video" href="https://www.youtube.com/results?search_query=${encodeURIComponent(ex.name + ' execução')}" target="_blank" rel="noopener" aria-label="Ver execução de ${esc(ex.name)} no YouTube">
           <span class="video__play">${icon.play()}</span><span class="video__label">Ver execução no YouTube</span></a>`;
 
-    const pics = exPics(ex);
     const rows = sets.map((s, i) => {
       const cls = s.done ? 'set--done' : i === currentSet ? 'set--current' : '';
       const editable = i === currentSet;
@@ -547,8 +546,7 @@ const views = {
         <div class="tags"><span class="tag tag--lg">${icon.target(16)}${esc(ex.group)}</span><span class="tag tag--lg">${icon.repeat(16)}${item.sets}×${fmtTarget(item, ex)}</span>${item.rest ? `<span class="tag tag--lg">${icon.clock(16)}${item.rest} s</span>` : ''}</div>
         ${item.note ? `<p class="ex-note">${esc(item.note)}</p>` : ''}
       </div>
-      ${video}
-      ${pics}
+      ${mediaBox(ex, video)}
       <div class="ex-tools">
         ${lastSets(item.id) ? `<span class="tag tag--lg tag--last" title="Última vez">${icon.history(16)}${esc(lastSets(item.id))}</span>` : `<span class="tag tag--lg tag--new">${icon.flame2(16)}Novo</span>`}
         <span class="ex-tools__gap"></span>
@@ -721,8 +719,7 @@ function detailSheet(i) {
       </div>
       <button type="button" class="icon-btn" data-action="close-detail" aria-label="Fechar">${icon.close(24)}</button>
     </div>
-    ${video}
-    ${exPics(ex)}
+    ${mediaBox(ex, video)}
     <div class="mascot-row tip-row">${mascot(72)}<p class="bubble tip">${esc(ex.tip)}</p></div>
     ${go}
   </div>`;
@@ -762,6 +759,20 @@ function swapSheet(i) {
 function exPics(ex) {
   if (!ex.img) return '';
   return `<div class="pics" role="img" aria-label="Posição inicial e final: ${esc(ex.name)}"><img src="assets/ex/${ex.img}-0.webp" alt="" loading="lazy" width="420" height="280"><img class="pics__b" src="assets/ex/${ex.img}-1.webp" alt="" loading="lazy" width="420" height="280"></div>`;
+}
+
+// Vídeo e foto dividem o mesmo espaço, com abas. Guarda a última aba escolhida.
+const MEDIA_KEY = 'treinitto-media';
+const mediaPref = () => { try { return localStorage.getItem(MEDIA_KEY) === 'foto' ? 'foto' : 'video'; } catch { return 'video'; } };
+function mediaBox(ex, videoHtml) {
+  if (!ex.img) return videoHtml;
+  const tab = mediaPref();
+  const t = (id, label) => `<button type="button" role="tab" class="media__tab" data-action="media-tab" data-tab="${id}" aria-selected="${tab === id}">${label}</button>`;
+  return `<div class="media" data-tab="${tab}">
+    <div class="media__tabs" role="tablist" aria-label="Como ver o exercício">${t('video', `${icon.play(14)} Vídeo`)}${t('foto', 'Foto')}</div>
+    <div class="media__panel media__panel--video">${videoHtml}</div>
+    <div class="media__panel media__panel--foto">${exPics(ex)}</div>
+  </div>`;
 }
 
 // Vídeo do YouTube sem a interface do YouTube: só a capa, play e pause.
@@ -1865,6 +1876,15 @@ const actions = {
     if (session.status[i] === 'skipped') session.status[i] = 'pending';
     session.detailFor = null;
     goToExercise(i);
+  },
+  'media-tab': (el) => {
+    const box = el.closest('.media');
+    const tab = el.dataset.tab;
+    box.dataset.tab = tab;
+    box.querySelectorAll('.media__tab').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
+    try { localStorage.setItem(MEDIA_KEY, tab); } catch {}
+    const yt = box.querySelector('.yt');
+    if (tab === 'foto' && yt && yt.dataset.state === 'playing') { yt.dataset.state = 'paused'; delete yt.dataset.shown; ytCommand(yt, 'pauseVideo'); }
   },
   'yt-toggle': (el) => {
     const box = el.closest('.yt');

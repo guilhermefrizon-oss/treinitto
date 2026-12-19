@@ -1120,7 +1120,7 @@ button.set__tap:active .set__check { transform: scale(.88); }
 .stars--big .stars__s:nth-child(2) { transform: translateY(-8px); }
 
 /* Fotos do exercício: início e fim se alternam */
-.pics { position: relative; width: 100%; aspect-ratio: 3 / 2; border-radius: 18px; overflow: hidden; background: #fff; border: 2px solid var(--line); margin: 10px 0; }
+.pics { position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: 18px; overflow: hidden; background: #fff; border: 2px solid var(--line); margin: 0; }
 .pics img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .pics__b { animation: picsfade 2.4s ease-in-out infinite; }
 @keyframes picsfade { 0%, 35% { opacity: 0; } 50%, 85% { opacity: 1; } 100% { opacity: 0; } }
@@ -1133,3 +1133,12 @@ button.set__tap:active .set__check { transform: scale(.88); }
 .deload-card__row .btn { flex: 1; min-height: 44px; }
 .deload-card--on { background: #eef6ff; }
 .notice--deload { background: #eef6ff; color: #1d5a94; }
+
+/* Foto e vídeo no mesmo espaço (abas). Nada na folha encolhe: ela rola. */
+.sheet > *, .screen .video, .screen .media { flex-shrink: 0; }
+.media { display: flex; flex-direction: column; gap: 8px; width: 100%; }
+.media__tabs { display: flex; gap: 6px; align-self: flex-start; padding: 4px; border-radius: 999px; background: var(--line); }
+.media__tab { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 16px; border: 0; border-radius: 999px; background: transparent; font: inherit; font-weight: 800; font-size: 14px; color: var(--muted); cursor: pointer; }
+.media__tab[aria-selected=true] { background: var(--card); color: var(--green-d); box-shadow: 0 1px 0 rgba(0,0,0,.08); }
+.media[data-tab=video] .media__panel--foto, .media[data-tab=foto] .media__panel--video { display: none; }
+.media__panel { width: 100%; }

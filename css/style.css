@@ -1103,3 +1103,18 @@ button.set__tap:active .set__check { transform: scale(.88); }
 .node__star { position: absolute; top: -10px; right: -12px; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: #ffc928; border: 3px solid #fff; color: #fff; font-size: 17px; line-height: 1; box-shadow: 0 2px 0 #d9a406; text-shadow: 0 1px 0 #d9a406; pointer-events: none; }
 .node__label--done { color: var(--green-d); }
 .node__label--done::after { content: " · feito"; font-weight: 700; }
+
+/* Trilha invertida: pendente = círculo branco com ícone verde; feito = círculo verde com ícone branco + estrelas */
+.node--open, .node--current { background: var(--card); border: 3px solid var(--green); border-bottom: 6px solid var(--green-d); color: var(--green-d); }
+.node--open::before, .node--current::before { display: none; }
+.node--current { width: 84px; height: 84px; box-shadow: 0 0 0 8px var(--green-ring); }
+.node--done { width: 72px; height: 72px; background: var(--green); border: none; border-bottom: 6px solid var(--green-d); color: #fff; box-shadow: none; }
+.node--done svg { width: auto; height: auto; }
+.node__label--done::after { content: none; }
+.stars { display: inline-flex; gap: 2px; align-items: center; }
+.stars__bg { fill: #e4dccf; }
+.stars__fg { fill: #ffc928; stroke: #e9a800; stroke-width: 1; stroke-linejoin: round; }
+.stars--node { margin-top: -2px; }
+.stars--node .stars__s:nth-child(2) { transform: translateY(-4px); }
+.stars--big { gap: 6px; margin: 4px 0 6px; justify-content: center; }
+.stars--big .stars__s:nth-child(2) { transform: translateY(-8px); }

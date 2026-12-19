@@ -80,6 +80,19 @@ const svg = (body, size = 24, extra = '') =>
 const muscle = (kind, size = 40) =>
   `<svg class="mico" width="${size}" height="${size}" viewBox="0 0 512 512" fill="currentColor" aria-hidden="true">${MUSCLE_ICONS[kind] || MUSCLE_ICONS.body}</svg>`;
 
+// Estrelas estilo Duolingo: 0,5 a 3 (meias estrelas), a partir de quantas séries do treino foram feitas.
+const STAR_PATH = 'M12 2.5l2.9 6.1 6.6.9-4.8 4.6 1.2 6.6L12 17.5l-5.9 3.2 1.2-6.6L2.5 9.5l6.6-.9z';
+function ratingFor(done, total) {
+  const r = total ? done / total : 0;
+  return r >= 1 ? 3 : r >= 0.83 ? 2.5 : r >= 0.66 ? 2 : r >= 0.5 ? 1.5 : r >= 0.33 ? 1 : 0.5;
+}
+function starsHtml(n, size = 20, cls = '') {
+  return `<span class="stars ${cls}" role="img" aria-label="${n} de 3 estrelas">${[0, 1, 2].map((i) => {
+    const fill = Math.max(0, Math.min(1, n - i));
+    return `<svg class="stars__s" width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true"><defs><clipPath id="sc${i}-${String(n).replace('.', '_')}-${size}"><rect width="${24 * fill}" height="24"/></clipPath></defs><path d="${STAR_PATH}" class="stars__bg"/>${fill > 0 ? `<path d="${STAR_PATH}" class="stars__fg" clip-path="url(#sc${i}-${String(n).replace('.', '_')}-${size})"/>` : ''}</svg>`;
+  }).join('')}</span>`;
+}
+
 const icon = {
   back: (s) => svg('<path d="M15 18l-6-6 6-6"/>', s),
   up: (s) => svg('<path d="M6 15l6-6 6 6"/>', s),
@@ -406,7 +419,8 @@ const views = {
         const inProg = isCurrent && !!progId;
         const openIcon = l.type === 'chest' ? icon.chest(30) : l.type === 'trophy' ? icon.trophy(28) : `${muscle(wk.ico, 46)}`;
         let node;
-        if (isDone) node = `<span class="node-wrap"><button type="button" class="node node--done" data-action="open-lesson" data-id="${l.id}" aria-label="${esc(title)}, concluído. Refazer">${icon.check(34)}</button><span class="node__star" aria-hidden="true">★</span></span>`;
+        const stars = (profile.lessonStars || {})[l.id] ?? 3;
+        if (isDone) node = `<button type="button" class="node node--done" data-action="open-lesson" data-id="${l.id}" aria-label="${esc(title)}, concluído com ${stars} estrelas. Refazer">${openIcon}</button>${starsHtml(stars, 22, 'stars--node')}`;
         else if (isCurrent) node = `<span class="start-tip ${inProg ? 'start-tip--ring' : ''}" aria-hidden="true">${inProg ? 'CONTINUAR' : 'COMEÇAR'}</span><span class="node-wrap">${inProg ? progressRing() : ''}<button type="button" class="node node--current" data-action="open-lesson" data-id="${l.id}" aria-label="${esc(title)}, começar">${l.type === 'chest' ? icon.chest(36) : l.type === 'trophy' ? icon.trophy(36) : `${muscle(wk.ico, 58)}`}</button></span>`;
         // Qualquer treino pode ser feito: a pessoa escolhe. O "da vez" só fica em destaque.
         else node = `<button type="button" class="node node--open" data-action="open-lesson" data-id="${l.id}" aria-label="${esc(title)}">${openIcon}</button>`;
@@ -541,6 +555,7 @@ const views = {
       <div class="spacer"></div>
       <div class="done__mascot">${mascot(220)}</div>
       <h1 class="display">Perfetto!</h1>
+      ${starsHtml(lastResult.stars ?? 3, 40, 'stars--big')}
       <p class="muted" style="font-weight:700">${esc(lastResult.title)} concluído${lastResult.skipped ? ` · ${lastResult.skipped} ${lastResult.skipped > 1 ? 'exercícios ficaram de fora' : 'exercício ficou de fora'}` : ''}</p>
       <div class="done__cards">
         <div class="done__card"><strong style="color:var(--gold-text)">+${lastResult.xp}</strong><span>XP</span></div>
@@ -1918,12 +1933,17 @@ async function finishLesson() {
     profile.loads[r.exerciseId] = r.nextLoad;
     profile.lastSets[r.exerciseId] = { date: today(), sets: r.sets };
   });
+  const plannedSets = s.items.reduce((t, it) => t + it.sets, 0);
+  const doneSets = s.allSets.reduce((t, sets) => t + sets.filter((x) => x.done).length, 0);
+  const stars = ratingFor(doneSets, plannedSets);
+  profile.lessonStars = { ...(profile.lessonStars || {}), [s.lesson.id]: Math.max(stars, (profile.lessonStars || {})[s.lesson.id] || 0) };
   if (!profile.completedLessons.includes(s.lesson.id)) profile.completedLessons.push(s.lesson.id);
   profile.xp += earned;
   profile.weeklyXp += earned;
   applyStreak();
 
   lastResult = {
+    stars,
     title: `${lessonTitle(s.lesson)} (${s.level.name})`,
     xp: earned,
     skipped,

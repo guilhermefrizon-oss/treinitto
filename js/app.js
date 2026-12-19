@@ -763,7 +763,7 @@ function exPics(ex) {
 
 // Vídeo e foto dividem o mesmo espaço, com abas. Guarda a última aba escolhida.
 const MEDIA_KEY = 'treinitto-media';
-const mediaPref = () => { try { return localStorage.getItem(MEDIA_KEY) === 'foto' ? 'foto' : 'video'; } catch { return 'video'; } };
+const mediaPref = () => { try { return localStorage.getItem(MEDIA_KEY) === 'video' ? 'video' : 'foto'; } catch { return 'foto'; } };
 function mediaBox(ex, videoHtml) {
   if (!ex.img) return videoHtml;
   const tab = mediaPref();

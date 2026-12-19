@@ -1,6 +1,6 @@
 // Service worker simples: guarda os arquivos do app para abrir offline.
 // Ao mudar arquivos, troque a versão para forçar atualização.
-const CACHE = 'treinitto-v42';
+const CACHE = 'treinitto-v43';
 const SDK_CACHE = 'treinitto-firebase-sdk';   // SDK do Firebase guardado para o login funcionar offline
 const FILES = [
   './', 'index.html', 'manifest.json', 'css/style.css',
@@ -36,7 +36,7 @@ self.addEventListener('fetch', (e) => {
   }
   if (url.origin !== location.origin) return;
   e.respondWith(
-    fetch(e.request)
+    fetch(e.request, { cache: 'no-cache' })   // sempre confere com o servidor, para a atualização chegar logo
       .then((res) => { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(e.request, copy)); return res; })
       .catch(() => caches.match(e.request))
   );

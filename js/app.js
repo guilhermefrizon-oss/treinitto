@@ -274,10 +274,11 @@ function nextPending(from) {
   const n = session.items.length;
   for (let k = 1; k < n; k++) {
     const i = (from + k) % n;
-    if (session.status[i] === 'pending') return i;
+    if (session.status[i] === 'pending' && !allSetsDone(i)) return i;
   }
   return -1;
 }
+const allSetsDone = (i) => session.allSets[i].every((x) => x.done);
 
 const anySetDone = () => session.allSets.some((sets) => sets.some((st) => st.done));
 
@@ -493,7 +494,8 @@ const views = {
       ? `${ex.increment ? `<p class="notice">${nextLoad(item, sets) > sets[0].load ? `${icon.trend(18)} Próximo: ${fmtLoad(nextLoad(item, sets), ex)}` : `${icon.weight(18)} Próximo: ${fmtLoad(sets[0].load, ex)}`}</p>` : ''}
          <button type="button" class="btn btn--primary" data-action="next-exercise">${isLast ? `${icon.flag(22)} Finalizar` : `Próximo ${icon.arrow(22)}`}</button>`
       : `         ${session.restDoneFlash ? `<p class="notice notice--go">${icon.flame2(18)} Bora!</p>` : ''}
-         <button type="button" class="btn btn--primary" data-action="complete-set" aria-label="Concluir série ${currentSet + 1}">${icon.check(22)} Série ${currentSet + 1}</button>`;
+         <button type="button" class="btn btn--primary" data-action="complete-set" aria-label="Concluir série ${currentSet + 1}">${icon.check(22)} Série ${currentSet + 1}</button>
+         ${item.rest && sets.some((x) => x.done) ? `<button type="button" class="btn btn--ghost" data-action="start-rest">${icon.timer(20)} Descansar ${item.rest} s</button>` : ''}`;
 
     return `
     <section class="screen">
@@ -753,13 +755,14 @@ function workoutList() {
   const wk = workoutOf(s.lesson);
   const plan = s.items.filter((_, i) => s.status[i] !== 'skipped');
   const st = planStats(plan);
-  const pending = s.status.filter((x) => x === 'pending').length;
+  const isDone = (i) => s.status[i] === 'done' || (s.started && s.status[i] === 'pending' && allSetsDone(i));
+  const pending = s.status.filter((x, i) => x === 'pending' && !isDone(i)).length;
   const activeN = s.status.filter((x) => x !== 'skipped').length || 1;
-  const listPct = Math.round((s.status.filter((x) => x === 'done').length / activeN) * 100);
+  const listPct = Math.round((s.status.filter((x, i) => isDone(i)).length / activeN) * 100);
 
   const rows = s.items.map((item, i) => {
     const ex = exercises[item.id];
-    const state = s.status[i];
+    const state = s.status[i] === 'pending' && s.started && allSetsDone(i) ? 'done' : s.status[i];
     const isCurrent = s.started && i === s.exIndex && state === 'pending';
     const doneSets = s.allSets[i].filter((x) => x.done).length;
     const meta = `<span class="tag">${icon.repeat(14)}${item.sets}×${fmtTarget(item, ex)}</span>${ex.increment ? `<span class="tag">${icon.weight(14)}${isNewLoad(item.id) ? '?' : fmtLoad(s.allSets[i][0].load, ex)}</span>` : ''}${lastSets(item.id) && state !== 'skipped' ? `<span class="tag tag--ghost" title="Última vez">${icon.history(13)}${esc(lastSets(item.id))}</span>` : ''}`;
@@ -776,7 +779,10 @@ function workoutList() {
       const swapBtn = canSwapBtn ? `<button type="button" class="wl__icon" data-action="open-swap" data-i="${i}" aria-label="Trocar ${esc(ex.name)} por outro" title="Trocar">${icon.swap(20)}</button>` : '';
       const laterBtn = isCurrent && i < s.items.length - 1 ? `<button type="button" class="wl__icon" data-action="move-later" data-i="${i}" aria-label="Deixar ${esc(ex.name)} para depois" title="Deixar pra depois">${icon.pause(20)}</button>` : '';
       const playBtn = isCurrent ? '' : `<button type="button" class="wl__icon wl__icon--go" data-action="go-exercise" data-i="${i}" aria-label="${s.started ? 'Fazer' : 'Começar por'} ${esc(ex.name)} agora" title="Fazer agora">${icon.playLine(20)}</button>`;
-      actionsHtml = swapBtn + laterBtn + playBtn;
+      const checkBtn = s.started ? `<button type="button" class="wl__icon wl__icon--ok" data-action="mark-ex-done" data-i="${i}" aria-label="Marcar ${esc(ex.name)} como feito" title="Já fiz">${icon.check(20)}</button>` : '';
+      actionsHtml = swapBtn + laterBtn + checkBtn + playBtn;
+    } else if (state === 'done' && s.started) {
+      actionsHtml = `<button type="button" class="wl__icon" data-action="undo-ex-done" data-i="${i}" aria-label="Desfazer ${esc(ex.name)}" title="Desfazer">${icon.undo(20)}</button>`;
     }
     const canSwap = state === 'pending' && (alternatives[item.id] || []).length && !doneSets;
     const swipe = state === 'pending' ? (canSwap ? 'both' : 'skip') : state === 'skipped' ? 'skip' : 'none';
@@ -795,9 +801,9 @@ function workoutList() {
   if (!s.started) {
     footer = `<button type="button" class="btn btn--primary" data-action="start-workout" ${pending ? '' : 'disabled'}>${pending ? `${icon.playLine(22)} Começar` : 'Inclua 1 exercício'}</button>`;
   } else {
-    const canGoOn = s.status[s.exIndex] === 'pending' || nextPending(s.exIndex) !== -1;
+    const canGoOn = (s.status[s.exIndex] === 'pending' && !allSetsDone(s.exIndex)) || nextPending(s.exIndex) !== -1;
     footer = `${canGoOn ? `<button type="button" class="btn btn--primary" data-action="back-to-workout">${icon.playLine(22)} Continuar</button>` : ''}
-      ${anySetDone() ? `<button type="button" class="btn ${canGoOn ? 'btn--ghost' : 'btn--primary'}" data-action="finish-now">${icon.flag(20)} Finalizar agora</button>` : ''}
+      ${anySetDone() ? `<button type="button" class="btn ${canGoOn ? 'btn--ghost' : 'btn--primary'}" data-action="finish-now">${icon.flag(20)} ${canGoOn ? 'Finalizar agora' : 'Finalizar treino'}</button>` : ''}
       <button type="button" class="btn btn--ghost btn--danger" data-action="quit">${icon.close(18)} Descartar</button>`;
   }
 
@@ -1716,8 +1722,14 @@ const actions = {
     if (navigator.vibrate) navigator.vibrate(finished ? [60, 40, 120] : 30);
     if (!finished) beep(990, 0.07);
     else setTimeout(() => celebrateExercise(), 250);
-    if (session.sets.some((s) => !s.done) && session.items[session.exIndex].rest) startRest(); else stopRest();
+    stopRest();   // o descanso só começa quando a pessoa toca em "Descansar"
     render();
+  },
+
+  'start-rest': () => {
+    unlockAudio();
+    const rest = session.items[session.exIndex].rest;
+    if (rest) { startRest(); render(); }
   },
 
   'undo-set': () => {
@@ -1827,6 +1839,23 @@ const actions = {
     if (typeof session.tipFor === 'number') session.tipFor = remap(session.tipFor);
     render();
   },
+  // Check rápido na lista: marca o exercício como feito, sem cronômetro de descanso.
+  'mark-ex-done': (el) => {
+    const i = Number(el.dataset.i);
+    session.allSets[i].forEach((st) => { if (!st.done) { st.done = true; session.xp += rules.xpPerSet; } });
+    session.status[i] = 'done';
+    if (i === session.exIndex) stopRest();
+    if (navigator.vibrate) navigator.vibrate(30);
+    render();
+  },
+  'undo-ex-done': (el) => {
+    const i = Number(el.dataset.i);
+    const n = session.allSets[i].filter((x) => x.done).length;
+    session.allSets[i].forEach((st) => { st.done = false; });
+    session.xp = Math.max(0, session.xp - n * rules.xpPerSet);
+    session.status[i] = 'pending';
+    render();
+  },
   'open-detail': (el) => { session.detailFor = Number(el.dataset.i); render(); },
   'close-detail': () => { session.detailFor = null; render(); },
   'back-to-workout': () => {
@@ -1835,7 +1864,7 @@ const actions = {
     if (nx >= 0) goToExercise(nx);
   },
   'finish-now': async () => {
-    if (session.status.includes('pending') && !confirm('Finalizar o treino agora? Os exercícios que faltam ficam como pulados.')) return;
+    if (session.status.some((st, i) => st === 'pending' && !allSetsDone(i)) && !confirm('Finalizar o treino agora? Os exercícios que faltam ficam como pulados.')) return;
     await finishLesson();
   },
 

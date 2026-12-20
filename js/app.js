@@ -199,13 +199,14 @@ function ensureSplit() {
 }
 
 // Unidade atual = a primeira que ainda tem treino por fazer (a trilha é infinita).
+const passedSet = () => new Set([...(profile.completedLessons || []), ...(profile.skippedLessons || [])]);
 const currentUnitN = () => {
-  const done = new Set(profile.completedLessons);
+  const done = passedSet();
   let n = 1;
   while (n < 100000 && unitN(n).lessons.every((l) => done.has(l.id))) n += 1;
   return n;
 };
-const currentLesson = () => unitN(currentUnitN()).lessons.find((l) => !profile.completedLessons.includes(l.id));
+const currentLesson = () => unitN(currentUnitN()).lessons.find((l) => !passedSet().has(l.id));
 
 function refreshWeekAndStreak() {
   // Zera o XP semanal na virada da semana (segunda-feira).
@@ -418,6 +419,10 @@ const views = {
     const offsets = [0, -50, 50, 10, -50, 20];
     const goal = goals.find((g) => g.id === profile.goal);
     const done = new Set(profile.completedLessons);
+    const skipped = new Set(profile.skippedLessons || []);
+    const curUnitL = unitN(curN).lessons;
+    const doneInWeek = curUnitL.filter((l) => done.has(l.id)).length;
+    const closeCard = doneInWeek >= 2 && curUnitL.some((l) => !done.has(l.id)) ? `<div class="close-week" role="region" aria-label="Fechar a semana"><div><b>Terminou a semana?</b><span>Os treinos que faltam ficam como "pulado" e a próxima semana abre. Dá para fazê-los depois.</span></div><button type="button" class="btn btn--primary" data-action="close-week">Fechar a semana</button></div>` : '';
     const deloadBanner = deloadSuggested() ? `<div class="deload-card" role="region" aria-label="Semana leve"><b>Hora de uma semana leve?</b><span>Já se passaram ${DELOAD_EVERY} semanas de treino pesado. Uma semana com 15% menos carga ajuda a recuperar e voltar mais forte.</span><div class="deload-card__row"><button type="button" class="btn btn--primary" data-action="start-deload">Fazer semana leve</button><button type="button" class="btn btn--ghost" data-action="skip-deload">Agora não</button></div></div>` : (isDeload(curN) ? `<div class="deload-card deload-card--on" role="status"><b>Semana leve ativa</b><span>Cargas 15% menores nesta semana. Depois dela, tudo volta ao normal.</span></div>` : '');
     // Mostra só a unidade anterior, a atual e a próxima (a trilha é infinita).
     const from = Math.max(1, curN - 1);
@@ -439,6 +444,7 @@ const views = {
         let node;
         const stars = (profile.lessonStars || {})[l.id] ?? 3;
         if (isDone) node = `<button type="button" class="node node--done" data-action="open-lesson" data-id="${l.id}" aria-label="${esc(title)}, concluído com ${stars} estrelas. Refazer">${openIcon}</button>${starsHtml(stars, 22, 'stars--node')}`;
+        else if (skipped.has(l.id) && !isCurrent) node = `<button type="button" class="node node--skipped" data-action="open-lesson" data-id="${l.id}" aria-label="${esc(title)}, pulado. Fazer agora">${openIcon}</button>`;
         else if (isCurrent) node = `<span class="start-tip ${inProg ? 'start-tip--ring' : ''}" aria-hidden="true">${inProg ? 'CONTINUAR' : 'COMEÇAR'}</span><span class="node-wrap">${inProg ? progressRing() : ''}<button type="button" class="node node--current" data-action="open-lesson" data-id="${l.id}" aria-label="${esc(title)}, começar">${l.type === 'chest' ? icon.chest(36) : l.type === 'trophy' ? icon.trophy(36) : `${muscle(wk.ico, 58)}`}</button></span>`;
         // Qualquer treino pode ser feito: a pessoa escolhe. O "da vez" só fica em destaque.
         else node = `<button type="button" class="node node--open" data-action="open-lesson" data-id="${l.id}" aria-label="${esc(title)}">${openIcon}</button>`;
@@ -447,7 +453,7 @@ const views = {
         if (showMascot) mascotPlaced = true;
         if (isCurrent) afterCurrent = true;
         const side = x < 0 ? 'path__mascot--right' : '';
-        return `<li class="path__item ${isCurrent ? 'path__item--current' : ''}" style="--x:${x}px">${showMascot ? `<span class="path__mascot ${side}">${mascot(110)}</span>` : ''}${node}<span class="node__label ${isDone ? 'node__label--done' : isCurrent ? '' : 'node__label--open'}" aria-hidden="true">${esc(label)}</span></li>`;
+        return `<li class="path__item ${isCurrent ? 'path__item--current' : ''}" style="--x:${x}px">${showMascot ? `<span class="path__mascot ${side}">${mascot(110)}</span>` : ''}${node}<span class="node__label ${isDone ? 'node__label--done' : isCurrent ? '' : 'node__label--open'}" aria-hidden="true">${esc(label)}${skipped.has(l.id) && !isDone ? ' · pulado' : ''}</span></li>`;
       }).join('');
 
       return `
@@ -474,6 +480,7 @@ const views = {
       </div>
       ${curN > 2 ? `<span class="units-done">${icon.check(14)} ${curN - 1} ${curN - 1 > 1 ? "semanas concluídas" : "semana concluída"}</span>` : ''}
       ${deloadBanner}
+      ${closeCard}
       ${shown.map(unitBlock).join('')}
       <div class="spacer"></div>
       ${bottomNav('trilha')}
@@ -1977,6 +1984,14 @@ const actions = {
     session.status[i] = 'pending';
     render();
   },
+  'close-week': () => {
+    const n = currentUnitN();
+    const ids = unitN(n).lessons.map((l) => l.id).filter((id) => !profile.completedLessons.includes(id));
+    if (!ids.length) return;
+    if (!confirm('Fechar a semana? Os treinos que faltam ficam como "pulado" e a próxima semana abre.')) return;
+    profile.skippedLessons = [...new Set([...(profile.skippedLessons || []), ...ids])];
+    data.saveProfile(profile); render(); window.scrollTo(0, 0);
+  },
   'start-deload': () => {
     profile.deload = { unit: currentUnitN() };
     profile.lastDeloadUnit = currentUnitN();
@@ -2052,6 +2067,7 @@ async function finishLesson() {
   const stars = ratingFor(doneSets, plannedSets);
   profile.lessonStars = { ...(profile.lessonStars || {}), [s.lesson.id]: Math.max(stars, (profile.lessonStars || {})[s.lesson.id] || 0) };
   if (!profile.completedLessons.includes(s.lesson.id)) profile.completedLessons.push(s.lesson.id);
+  if (profile.skippedLessons) profile.skippedLessons = profile.skippedLessons.filter((id) => id !== s.lesson.id);
   profile.xp += earned;
   profile.weeklyXp += earned;
   applyStreak();

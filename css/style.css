@@ -1147,3 +1147,10 @@ button.set__tap:active .set__check { transform: scale(.88); }
 .swap-missing__hint { margin: 0; font-size: 13px; color: var(--muted); text-align: center; }
 .plain-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .row-between { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+
+/* Treino pulado e cartão "Fechar a semana" */
+.node--skipped { background: var(--card); border: 3px dashed #b8bfc6; border-bottom-width: 3px; color: #8a929a; opacity: .85; }
+.node--skipped svg { filter: grayscale(1); }
+.close-week { display: flex; align-items: center; gap: 12px; margin: 8px 16px; padding: 12px 14px; border: 2px solid var(--green); border-radius: 16px; background: var(--card); }
+.close-week > div { display: flex; flex-direction: column; gap: 2px; flex: 1; font-size: .85rem; }
+.close-week .btn { min-height: 44px; white-space: nowrap; }

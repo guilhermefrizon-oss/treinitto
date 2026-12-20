@@ -1095,7 +1095,7 @@ button.set__tap:active .set__check { transform: scale(.88); }
 .wl__note { display: block; margin-top: 6px; padding: 6px 10px; border-left: 3px solid var(--green-d); background: var(--green-l); border-radius: 0 10px 10px 0; font-size: 13px; font-weight: 700; color: var(--ink); line-height: 1.3; }
 .ex-note { margin: 10px 0 0; padding: 8px 12px; border-left: 4px solid var(--green-d); background: var(--green-l); border-radius: 0 12px 12px 0; font-size: 15px; font-weight: 700; line-height: 1.35; }
 
-.wl__icon--ok { color: var(--green-d); }
+.wl__icon--ok { color: var(--green-d); background: #eaf6ee; border-color: var(--green); }
 
 /* Treino concluído na trilha: check grande, estrela dourada e nome em verde */
 .node--done { width: 84px; height: 84px; box-shadow: 0 0 0 6px var(--green-ring); }
@@ -1142,3 +1142,8 @@ button.set__tap:active .set__check { transform: scale(.88); }
 .media__tab[aria-selected=true] { background: var(--card); color: var(--green-d); box-shadow: 0 1px 0 rgba(0,0,0,.08); }
 .media[data-tab=video] .media__panel--foto, .media[data-tab=foto] .media__panel--video { display: none; }
 .media__panel { width: 100%; }
+
+.swap-missing { margin-top: 6px; }
+.swap-missing__hint { margin: 0; font-size: 13px; color: var(--muted); text-align: center; }
+.plain-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.row-between { display: flex; align-items: center; justify-content: space-between; gap: 10px; }

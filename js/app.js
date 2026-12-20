@@ -275,7 +275,7 @@ function newSession(lessonId, levelId) {
   const lesson = findLesson(lessonId);
   const level = levels.find((lv) => lv.id === levelId) || levels[1];
   if (!lesson) return null;
-  const items = planFor(lesson, level.id);
+  const items = planFor(lesson, level.id).map(applyUnavailable);
   const deload = isDeload(lesson.unit);
   const allSets = items.map((it) => buildSets(it, deload));
   return {
@@ -726,11 +726,53 @@ function detailSheet(i) {
 }
 
 // Folha de troca: exercícios parecidos para a mesma função.
+const swapOptions = (i) => {
+  const item = session.items[i];
+  const original = item.swappedFrom || item.id;
+  return [...new Set([original, ...(alternatives[original] || []), ...(alternatives[item.id] || [])])].filter((id) => id !== item.id);
+};
+
+// Troca o exercício i por newId, mantendo séries e (no treino da academia) a prescrição da ficha.
+function swapInto(i, newId) {
+  const old = session.items[i];
+  const original = old.swappedFrom || old.id;
+  // Recalcula faixa e descanso para o tipo do exercício novo (composto/isolado), mantendo as séries.
+  const rx = prescribe([{ id: newId, sets: old.sets, fixed: old.repMin }], profile.goal || 'massa', session.level.id)[0];
+  // Treino da academia: a prescrição é da ficha, então só troca o exercício (sem a observação do antigo).
+  const next = old.custom ? { ...old, id: newId, note: undefined } : { ...old, id: newId, repMin: rx.repMin, repMax: rx.repMax, rest: rx.rest };
+  if (next.id === original) delete next.swappedFrom; else next.swappedFrom = original;
+  session.items[i] = next;
+  session.allSets[i] = buildSets(next);
+  if (i === session.exIndex) session.sets = session.allSets[i];
+  if (session.warmup && session.warmup.index === i) session.warmup = buildWarmup(i);
+  session.swapFor = null;
+}
+
+// Exercícios que a academia não tem são trocados pela primeira alternativa disponível, em todo treino.
+function applyUnavailable(it) {
+  if (!profile.unavailable?.[it.id]) return it;
+  const alt = (alternatives[it.id] || []).find((a) => exercises[a] && !profile.unavailable[a]);
+  if (!alt) return it;
+  const rx = prescribe([{ id: alt, sets: it.sets, fixed: it.repMin }], profile.goal || 'massa', 'normal')[0];
+  const next = it.custom ? { ...it, id: alt, note: undefined } : { ...it, id: alt, repMin: rx.repMin, repMax: rx.repMax, rest: rx.rest };
+  next.swappedFrom = it.id;
+  return next;
+}
+
+function ensureStarted() {
+  if (!session.started) { session.startedAt = Date.now(); session.started = true; }
+}
+
+function markDone(i) {
+  session.allSets[i].forEach((st) => { if (!st.done) { st.done = true; session.xp += rules.xpPerSet; } });
+  session.status[i] = 'done';
+}
+
 function swapSheet(i) {
   const item = session.items[i];
   const ex = exercises[item.id];
   const original = item.swappedFrom || item.id;
-  const options = [...new Set([original, ...(alternatives[original] || []), ...(alternatives[item.id] || [])])].filter((id) => id !== item.id);
+  const options = swapOptions(i).filter((id) => !profile.unavailable?.[id]);
   const cards = options.map((id) => {
     const alt = exercises[id];
     const load = profile.loads[id] ?? alt.startLoad;
@@ -752,6 +794,8 @@ function swapSheet(i) {
       <button type="button" class="icon-btn" data-action="close-swap" aria-label="Fechar">${icon.close(24)}</button>
     </div>
     <ul class="levels">${cards}</ul>
+    <button type="button" class="btn btn--ghost swap-missing" data-action="mark-unavailable">Esse aparelho não tem na minha academia</button>
+    <p class="swap-missing__hint">O app troca agora e passa a usar a alternativa nos próximos treinos. Dá pra desfazer em Perfil → Ajustes.</p>
   </div>`;
 }
 
@@ -835,9 +879,9 @@ function workoutList() {
       const swapBtn = canSwapBtn ? `<button type="button" class="wl__icon" data-action="open-swap" data-i="${i}" aria-label="Trocar ${esc(ex.name)} por outro" title="Trocar">${icon.swap(20)}</button>` : '';
       const laterBtn = isCurrent && i < s.items.length - 1 ? `<button type="button" class="wl__icon" data-action="move-later" data-i="${i}" aria-label="Deixar ${esc(ex.name)} para depois" title="Deixar pra depois">${icon.pause(20)}</button>` : '';
       const playBtn = isCurrent ? '' : `<button type="button" class="wl__icon wl__icon--go" data-action="go-exercise" data-i="${i}" aria-label="${s.started ? 'Fazer' : 'Começar por'} ${esc(ex.name)} agora" title="Fazer agora">${icon.playLine(20)}</button>`;
-      const checkBtn = s.started ? `<button type="button" class="wl__icon wl__icon--ok" data-action="mark-ex-done" data-i="${i}" aria-label="Marcar ${esc(ex.name)} como feito" title="Já fiz">${icon.check(20)}</button>` : '';
+      const checkBtn = `<button type="button" class="wl__icon wl__icon--ok" data-action="mark-ex-done" data-i="${i}" aria-label="Já fiz ${esc(ex.name)}: marcar como feito" title="Já fiz">${icon.check(22)}</button>`;
       actionsHtml = swapBtn + laterBtn + checkBtn + playBtn;
-    } else if (state === 'done' && s.started) {
+    } else if (state === 'done') {
       actionsHtml = `<button type="button" class="wl__icon" data-action="undo-ex-done" data-i="${i}" aria-label="Desfazer ${esc(ex.name)}" title="Desfazer">${icon.undo(20)}</button>`;
     }
     const canSwap = state === 'pending' && (alternatives[item.id] || []).length && !doneSets;
@@ -855,10 +899,12 @@ function workoutList() {
 
   let footer;
   if (!s.started) {
-    footer = `<button type="button" class="btn btn--primary" data-action="start-workout" ${pending ? '' : 'disabled'}>${pending ? `${icon.playLine(22)} Começar` : 'Inclua 1 exercício'}</button>`;
+    footer = `<button type="button" class="btn btn--primary" data-action="start-workout" ${pending ? '' : 'disabled'}>${pending ? `${icon.playLine(22)} Começar` : 'Inclua 1 exercício'}</button>
+      ${pending ? `<button type="button" class="btn btn--ghost" data-action="mark-all-done">${icon.check(20)} Já fiz o treino todo</button>` : ''}`;
   } else {
     const canGoOn = (s.status[s.exIndex] === 'pending' && !allSetsDone(s.exIndex)) || nextPending(s.exIndex) !== -1;
     footer = `${canGoOn ? `<button type="button" class="btn btn--primary" data-action="back-to-workout">${icon.playLine(22)} Continuar</button>` : ''}
+      ${pending ? `<button type="button" class="btn btn--ghost" data-action="mark-all-done">${icon.check(20)} Já fiz o treino todo</button>` : ''}
       ${anySetDone() ? `<button type="button" class="btn ${canGoOn ? 'btn--ghost' : 'btn--primary'}" data-action="finish-now">${icon.flag(20)} ${canGoOn ? 'Finalizar agora' : 'Finalizar treino'}</button>` : ''}
       <button type="button" class="btn btn--ghost btn--danger" data-action="quit">${icon.close(18)} Descartar</button>`;
   }
@@ -881,7 +927,7 @@ function workoutList() {
     </div>
     ${!s.started ? `<div class="warm-hint" aria-label="Aqueça 5 minutos na bike ou esteira">🚴 <b>5′</b> <span>aquecimento</span></div>` : ''}
     ${s.deload ? `<p class="notice notice--deload" role="status">${icon.weight(18)} <b>Semana leve:</b> cargas com 15% a menos para recuperar. Suas cargas normais voltam na próxima semana.</p>` : ''}
-    ${pending ? `<p class="wl__hint">Arraste o exercício: <b>→ pular</b> · <b>← trocar</b></p>` : ''}
+    ${pending ? `<p class="wl__hint">Toque no <b>✓</b> se você já fez o exercício · Arraste: <b>→ pular</b> · <b>← trocar</b></p>` : ''}
     <ol class="wl">${rows}</ol>
     <div class="spacer"></div>
     ${footer}
@@ -1205,6 +1251,7 @@ function ajustesBody() {
           <button type="button" class="pill-btn" data-action="add-weight">${icon.plus(16)} Registrar</button>
         </div>
         ${lastW ? `<small>Último: <b>${fmtNum(lastW.kg)} kg</b> em ${fmtDate(lastW.date)}${firstW && weights.length > 1 ? ` · ${lastW.kg - firstW.kg > 0 ? '+' : ''}${fmtNum(Math.round((lastW.kg - firstW.kg) * 10) / 10)} kg desde ${fmtDate(firstW.date)}` : ''}</small>${weightChart(weights)}` : '<small>Registre de vez em quando para ver a evolução.</small>'}</div>
+    ${Object.keys(profile.unavailable || {}).length ? `<div class="field"><span>Não tem na minha academia</span><ul class="plain-list">${Object.keys(profile.unavailable).map((id) => `<li class="row-between"><span>${esc(exercises[id]?.name || id)}</span><button type="button" class="pill-btn" data-action="unmark-unavailable" data-id="${id}">Voltar</button></li>`).join('')}</ul><small>Esses exercícios são trocados pela alternativa em todo treino.</small></div>` : ''}
       <small class="muted" style="text-align:center">Ícones de músculo: game-icons.net (CC BY 3.0) · Fotos dos exercícios: free-exercise-db (domínio público)</small>
     </div>`;
 }
@@ -1842,21 +1889,22 @@ const actions = {
   },
   'open-swap': (el) => { session.swapFor = Number(el.dataset.i); render(); },
   'close-swap': () => { session.swapFor = null; render(); },
-  'do-swap': (el) => {
+  'do-swap': (el) => { swapInto(session.swapFor, el.dataset.id); render(); },
+  // "Esse aparelho não tem na minha academia": marca e já troca pela primeira alternativa que existe.
+  'mark-unavailable': () => {
     const i = session.swapFor;
-    const old = session.items[i];
-    const original = old.swappedFrom || old.id;
-    // Recalcula faixa e descanso para o tipo do exercício novo (composto/isolado), mantendo as séries.
-    const rx = prescribe([{ id: el.dataset.id, sets: old.sets, fixed: old.repMin }], profile.goal || 'massa', session.level.id)[0];
-    // Treino da academia: a prescrição é da ficha, então só troca o exercício (sem a observação do antigo).
-    const next = old.custom ? { ...old, id: el.dataset.id, note: undefined } : { ...old, id: el.dataset.id, repMin: rx.repMin, repMax: rx.repMax, rest: rx.rest };
-    if (next.id === original) delete next.swappedFrom; else next.swappedFrom = original;
-    session.items[i] = next;
-    session.allSets[i] = buildSets(next);
-    if (i === session.exIndex) session.sets = session.allSets[i];
-    if (session.warmup && session.warmup.index === i) session.warmup = buildWarmup(i);
-    session.swapFor = null;
+    const id = session.items[i].id;
+    profile.unavailable = { ...(profile.unavailable || {}), [id]: true };
+    data.saveProfile(profile);
+    const target = swapOptions(i).find((o) => !profile.unavailable[o]);
+    if (target) swapInto(i, target); else session.swapFor = null;
     render();
+  },
+  'unmark-unavailable': (el) => {
+    const u = { ...(profile.unavailable || {}) };
+    delete u[el.dataset.id];
+    profile.unavailable = u;
+    data.saveProfile(profile); render();
   },
 
   'start-workout': () => {
@@ -1906,10 +1954,17 @@ const actions = {
     render();
   },
   // Check rápido na lista: marca o exercício como feito, sem cronômetro de descanso.
+  // Marca todos os exercícios pendentes como feitos (sem cronômetro).
+  'mark-all-done': () => {
+    if (!confirm('Marcar todos os exercícios pendentes como feitos?')) return;
+    session.items.forEach((_, i) => { if (session.status[i] === 'pending') markDone(i); });
+    ensureStarted();
+    render();
+  },
   'mark-ex-done': (el) => {
     const i = Number(el.dataset.i);
-    session.allSets[i].forEach((st) => { if (!st.done) { st.done = true; session.xp += rules.xpPerSet; } });
-    session.status[i] = 'done';
+    ensureStarted();
+    markDone(i);
     if (i === session.exIndex) stopRest();
     if (navigator.vibrate) navigator.vibrate(30);
     render();

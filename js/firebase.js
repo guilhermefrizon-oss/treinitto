@@ -94,3 +94,7 @@ export async function getLeague(leagueId) {
   const snap = await getDocs(q);
   return snap.docs.map((d) => ({ id: d.id, ...d.data(), me: current ? d.id === current.uid : false }));
 }
+
+export async function deleteWorkout(key) {
+  await deleteDoc(ref('logs', safeKey(key)));
+}

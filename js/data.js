@@ -72,8 +72,27 @@ function later(key, ms, fn) {
     delete timers[key];
     cloudState = 'pending';
     try { await fn(); cloudState = Object.keys(timers).length ? 'pending' : 'synced'; lastSyncAt = Date.now(); }
-    catch (err) { console.warn('[Treinitto] Não consegui sincronizar agora.', err); cloudState = 'error'; }
+    catch (err) { console.warn('[Treinitto] Não consegui sincronizar agora.', err); cloudState = 'error'; retrySoon(); }
   }, ms);
+}
+// Sem sinal? Tenta de novo sozinho (a cada 30 s, até 20 vezes) e quando o aparelho volta a ficar online.
+let retryTimer = null; let retryCount = 0;
+function retrySoon() {
+  if (retryTimer || retryCount >= 20) return;
+  retryTimer = setTimeout(async () => {
+    retryTimer = null; retryCount += 1;
+    if (!canCloud() || (typeof navigator !== 'undefined' && navigator.onLine === false)) { retrySoon(); return; }
+    const r = await syncDown();
+    if (r.error) retrySoon(); else { retryCount = 0; window.dispatchEvent(new CustomEvent('treinitto-synced', { detail: r })); }
+  }, 30000);
+}
+if (typeof window !== 'undefined') {
+  window.addEventListener('online', async () => {
+    if (!canCloud()) return;
+    retryCount = 0;
+    const r = await syncDown();
+    if (r.error) retrySoon(); else window.dispatchEvent(new CustomEvent('treinitto-synced', { detail: r }));
+  });
 }
 const canCloud = () => Boolean(fb && fb.user());
 
@@ -97,7 +116,7 @@ export async function flush() {
     if (keys.includes('profile')) await pushProfile();
     if (keys.includes('session')) { const sn = readLocal(SESSION_KEY); if (sn) await fb.saveSession(sn); }
     if (keys.length) { cloudState = 'synced'; lastSyncAt = Date.now(); }
-  } catch (err) { cloudState = 'error'; console.warn(err); }
+  } catch (err) { cloudState = 'error'; console.warn(err); retrySoon(); }
 }
 
 // Junta o que está no aparelho com o que está na nuvem. Devolve { changed } se o aparelho recebeu dados novos.
@@ -142,6 +161,7 @@ export async function syncDown() {
   } catch (err) {
     console.warn('[Treinitto] Sincronização falhou.', err);
     cloudState = 'error';
+    retrySoon();
     return { changed, error: err };
   }
   return { changed };
@@ -184,7 +204,7 @@ export async function logWorkout(entry) {
   } catch { /* modo privado */ }
   if (canCloud()) {
     cloudState = 'pending';
-    try { await fb.logWorkout(entry, entryKey(entry)); cloudState = 'synced'; lastSyncAt = Date.now(); } catch (err) { cloudState = 'error'; console.warn(err); }
+    try { await fb.logWorkout(entry, entryKey(entry)); cloudState = 'synced'; lastSyncAt = Date.now(); } catch (err) { cloudState = 'error'; console.warn(err); retrySoon(); }
   }
 }
 
@@ -246,4 +266,14 @@ export async function getLeague(profile) {
   }
   return [...MOCK_RIVALS, { name: profile.name, weeklyXp: profile.weeklyXp, me: true }]
     .sort((a, b) => b.weeklyXp - a.weeklyXp);
+}
+
+// Apaga um treino do histórico (no aparelho e na nuvem).
+export async function deleteWorkout(entry) {
+  const k = entryKey(entry);
+  try {
+    const list = (JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]')).filter((e) => entryKey(e) !== k);
+    localStorage.setItem(HISTORY_KEY, JSON.stringify(list));
+  } catch { /* modo privado */ }
+  if (canCloud() && fb.deleteWorkout) { try { await fb.deleteWorkout(k); } catch (err) { console.warn(err); } }
 }

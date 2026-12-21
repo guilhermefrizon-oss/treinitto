@@ -1154,3 +1154,14 @@ button.set__tap:active .set__check { transform: scale(.88); }
 .close-week { display: flex; align-items: center; gap: 12px; margin: 8px 16px; padding: 12px 14px; border: 2px solid var(--green); border-radius: 16px; background: var(--card); }
 .close-week > div { display: flex; flex-direction: column; gap: 2px; flex: 1; font-size: .85rem; }
 .close-week .btn { min-height: 44px; white-space: nowrap; }
+
+/* Modo escuro */
+:root[data-theme="dark"] {
+  --bg: #1A1714; --card: #26221E; --ink: #F3ECE4; --muted: #B3A99E; --line: #3A342E;
+  --green: #2DB868; --green-d: #3CCB7A; --green-dd: #8EE3B2; --green-l: #1F3328; --green-ring: #2A4A38;
+  --red-l: #4A2A25; --blue-l: #1F2E3D; --blue-text: #8CC4F2; --gold-text: #F2C75A; --orange-text: #F2A262;
+  --locked: #33302B; --locked-d: #45403A; --locked-icon: #9C9288;
+  color-scheme: dark;
+}
+:root[data-theme="dark"] body { background: var(--bg); color: var(--ink); }
+.help-list { display: flex; flex-direction: column; gap: 10px; margin: 8px 0 16px; font-size: .95rem; }

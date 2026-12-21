@@ -598,7 +598,7 @@ const views = {
       </div>` : ''}
       ${lastResult.loads.length ? `<div class="done__loads">
         <h2 class="section-title">Cargas do próximo treino</h2>
-        <ul>${lastResult.loads.map((l) => `<li><span>${esc(l.name)}</span><span>${fmtLoad(l.load, l.ex)}${l.up ? ' ↑' : l.down ? ' ↓' : ''}</span></li>`).join('')}</ul>
+        <ul>${lastResult.loads.map((l) => `<li><span>${esc(l.name)}</span><span>${fmtLoad(l.load, l.ex)}${l.up ? ' ↑' : l.down ? ' ↓' : ''}${l.pr ? ' 🏅 recorde!' : ''}</span></li>`).join('')}</ul>
       </div>` : ''}
       <div class="spacer"></div>
       <a class="btn btn--primary" href="#/trilha">Continuar ${icon.arrow(22)}</a>
@@ -942,6 +942,26 @@ function workoutList() {
 }
 
 // Folha que abre ao tocar num círculo: escolha entre Leve, Normal e Puxado.
+let helpOpen = false;
+function helpSheet() {
+  return `<div class="sheet-backdrop" data-action="close-help"></div>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="help-title" tabindex="-1">
+    <div class="sheet__head"><h2 class="display sheet__title" id="help-title">Como usar</h2>
+      <button type="button" class="icon-btn" data-action="close-help" aria-label="Fechar">${icon.close(24)}</button></div>
+    <ul class="plain-list help-list">
+      <li><b>Trilha:</b> toque no treino e escolha o nível. Pode fazer fora de ordem.</li>
+      <li><b>✓ na lista:</b> já fez o exercício? Toque no ✓, sem precisar começar.</li>
+      <li><b>Arrastar para a direita:</b> pula o exercício. <b>Para a esquerda:</b> troca por um parecido.</li>
+      <li><b>Descansar:</b> o cronômetro só começa quando você toca no botão de descanso.</li>
+      <li><b>Fechar a semana:</b> não vai fazer todos os treinos? Feche a semana e a próxima abre.</li>
+      <li><b>Não tem na academia?</b> Na troca, toque em "Não tem na minha academia".</li>
+      <li><b>Recordes e gráficos:</b> na aba Treinos.</li>
+      <li><b>Nuvem:</b> entre na sua conta em Perfil → Ajustes para não perder nada e usar em outro aparelho.</li>
+    </ul>
+    <button type="button" class="btn btn--primary" data-action="close-help">Entendi</button>
+  </div>`;
+}
+
 function levelSheet(lessonId) {
   const lesson = findLesson(lessonId);
   if (!lesson) return '';
@@ -974,6 +994,69 @@ function levelSheet(lessonId) {
 }
 
 // Tela Treinos: próximo treino, resumo da semana, histórico e evolução das cargas.
+
+// ---------- Recordes ----------
+const maxLoadOf = (r) => Math.max(0, ...(r.sets || []).map((x) => x.load || 0));
+// Série de cargas máximas por treino (do mais antigo ao mais novo), por exercício com carga.
+function loadSeries(list) {
+  const out = {};
+  [...list].reverse().forEach((w) => (w.results || []).forEach((r) => {
+    const ex = exercises[r.exerciseId];
+    if (!ex?.increment || !r.sets?.length) return;
+    const m = maxLoadOf(r);
+    if (m > 0) (out[r.exerciseId] = out[r.exerciseId] || []).push({ date: w.date, load: m });
+  }));
+  return out;
+}
+function isNewRecord(result, prev) {
+  const ex = exercises[result.exerciseId];
+  if (!ex?.increment || !result.sets?.length) return false;
+  const before = (loadSeries(prev)[result.exerciseId] || []).map((x) => x.load);
+  return before.length > 0 && maxLoadOf(result) > Math.max(...before);
+}
+function lineChart(pts, label) {
+  if (pts.length < 2) return '<small class="muted">Faça mais um treino para ver o gráfico.</small>';
+  const w = 300, h = 80, pad = 8;
+  const ys = pts.map((p) => p.load);
+  const min = Math.min(...ys), max = Math.max(...ys), span = max - min || 1;
+  const xy = pts.map((p, i) => [pad + (i * (w - pad * 2)) / (pts.length - 1), h - pad - ((p.load - min) / span) * (h - pad * 2)]);
+  const d = xy.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`).join(' ');
+  const best = ys.indexOf(max);
+  return `<svg class="weight-chart" viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(label)}: de ${fmtNum(ys[0])} para ${fmtNum(ys[ys.length - 1])} kg, recorde ${fmtNum(max)} kg">
+    <path d="${d}" fill="none" stroke="var(--green-d)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    ${xy.map(([x, y], i) => `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${i === best ? 5 : 3.5}" fill="${i === best ? 'var(--gold)' : 'var(--green-d)'}"/>`).join('')}
+  </svg>`;
+}
+function recordsBlock(list) {
+  const series = loadSeries(list);
+  const ids = Object.keys(series).sort((a, b) => (exercises[a].name).localeCompare(exercises[b].name, 'pt-BR'));
+  if (!ids.length) return '';
+  return `<h2 class="section-title">🏅 Recordes</h2>
+  <ul class="hist-list">${ids.map((id) => {
+    const pts = series[id]; const ex = exercises[id];
+    const best = pts.reduce((m, x) => (x.load > m.load ? x : m), pts[0]);
+    return `<li><details class="hist"><summary><span class="hist__text"><span class="hist__title">${esc(ex.name)}</span><span class="tags" style="margin-top:4px"><span class="tag">🏅 ${fmtLoad(best.load, ex)}</span><span class="tag">${fmtDate(best.date)}</span></span></span><span class="hist__chev" aria-hidden="true">${icon.back(18)}</span></summary><div style="padding:8px 4px">${lineChart(pts, ex.name)}</div></details></li>`;
+  }).join('')}</ul>`;
+}
+// Resumo: esta semana x semana passada.
+function weeklySummary(list) {
+  const ws = weekStart();
+  const pd = new Date(`${ws}T12:00:00`); pd.setDate(pd.getDate() - 7);
+  const prevStart = pd.toLocaleDateString('sv-SE');
+  const vol = (w) => (w.results || []).reduce((t, r) => { const ex = exercises[r.exerciseId]; return t + (r.sets || []).reduce((a, x) => a + x.load * (ex?.unit ? 0 : x.reps) * (ex?.perSide ? 2 : 1), 0); }, 0);
+  const cur = list.filter((w) => w.date >= ws);
+  const prev = list.filter((w) => w.date >= prevStart && w.date < ws);
+  if (!cur.length && !prev.length) return '';
+  const sum = (a, f) => a.reduce((t, w) => t + f(w), 0);
+  const row = (label, c, p, fmt) => `<li><span>${label}</span><span class="evo__val"><b>${fmt(c)}</b>${p ? `<em>${c >= p ? '+' : ''}${fmt(c - p)}</em>` : ''} <small class="muted">antes: ${fmt(p)}</small></span></li>`;
+  return `<h2 class="section-title">${icon.calendar(18)} Resumo da semana</h2>
+  <ul class="evo">
+    ${row('Treinos', cur.length, prev.length, (n) => String(n))}
+    ${row('Volume (kg)', Math.round(sum(cur, vol)), Math.round(sum(prev, vol)), (n) => fmtNum(n))}
+    ${row('Minutos', sum(cur, (w) => w.minutes || 0), sum(prev, (w) => w.minutes || 0), (n) => fmtNum(n))}
+  </ul>`;
+}
+
 function treinosView() {
   const list = history || [];
   const ws = weekStart();
@@ -1020,6 +1103,7 @@ function treinosView() {
         <span class="hist__chev" aria-hidden="true">${icon.back(18)}</span>
       </summary>
       <ul class="hist__ex">${exRows || '<li><span>Sem séries registradas</span></li>'}</ul>
+      <button type="button" class="pill-btn" data-action="delete-workout" data-at="${w.at || ''}" data-i="${list.indexOf(w)}" style="margin:8px 0 4px">Apagar este treino</button>
     </details></li>`;
   }).join('');
 
@@ -1044,6 +1128,9 @@ function treinosView() {
       <span><span class="eyebrow">PRÓXIMO TREINO</span><span class="next-card__title">${esc(lessonTitle(next))}</span></span>
       <span class="next-card__go">${icon.arrow(20)}</span>
     </a>` : ''}
+
+    ${weeklySummary(list)}
+    ${recordsBlock(list)}
 
     <h2 class="section-title">${icon.history(18)} Histórico</h2>
     ${history === null ? '<p class="muted">Carregando…</p>'
@@ -1258,6 +1345,15 @@ function ajustesBody() {
           <button type="button" class="pill-btn" data-action="add-weight">${icon.plus(16)} Registrar</button>
         </div>
         ${lastW ? `<small>Último: <b>${fmtNum(lastW.kg)} kg</b> em ${fmtDate(lastW.date)}${firstW && weights.length > 1 ? ` · ${lastW.kg - firstW.kg > 0 ? '+' : ''}${fmtNum(Math.round((lastW.kg - firstW.kg) * 10) / 10)} kg desde ${fmtDate(firstW.date)}` : ''}</small>${weightChart(weights)}` : '<small>Registre de vez em quando para ver a evolução.</small>'}</div>
+      <div class="field"><span id="pf-tema">Aparência</span>
+        <div class="seg" role="radiogroup" aria-labelledby="pf-tema">
+          ${[['auto', 'Automático'], ['light', 'Claro'], ['dark', 'Escuro']].map(([id, n]) => `<button type="button" role="radio" aria-checked="${(profile.theme || 'auto') === id}" data-action="set-theme" data-id="${id}">${n}</button>`).join('')}
+        </div>
+        <button type="button" class="pill-btn" role="switch" aria-checked="${!!profile.bigText}" data-action="toggle-bigtext" style="align-self:flex-start">Letras maiores: ${profile.bigText ? 'ligado' : 'desligado'}</button></div>
+      <div class="field"><span>Ajuda e lembretes</span>
+        <div class="acct__row"><button type="button" class="pill-btn" data-action="open-help">Como usar o app</button>
+        <button type="button" class="pill-btn" data-action="export-ics">${icon.calendar(16)} Lembrete no calendário</button></div>
+        <small>O lembrete é um arquivo para abrir no Calendário do iPhone. Ele avisa 30 min antes, nos seus dias de treino.</small></div>
     ${Object.keys(profile.unavailable || {}).length ? `<div class="field"><span>Não tem na minha academia</span><ul class="plain-list">${Object.keys(profile.unavailable).map((id) => `<li class="row-between"><span>${esc(exercises[id]?.name || id)}</span><button type="button" class="pill-btn" data-action="unmark-unavailable" data-id="${id}">Voltar</button></li>`).join('')}</ul><small>Esses exercícios são trocados pela alternativa em todo treino.</small></div>` : ''}
       <small class="muted" style="text-align:center">Ícones de músculo: game-icons.net (CC BY 3.0) · Fotos dos exercícios: free-exercise-db (domínio público)</small>
     </div>`;
@@ -1498,6 +1594,33 @@ function celebrateExercise() {
   setTimeout(() => el.remove(), 2700);
 }
 
+function applyTheme() {
+  const t = profile.theme || 'auto';
+  const dark = t === 'dark' || (t === 'auto' && window.matchMedia?.('(prefers-color-scheme: dark)').matches);
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  document.documentElement.style.fontSize = profile.bigText ? '112.5%' : '';
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', dark ? '#1A1714' : '#FFF8EE');
+}
+// Lembrete no calendário: um evento semanal em cada dia de treino (arquivo .ics).
+function downloadIcs() {
+  const days = trainingDays();
+  const code = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
+  const time = (prompt('Que horas você costuma treinar? (HH:MM)', '18:00') || '').trim();
+  const m = /^(\d{1,2}):?(\d{2})$/.exec(time);
+  if (!m) return;
+  const hh = m[1].padStart(2, '0'), mm = m[2];
+  const evs = days.map((d) => {
+    const dt = new Date(); const diff = (d - dt.getDay() + 7) % 7; dt.setDate(dt.getDate() + diff);
+    const ymd = dt.toLocaleDateString('sv-SE').replace(/-/g, '');
+    return ['BEGIN:VEVENT', `UID:treinitto-${d}@treinitto`, `DTSTAMP:${ymd}T000000`, `DTSTART:${ymd}T${hh}${mm}00`, 'DURATION:PT1H', `RRULE:FREQ=WEEKLY;BYDAY=${code[d]}`, 'SUMMARY:Treino (Treinitto)', 'BEGIN:VALARM', 'TRIGGER:-PT30M', 'ACTION:DISPLAY', 'DESCRIPTION:Hora do treino', 'END:VALARM', 'END:VEVENT'].join('\r\n');
+  });
+  const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Treinitto//PT', ...evs, 'END:VCALENDAR'].join('\r\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' }));
+  a.download = 'treinitto-lembretes.ics';
+  document.body.appendChild(a); a.click(); a.remove();
+}
+
 // Foto do treino em andamento (só dados, sem funções) para salvar no aparelho.
 function persistSession() {
   if (!session) return;
@@ -1538,7 +1661,7 @@ async function keepAwake(on) {
 function render() {
   const { name } = parseRoute();
   if (needsLogin() && name !== 'entrar') { go('entrar'); return; }
-  $app.innerHTML = (views[name] || views.trilha)();
+  $app.innerHTML = (views[name] || views.trilha)() + (helpOpen ? helpSheet() : '');
   if (session) session.popSet = null;       // animação da série roda uma vez só
   persistSession();
   keepAwake(Boolean(session?.started) && name === 'treino');
@@ -1803,6 +1926,18 @@ const actions = {
     picker = el.dataset.id; render();
   },
   'close-picker': () => { picker = null; render(); },
+  'open-help': () => { helpOpen = true; render(); },
+  'close-help': () => { helpOpen = false; if (!profile.seenHelp) { profile.seenHelp = true; data.saveProfile(profile); } render(); },
+  'delete-workout': async (el) => {
+    const w = (history || [])[Number(el.dataset.i)];
+    if (!w || !confirm('Apagar este treino do histórico? Isso não desfaz XP nem cargas já aplicadas.')) return;
+    await data.deleteWorkout(w);
+    history = await data.getWorkouts();
+    render();
+  },
+  'set-theme': (el) => { profile.theme = el.dataset.id; applyTheme(); data.saveProfile(profile); render(); },
+  'toggle-bigtext': () => { profile.bigText = !profile.bigText; applyTheme(); data.saveProfile(profile); render(); },
+  'export-ics': () => downloadIcs(),
 
   load: (el) => {
     const exId = session.items[session.exIndex].id;
@@ -2080,7 +2215,7 @@ async function finishLesson() {
     streak: profile.streak,
     loads: s.results
       .filter((r) => exercises[r.exerciseId].increment)
-      .map((r) => ({ name: exercises[r.exerciseId].name, load: r.nextLoad, up: r.up, down: r.down, ex: exercises[r.exerciseId] }))
+      .map((r) => ({ name: exercises[r.exerciseId].name, load: r.nextLoad, up: r.up, down: r.down, ex: exercises[r.exerciseId], pr: isNewRecord(r, prevHistory) }))
   };
 
   session = null;
@@ -2191,6 +2326,7 @@ $app.addEventListener('change', async (e) => {
 
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && picker) actions['close-picker']();
+  else if (e.key === 'Escape' && helpOpen) actions['close-help']();
   else if (e.key === 'Escape' && session?.detailFor != null) actions['close-detail']();
   else if (e.key === 'Escape' && session?.swapFor !== null && session?.swapFor !== undefined) actions['close-swap']();
 });
@@ -2210,6 +2346,15 @@ async function boot() {
   }
   const hadSplits = Boolean(profile.splits?.length);
   if (ensureSplit() || !hadSplits) data.saveProfile(profile);
+  applyTheme();
+  window.matchMedia?.('(prefers-color-scheme: dark)').addEventListener?.('change', applyTheme);
+  if (profile.goal && !profile.seenHelp) helpOpen = true;
+  window.addEventListener('treinitto-synced', async (e) => {
+    if (!e.detail?.changed) return;
+    const onWorkout = parseRoute().name === 'treino';
+    await adoptCloud();
+    if (!onWorkout) onRoute();
+  });
   restoreSession();
   window.addEventListener('hashchange', onRoute);
   // Ao abrir o app, sempre começa na trilha (treino em andamento aparece com "Continuar").

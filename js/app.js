@@ -943,6 +943,8 @@ function workoutList() {
 
 // Folha que abre ao tocar num círculo: escolha entre Leve, Normal e Puxado.
 let helpOpen = false;
+let lastOpener = null;       // botão que abriu a janela: o foco volta para ele ao fechar
+let sheetWasOpen = false;
 function helpSheet() {
   return `<div class="sheet-backdrop" data-action="close-help"></div>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="help-title" tabindex="-1">
@@ -1666,7 +1668,12 @@ function render() {
   persistSession();
   keepAwake(Boolean(session?.started) && name === 'treino');
   const sheet = $app.querySelector('.sheet');
-  if (sheet) sheet.focus({ preventScroll: true });
+  if (sheet) { if (!sheetWasOpen) sheet.focus({ preventScroll: true }); }
+  else if (sheetWasOpen && lastOpener) {
+    const q = `[data-action="${lastOpener.a}"]${lastOpener.id ? `[data-id="${lastOpener.id}"]` : ''}${lastOpener.i ? `[data-i="${lastOpener.i}"]` : ''}`;
+    try { $app.querySelector(q)?.focus({ preventScroll: true }); } catch { /* seletor inválido */ }
+  }
+  sheetWasOpen = Boolean(sheet);
 }
 
 async function onRoute() {
@@ -2292,6 +2299,7 @@ $app.addEventListener('click', (e) => {
 
 $app.addEventListener('click', (e) => {
   const el = e.target.closest('[data-action]');
+  if (el && !/^(close-|do-|mark-|undo-)/.test(el.dataset.action)) lastOpener = { a: el.dataset.action, id: el.dataset.id, i: el.dataset.i };
   if (!el || !actions[el.dataset.action]) return;
   actions[el.dataset.action](el);
 });
@@ -2325,6 +2333,19 @@ $app.addEventListener('change', async (e) => {
 });
 
 document.addEventListener('keydown', (e) => {
+  // Janela aberta: o Tab fica preso dentro dela (como nos diálogos do Radix).
+  if (e.key === 'Tab') {
+    const sh = $app.querySelector('.sheet');
+    if (sh) {
+      const f = [...sh.querySelectorAll('a[href],button:not([disabled]),input,select,textarea,[tabindex]:not([tabindex="-1"])')].filter((x) => x.offsetParent !== null);
+      if (f.length) {
+        const first = f[0], last = f[f.length - 1];
+        if (!sh.contains(document.activeElement)) { e.preventDefault(); first.focus(); }
+        else if (e.shiftKey && (document.activeElement === first || document.activeElement === sh)) { e.preventDefault(); last.focus(); }
+        else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+      }
+    }
+  }
   if (e.key === 'Escape' && picker) actions['close-picker']();
   else if (e.key === 'Escape' && helpOpen) actions['close-help']();
   else if (e.key === 'Escape' && session?.detailFor != null) actions['close-detail']();

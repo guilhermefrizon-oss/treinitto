@@ -898,8 +898,9 @@ function workoutList() {
       <span class="wl__bg wl__bg--swap" aria-hidden="true">${icon.swap(20)} Trocar</span>
       <div class="wl__item wl__item--${state} ${isCurrent ? 'wl__item--current' : ''}">
       <span class="wl__num">${state === 'done' ? icon.check(16) : i + 1}</span>
-      <button type="button" class="wl__text" data-action="open-detail" data-i="${i}" aria-label="Ver detalhes de ${esc(ex.name)}"><span class="wl__name">${esc(ex.name)}</span><span class="wl__meta">${meta}</span>${item.note ? `<span class="wl__note">${esc(item.note)}</span>` : ''}${item.swappedFrom ? `<span class="wl__last">${icon.swap(13)} ${esc(exercises[item.swappedFrom].name)}</span>` : ''}${badge}</button>
+      <button type="button" class="wl__text" data-action="open-detail" data-i="${i}" aria-label="Ver detalhes de ${esc(ex.name)}"><span class="wl__name">${esc(ex.name)}</span><span class="wl__meta">${meta}</span>${item.swappedFrom ? `<span class="wl__last">${icon.swap(13)} ${esc(exercises[item.swappedFrom].name)}</span>` : ''}${badge}</button>
       <span class="wl__actions">${actionsHtml}</span>
+      ${item.note ? `<span class="wl__note">${esc(item.note)}</span>` : ''}
       </div>
     </li>`;
   }).join('');
@@ -1270,8 +1271,8 @@ function shopView() {
 
   return `<section class="screen screen--nav shop">
     <div class="topbar">
-      <a class="icon-btn" href="${back}" aria-label="Voltar">${icon.back(24)}</a>
-      <span class="topbar__title">🎨 Personalizar</span>
+      <a class="icon-btn" href="#/perfil" aria-label="Voltar">${icon.back(24)}</a>
+      <h1 class="topbar__title">🎨 Personalizar</h1>
       <span class="coins-pill coins-pill--inline" aria-label="${coins} moedas">🪙 ${fmtNum(coins)}</span>
     </div>
     <div class="shop-stage ${prev ? 'shop-stage--try' : ''}">${avatarSvg(shown, 230, { className: 'mascot shop-stage__img' })}</div>
@@ -1289,7 +1290,7 @@ function perfilSub(route, title, body, back = '#/perfil') {
   return `<section class="screen screen--nav">
     <div class="topbar">
       <a class="icon-btn" href="#/perfil" aria-label="Voltar ao perfil">${icon.back(24)}</a>
-      <span class="topbar__title">${title}</span>
+      <h1 class="topbar__title">${title}</h1>
       <span style="width:44px"></span>
     </div>
     ${body}
@@ -1348,12 +1349,12 @@ function ajustesBody() {
         </div>
         ${lastW ? `<small>Último: <b>${fmtNum(lastW.kg)} kg</b> em ${fmtDate(lastW.date)}${firstW && weights.length > 1 ? ` · ${lastW.kg - firstW.kg > 0 ? '+' : ''}${fmtNum(Math.round((lastW.kg - firstW.kg) * 10) / 10)} kg desde ${fmtDate(firstW.date)}` : ''}</small>${weightChart(weights)}` : '<small>Registre de vez em quando para ver a evolução.</small>'}</div>
       <div class="field"><span id="pf-tema">Aparência</span>
-        <div class="seg" role="radiogroup" aria-labelledby="pf-tema">
+        <div class="seg seg--3" role="radiogroup" aria-labelledby="pf-tema">
           ${[['auto', 'Automático'], ['light', 'Claro'], ['dark', 'Escuro']].map(([id, n]) => `<button type="button" role="radio" aria-checked="${(profile.theme || 'auto') === id}" data-action="set-theme" data-id="${id}">${n}</button>`).join('')}
         </div>
         <button type="button" class="pill-btn" role="switch" aria-checked="${!!profile.bigText}" data-action="toggle-bigtext" style="align-self:flex-start">Letras maiores: ${profile.bigText ? 'ligado' : 'desligado'}</button></div>
       <div class="field"><span>Ajuda e lembretes</span>
-        <div class="acct__row"><button type="button" class="pill-btn" data-action="open-help">Como usar o app</button>
+        <div class="stack-btns"><button type="button" class="pill-btn" data-action="open-help">Como usar o app</button>
         <button type="button" class="pill-btn" data-action="export-ics">${icon.calendar(16)} Lembrete no calendário</button></div>
         <small>O lembrete é um arquivo para abrir no Calendário do iPhone. Ele avisa 30 min antes, nos seus dias de treino.</small></div>
     ${Object.keys(profile.unavailable || {}).length ? `<div class="field"><span>Não tem na minha academia</span><ul class="plain-list">${Object.keys(profile.unavailable).map((id) => `<li class="row-between"><span>${esc(exercises[id]?.name || id)}</span><button type="button" class="pill-btn" data-action="unmark-unavailable" data-id="${id}">Voltar</button></li>`).join('')}</ul><small>Esses exercícios são trocados pela alternativa em todo treino.</small></div>` : ''}

@@ -396,7 +396,7 @@ button.node { padding: 0; }
 
 .zone {
   display: flex; align-items: center; gap: 8px; height: 30px;
-  font-size: 11px; font-weight: 800; letter-spacing: .6px;
+  font-size: 12px; font-weight: 800; letter-spacing: .6px;
 }
 .zone::before, .zone::after { content: ""; flex: 1; height: 2px; }
 .zone--up { color: var(--green-d); }
@@ -721,7 +721,7 @@ button.set__tap:active .set__check { transform: scale(.88); }
 .badge__emoji { font-size: 28px; line-height: 1.1; }
 .badge:not(.badge--done) .badge__emoji { filter: grayscale(1); opacity: .6; font-size: 22px; }
 .badge b { font-size: 13px; line-height: 1.2; }
-.badge small { font-size: 11px; font-weight: 600; color: var(--muted); line-height: 1.25; }
+.badge small { font-size: 12px; font-weight: 600; color: var(--muted); line-height: 1.25; }
 .badge__bar { width: 80%; height: 5px; border-radius: 3px; background: var(--locked); overflow: hidden; }
 .badge__bar i { display: block; height: 100%; background: var(--green); }
 
@@ -912,7 +912,7 @@ button.set__tap:active .set__check { transform: scale(.88); }
 .badges-head b { font-family: var(--display); font-size: 30px; line-height: 1; }
 .badges-head span:not(.lvl__bar) { font-weight: 800; color: var(--muted); }
 .done__cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.done__card span { font-size: 11px; }
+.done__card span { font-size: 12px; }
 
 /* ---------- Loja ---------- */
 .shop-stage {
@@ -927,7 +927,7 @@ button.set__tap:active .set__check { transform: scale(.88); }
   background: transparent; border: 2px solid transparent; font: inherit; cursor: pointer; color: var(--muted);
 }
 .shop-tab span { font-size: 22px; line-height: 1; }
-.shop-tab small { font-size: 11px; font-weight: 800; }
+.shop-tab small { font-size: 12px; font-weight: 800; }
 .shop-tab[aria-selected="true"] { background: var(--card); border-color: var(--green); color: var(--green-d); }
 .shop-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .shop-item {
@@ -943,7 +943,7 @@ button.set__tap:active .set__check { transform: scale(.88); }
 .shop-item--locked .shop-item__img { opacity: .75; }
 .shop-item__tag {
   position: absolute; top: 6px; right: 6px; padding: 2px 6px; border-radius: 999px;
-  background: var(--locked); font-size: 11px; font-weight: 800; color: var(--muted);
+  background: var(--locked); font-size: 12px; font-weight: 800; color: var(--muted);
 }
 .shop-item__tag--buy { background: #FFF1DC; color: #9A4A0C; }
 .shop-item__tag--on { background: var(--green); color: #fff; padding: 3px; display: grid; }
@@ -1172,3 +1172,16 @@ button.set__tap:active .set__check { transform: scale(.88); }
 }
 :root[data-theme="dark"] body { background: var(--bg); color: var(--ink); }
 .help-list { display: flex; flex-direction: column; gap: 10px; margin: 8px 0 16px; font-size: .95rem; }
+
+/* Revisão de layout: lista de treino em grade (nota ocupa a largura toda), Ajustes sem cartão duplo, textos mínimos de 12 px */
+.wl__item { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; align-items: center; column-gap: 10px; row-gap: 8px; }
+.wl__item > .wl__note { grid-column: 2 / -1; margin-top: 0; }
+.wl__text { align-self: center; }
+.evo__val small { font-size: 12px; }
+.settings { padding: 0; border: 0; background: transparent; gap: 20px; }
+.settings > .acct { margin-top: 0; }
+.seg--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.stack-btns { display: flex; flex-direction: column; gap: 8px; align-items: stretch; }
+.stack-btns .pill-btn { justify-content: center; }
+.days .day { min-width: 0; }
+.topbar__title { margin: 0; }

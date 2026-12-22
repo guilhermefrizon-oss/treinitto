@@ -1185,3 +1185,15 @@ button.set__tap:active .set__check { transform: scale(.88); }
 .stack-btns .pill-btn { justify-content: center; }
 .days .day { min-width: 0; }
 .topbar__title { margin: 0; }
+
+/* Barras de progresso dos exercícios (tocáveis, com legenda) */
+.ex-prog { margin-bottom: 10px; }
+.ex-dots { display: flex; gap: 6px; margin-bottom: 6px; }
+.ex-dots button { flex: 1; max-width: none; height: 12px; min-width: 0; padding: 0; border: 0; border-radius: 6px; background: var(--locked); position: relative; cursor: pointer; }
+.ex-dots button::after { content: ''; position: absolute; inset: -16px -3px; } /* área de toque maior */
+.ex-dots button.on { background: var(--green); }
+.ex-dots button.part { background: linear-gradient(90deg, var(--green) 50%, var(--locked) 50%); }
+.ex-dots button.skip { background: transparent; border: 2px dashed var(--locked-d); }
+.ex-dots button.now { box-shadow: 0 0 0 3px var(--gold); }
+.ex-prog__txt { display: flex; justify-content: space-between; font-size: 13px; font-weight: 800; color: var(--muted); }
+.ex-prog__txt b { color: var(--green-d); }

@@ -678,17 +678,22 @@ function calibCard(item, ex) {
   </div>`;
 }
 
-// Bolinhas de progresso dos exercícios do dia (feito, atual, falta).
+// Barrinhas de progresso: uma por exercício, na ordem da lista. Toque para ir até ele.
+// verde = feito · verde pela metade = algumas séries · amarelo com anel = exercício atual · tracejado = pulado · cinza = falta
 function exDots(current) {
+  const n = session.items.length;
+  let feitos = 0;
   const dots = session.items.map((it, i) => {
-    const st = session.status[i];
-    if (st === 'skipped') return '';
-    const cls = st === 'done' ? 'on' : i === current ? 'now' : '';
-    return `<i class="${cls}"></i>`;
+    const sets = session.allSets[i];
+    const done = session.status[i] === 'done' || (session.started && session.status[i] === 'pending' && allSetsDone(i));
+    const some = sets.some((x) => x.done);
+    if (done) feitos += 1;
+    const cls = [done ? 'on' : some ? 'part' : '', session.status[i] === 'skipped' ? 'skip' : '', i === current ? 'now' : ''].filter(Boolean).join(' ');
+    const label = `${i + 1}. ${exercises[it.id].name}: ${done ? 'feito' : session.status[i] === 'skipped' ? 'pulado' : some ? 'em andamento' : 'falta fazer'}`;
+    return `<button type="button" class="${cls}" data-action="go-exercise" data-i="${i}" aria-label="${esc(label)}"${i === current ? ' aria-current="step"' : ''}></button>`;
   }).join('');
-  const total = session.status.filter((x) => x !== 'skipped').length;
-  const pos = session.status.slice(0, current).filter((x) => x !== 'skipped').length + 1;
-  return `<span class="ex-dots" role="img" aria-label="Exercício ${pos} de ${total}">${dots}</span>`;
+  return `<div class="ex-prog"><div class="ex-dots">${dots}</div>
+    <div class="ex-prog__txt"><span>Exercício ${current + 1} de ${n}</span><span><b>${feitos}</b> feito${feitos === 1 ? '' : 's'}</span></div></div>`;
 }
 
 function warmupBlock() {

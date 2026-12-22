@@ -423,6 +423,7 @@ const views = {
     const curUnitL = unitN(curN).lessons;
     const doneInWeek = curUnitL.filter((l) => done.has(l.id)).length;
     const closeCard = doneInWeek >= 2 && curUnitL.some((l) => !done.has(l.id)) ? `<div class="close-week" role="region" aria-label="Fechar a semana"><div><b>Terminou a semana?</b><span>Os treinos que faltam ficam como "pulado" e a próxima semana abre. Dá para fazê-los depois.</span></div><button type="button" class="btn btn--primary" data-action="close-week">Fechar a semana</button></div>` : '';
+    const staleBanner = session?.staleDate && session.started ? `<div class="close-week" role="region" aria-label="Treino não finalizado"><div><b>Treino não finalizado</b><span>${esc(lessonTitle(session.lesson))} de ${fmtDate(session.staleDate)} ainda não foi salvo.</span></div><button type="button" class="btn btn--primary" data-action="finish-now">Salvar treino</button></div>` : '';
     const deloadBanner = deloadSuggested() ? `<div class="deload-card" role="region" aria-label="Semana leve"><b>Hora de uma semana leve?</b><span>Já se passaram ${DELOAD_EVERY} semanas de treino pesado. Uma semana com 15% menos carga ajuda a recuperar e voltar mais forte.</span><div class="deload-card__row"><button type="button" class="btn btn--primary" data-action="start-deload">Fazer semana leve</button><button type="button" class="btn btn--ghost" data-action="skip-deload">Agora não</button></div></div>` : (isDeload(curN) ? `<div class="deload-card deload-card--on" role="status"><b>Semana leve ativa</b><span>Cargas 15% menores nesta semana. Depois dela, tudo volta ao normal.</span></div>` : '');
     // Mostra só a unidade anterior, a atual e a próxima (a trilha é infinita).
     const from = Math.max(1, curN - 1);
@@ -480,6 +481,7 @@ const views = {
       </div>
       ${curN > 2 ? `<span class="units-done">${icon.check(14)} ${curN - 1} ${curN - 1 > 1 ? "semanas concluídas" : "semana concluída"}</span>` : ''}
       ${deloadBanner}
+      ${staleBanner}
       ${closeCard}
       ${shown.map(unitBlock).join('')}
       <div class="spacer"></div>
@@ -1633,13 +1635,17 @@ function persistSession() {
 
 function restoreSession() {
   const snap = data.loadSession();
-  if (!snap || Date.now() - snap.savedAt > 12 * 3600 * 1000) { data.clearSession(); return; }
+  // Treino com séries feitas nunca some sozinho em 12 h: fica guardado por até 3 dias, esperando você salvar.
+  const age = snap ? Date.now() - snap.savedAt : 0;
+  const hasDone = !!snap?.allSets?.some((sets) => sets.some((x) => x.done));
+  if (!snap || age > (hasDone ? 3 * 24 : 12) * 3600 * 1000) { data.clearSession(); return; }
   const base = newSession(snap.lessonId, snap.levelId);
   if (!base) { data.clearSession(); return; }
   const { lessonId, levelId, savedAt, onWorkout, ...rest } = snap;
   session = { ...base, ...rest, swapFor: null, detailFor: null, restDoneFlash: false };
   session.items = session.items.map(normItem);
   session.sets = session.allSets[session.exIndex];
+  if (age > 12 * 3600 * 1000) session.staleDate = new Date(snap.startedAt || snap.savedAt).toLocaleDateString('sv-SE');
   // Descanso que estava rodando continua de onde parou (se ainda não acabou).
   const left = session.restEnd ? Math.ceil((session.restEnd - Date.now()) / 1000) : 0;
   session.restLeft = 0;
@@ -2232,7 +2238,7 @@ async function finishLesson() {
   const minutes = s.startedAt ? Math.max(1, Math.round((Date.now() - s.startedAt) / 60000)) : null;
   const entry = {
     lessonId: s.lesson.id, workout: s.lesson.workout, title: lessonTitle(s.lesson),
-    level: s.level.id, date: today(), minutes, xp: earned, skipped, results: s.results
+    level: s.level.id, date: s.staleDate || today(), minutes, xp: earned, skipped, results: s.results
   };
   await data.logWorkout(entry);
   history = [entry, ...prevHistory];

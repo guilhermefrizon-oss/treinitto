@@ -18,7 +18,7 @@ t = datetime.date.today(); day = lambda n: (t - datetime.timedelta(days=n)).isof
 ex = lambda i, l: {'exerciseId': i, 'sets': [{'load': x, 'reps': 10} for x in l]}
 HIST = [{'at': 2, 'date': day(0), 'lessonId': 'u1-ea', 'title': 'A', 'level': 'normal', 'xp': 50, 'minutes': 40, 'results': [ex('leg-press', [120, 120])]},
         {'at': 1, 'date': day(5), 'lessonId': 'u1-eb', 'title': 'B', 'level': 'normal', 'xp': 50, 'minutes': 40, 'results': [ex('leg-press', [100])]}]
-SEED = """([h])=>{const k='treinitto:profile';const p=JSON.parse(localStorage.getItem(k));p.goal='massa';p.plan='evo';p.seenHelp=true;p.weekAsked=new Date().toLocaleDateString('sv-SE');p.splits=[{from:1,split:'evo'}];p.completedLessons=['u1-eb'];p.lessonStars={'u1-eb':3};localStorage.setItem(k,JSON.stringify(p));localStorage.setItem('treinitto:history',JSON.stringify(h))}"""
+SEED = """([h])=>{const k='treinitto:profile';const p=JSON.parse(localStorage.getItem(k));p.goal='massa';p.plan='evo';p.seenHelp=true;p.homeView='trail';p.weekAsked=new Date().toLocaleDateString('sv-SE');p.splits=[{from:1,split:'evo'}];p.completedLessons=['u1-eb'];p.lessonStars={'u1-eb':3};localStorage.setItem(k,JSON.stringify(p));localStorage.setItem('treinitto:history',JSON.stringify(h))}"""
 ROUTES = ['trilha', 'treino/u1-ea/normal', 'treinos', 'liga', 'perfil', 'perfil/ajustes', 'perfil/conquistas', 'perfil/backup', 'perfil/semana', 'perfil/visual', 'objetivo']
 OVER = """()=>{const W=document.documentElement.clientWidth,bad=[];document.querySelectorAll('#app *').forEach(e=>{const r=e.getBoundingClientRect();if(r.width&&(r.right>W+1||r.left<-1)&&getComputedStyle(e).position!=='fixed'&&!e.closest('.path,.confetti,.evo__stages,.stages,.evo-stage,.evo'))bad.push(e.tagName+'.'+String(e.className).slice(0,28))});return bad.slice(0,4)}"""
 SMALL = """()=>[...new Set([...document.querySelectorAll('#app button,#app a,#app summary')].filter(e=>{const r=e.getBoundingClientRect();return r.width&&r.height&&(r.height<34||r.width<34)&&!e.closest('.ex-dots,.days')}).map(e=>(e.dataset.action||e.tagName)))].slice(0,5)"""
@@ -94,6 +94,23 @@ with sync_playwright() as p:
     if pg.locator('.node--done').count() >= 2 and pg.locator('.stars').count(): ok('trilha mostra o treino feito com estrelas')
     else: falha('trilha não marcou o treino como feito')
     if pg.errs: falha('erros de JavaScript no fluxo', pg.errs)
+    c.close()
+
+    print('\n== Semana em lista (390px)')
+    c, pg = novo(b, 390)
+    pg.evaluate("()=>{const k='treinitto:profile';const p=JSON.parse(localStorage.getItem(k));delete p.homeView;localStorage.setItem(k,JSON.stringify(p))}"); pg.reload(); pg.wait_for_timeout(700)
+    if pg.locator('.wk--now .wk__card').count() == 1 and pg.locator('.wk--done .stars').count(): ok('lista mostra o treino da vez em destaque e o feito com estrelas')
+    else: falha('lista da semana incompleta')
+    o = pg.evaluate(OVER.replace('.path,', '.path,.cover,'))
+    if o: falha('lista: algo passa da borda', o)
+    pg.click('.wk--now .wk__card'); pg.wait_for_timeout(400)
+    if pg.locator('.sheet, [data-action=start-workout]').count(): ok('tocar no cartão abre o treino')
+    else: falha('cartão não abriu o treino')
+    pg.goto(B + '#/perfil'); pg.wait_for_timeout(500); pg.click('[data-action=toggle-home]'); pg.wait_for_timeout(300)
+    pg.click('.bottom-nav a[href="#/trilha"]'); pg.wait_for_timeout(500)
+    if pg.locator('.path .node').count(): ok('opção do Perfil volta para a trilha')
+    else: falha('opção do Perfil não trocou a tela')
+    if pg.errs: falha('erros de JavaScript na lista', pg.errs)
     c.close()
 
     print('\n== Treino parado há mais de 3 dias')

@@ -42,6 +42,9 @@ O script não vê tudo. Tire prints (Playwright, `full_page=True`, 390 px) e **o
 - [ ] Sem login: dados só no aparelho (avisar). Com login: sincroniza com a nuvem e tenta de novo ao voltar a ter sinal. O Firebase real **não** dá para testar no ambiente do Claude; avise o Guilherme para conferir no celular.
 - [ ] Backup exportar/importar funciona.
 
+**Tela inicial**
+- [ ] Lista da semana (padrão): treino da vez em cartão com foto; feitos com estrelas; Perfil → Tela inicial troca para a trilha.
+
 **Trilha**
 - [ ] Nó feito = círculo verde cheio com estrelas; pendente = branco com borda verde; atual destacado; pulado = cinza tracejado com "· pulado".
 - [ ] "Fechar semana" (link no cartão e popup de domingo) precisa de 1+ treino feito; o pulado ainda pode ser feito depois.

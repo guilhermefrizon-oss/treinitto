@@ -82,6 +82,10 @@ const muscle = (kind, size = 40) => LINE_ICONS[kind]
   ? `<svg class="mico mico--line" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${LINE_ICONS[kind]}</svg>`
   : `<svg class="mico" width="${size}" height="${size}" viewBox="0 0 512 512" fill="currentColor" aria-hidden="true">${MUSCLE_ICONS[kind] || MUSCLE_ICONS.body}</svg>`;
 
+// Uma cidade por semana na capa da lista; depois da última, recomeça.
+const CITIES = [['roma', 'Roma'], ['milao', 'Milão'], ['rio', 'Rio de Janeiro'], ['salvador', 'Salvador'], ['curitiba', 'Curitiba'],
+  ['porto-rico', 'Porto Rico'], ['madrid', 'Madrid'], ['barcelona', 'Barcelona'], ['londres', 'Londres'], ['berlim', 'Berlim']];
+
 // Estrelas estilo Duolingo: 0,5 a 3 (meias estrelas), a partir de quantas séries do treino foram feitas.
 const STAR_PATH = 'M12 2.5l2.9 6.1 6.6.9-4.8 4.6 1.2 6.6L12 17.5l-5.9 3.2 1.2-6.6L2.5 9.5l6.6-.9z';
 function ratingFor(done, total) {
@@ -162,7 +166,7 @@ const trainingDays = () => (profile.trainingDays?.length ? profile.trainingDays 
 const bottomNav = (active) => {
   const item = (route, label, ic) =>
     `<a href="#/${route}" ${active === route ? 'aria-current="page"' : ''}>${ic(24)}${label}</a>`;
-  return `${resumeBar()}<nav class="bottom-nav" aria-label="Navegação principal">
+  return `${active === 'trilha' && profile.homeView !== 'trail' ? '' : resumeBar()}<nav class="bottom-nav" aria-label="Navegação principal">
     ${item('trilha', 'Trilha', icon.home)}
     ${item('treinos', 'Treinos', icon.dumbbell)}
     ${item('liga', 'Liga', icon.shield)}
@@ -450,6 +454,75 @@ const views = {
     const from = Math.max(1, curN - 1);
     const shown = [from, ...(from < curN ? [curN] : []), curN + 1].map(unitN);
 
+    const statsBar = `<div class="stats">
+        <span class="stats__goal">${icon.dumbbell(18)}${goal ? esc(goal.short) : 'Treino'}</span>
+        <div class="stats__list">
+          <span class="stat stat--streak" aria-label="Sequência de ${profile.streak} dias">${icon.flame()}${profile.streak}</span>
+          <span class="stat stat--freeze" aria-label="${profile.freezes} congelamentos">${icon.freeze()}${profile.freezes}</span>
+          <span class="stat stat--xp" aria-label="${fmtNum(profile.xp)} pontos de experiência">${icon.bolt()}${fmtNum(profile.xp)}</span>
+        </div>
+      </div>`;
+
+    // ----- Semana em lista (padrão). A trilha continua disponível pelo Perfil. -----
+    const progId = session?.started ? session.lesson.id : null;
+    const lessonRow = (l, n) => {
+      const wk = workoutOf(l);
+      const title = lessonTitle(l);
+      const special = l.type === 'chest' || l.type === 'trophy';
+      const isDone = done.has(l.id);
+      const isCurrent = !isDone && n === curN && (progId ? l.id === progId : !!cur && l.id === cur.id);
+      let plan = [], st = null;
+      if (!special) { try { plan = planFor(l, levels[1].id); st = planStats(plan); } catch { /* sem plano */ } }
+      const img = plan.map((it) => exercises[it.id]?.img).find(Boolean);
+      const info = st ? `${st.exercises} exercícios · ${st.minutes} min` : '';
+      const thumb = img ? `<img class="wk__photo" src="assets/ex/${img}-0.webp" alt="" width="62" height="62" loading="lazy">`
+        : `<span class="wk__photo">${l.type === 'chest' ? icon.chest(30) : l.type === 'trophy' ? icon.trophy(28) : muscle(wk.ico, 30)}</span>`;
+      if (isCurrent) {
+        return `<li class="wk wk--now"><span class="wk__dot" aria-hidden="true"></span>
+          <button type="button" class="wk__card" data-action="open-lesson" data-id="${l.id}">
+            ${img ? `<img src="assets/ex/${img}-0.webp" alt="" width="420" height="160">` : ''}
+            <span class="wk__body"><b>${esc(title)}</b>${info ? `<small>${info}</small>` : ''}<span class="btn btn--primary">${icon.playLine(20)} ${progId ? 'Continuar' : 'Começar'}</span></span>
+          </button></li>`;
+      }
+      const stars = (profile.lessonStars || {})[l.id] ?? 3;
+      const skip = skipped.has(l.id) && !isDone;
+      return `<li class="wk ${isDone ? 'wk--done' : skip ? 'wk--skipped' : ''}"><span class="wk__dot" aria-hidden="true"></span>
+        <button type="button" class="wk__row" data-action="open-lesson" data-id="${l.id}">${thumb}
+          <span class="wk__text"><b>${esc(title)}</b><small>${[info, skip ? 'pulado' : ''].filter(Boolean).join(' · ')}</small></span>
+          ${isDone ? starsHtml(stars, 18) : ''}
+        </button></li>`;
+    };
+    const weekCover = (unit, top = '') => {
+      const count = unit.lessons.filter((l) => done.has(l.id)).length;
+      const H = unit.n === curN ? 1 : 2;
+      const [file, city] = CITIES[(unit.n - 1) % CITIES.length];
+      return `<header class="cover ${top ? 'cover--first' : ''}" style="background-image:url(assets/cidades/${file}.webp)">${top}
+        <div class="cover__text">
+          <span class="cover__eyebrow">${unit.eyebrow} · ${city}</span>
+          <span class="cover__count">${count} de ${unit.lessons.length} feitos</span>
+          <h${H} class="cover__title">${esc(unit.title)}</h${H}>
+          ${unit.n === curN && canCloseWeek() ? '<button type="button" class="unit__close" data-action="ask-week">Fechar semana</button>' : ''}
+        </div></header>`;
+    };
+    if (profile.homeView !== 'trail') {
+      const current = unitN(curN);
+      return `
+    <section class="screen screen--nav screen--week">
+      <div class="week-page">
+        ${weekCover(current, statsBar)}
+        ${deloadBanner || moment()}
+        <ol class="wk-list" aria-label="Treinos da semana ${current.n}">${current.lessons.map((l) => lessonRow(l, curN)).join('')}</ol>
+      </div>
+      ${shown.filter((u) => u.n !== curN && (u.n > curN || u.lessons.some((l) => skipped.has(l.id) && !done.has(l.id)))).map((u) => `<div class="week-page">
+        ${weekCover(u)}
+        <ol class="wk-list" aria-label="Treinos da semana ${u.n}">${u.lessons.map((l) => lessonRow(l, u.n)).join('')}</ol>
+      </div>`).join('')}
+      <div class="spacer"></div>
+      ${bottomNav('trilha')}
+    </section>
+    ${picker ? levelSheet(picker) : ''}`;
+    }
+
     const unitBlock = (unit) => {
       const nodes = unit.lessons.map((l, i) => {
         const x = offsets[i % offsets.length];
@@ -492,14 +565,7 @@ const views = {
 
     return `
     <section class="screen screen--nav screen--trail">
-      <div class="stats">
-        <span class="stats__goal">${icon.dumbbell(18)}${goal ? esc(goal.short) : 'Treino'}</span>
-        <div class="stats__list">
-          <span class="stat stat--streak" aria-label="Sequência de ${profile.streak} dias">${icon.flame()}${profile.streak}</span>
-          <span class="stat stat--freeze" aria-label="${profile.freezes} congelamentos">${icon.freeze()}${profile.freezes}</span>
-          <span class="stat stat--xp" aria-label="${fmtNum(profile.xp)} pontos de experiência">${icon.bolt()}${fmtNum(profile.xp)}</span>
-        </div>
-      </div>
+      ${statsBar}
       ${curN > 2 ? `<span class="units-done">${icon.check(14)} ${curN - 1} ${curN - 1 > 1 ? "semanas concluídas" : "semana concluída"}</span>` : ''}
       ${deloadBanner || moment()}
       ${shown.map(unitBlock).join('')}
@@ -1274,6 +1340,11 @@ function perfilView() {
       ${row('visual', icon.palette(22), 'Personalizar', `${icon.coin(15)} ${fmtNum(profile.coins || 0)}`)}
       ${row('conquistas', icon.trophy(22), 'Conquistas', `${got}/${badges.length}`)}
       ${row('ajustes', icon.settings(22), 'Ajustes')}
+      <li><button type="button" class="menu-row" data-action="toggle-home">
+        <span class="menu-row__icon" aria-hidden="true">${icon.list(22)}</span>
+        <span class="menu-row__title">Tela inicial</span>
+        <span class="menu-row__badge">${profile.homeView === 'trail' ? 'Trilha' : 'Lista'}</span>
+      </button></li>
       ${row('backup', icon.save(22), 'Backup', backupLate ? icon.clock(15) : `${icon.check(12)} ${fmtDate(lastB)}`, backupLate)}
     </ul>
 
@@ -1744,7 +1815,7 @@ async function keepAwake(on) {
 let trailTarget = false;     // pediu para ver o treino em andamento na trilha
 function showInTrail() {
   trailTarget = false;
-  const node = $app.querySelector(`.path [data-id="${session?.lesson.id}"]`);
+  const node = $app.querySelector(`.path [data-id="${session?.lesson.id}"], .wk-list [data-id="${session?.lesson.id}"]`);
   if (node) { node.scrollIntoView({ block: 'center', behavior: 'smooth' }); node.focus({ preventScroll: true }); }
   else if (session) go(`treino/${session.lesson.id}/${session.level.id}`);   // semana antiga, fora da trilha visível
 }
@@ -2222,6 +2293,7 @@ const actions = {
     if (parseRoute().name === 'trilha') showInTrail();
     else { trailTarget = true; go('trilha'); }
   },
+  'toggle-home': () => { profile.homeView = profile.homeView === 'trail' ? 'list' : 'trail'; data.saveProfile(profile); render(); },
   'ask-week': () => { weekAsked = true; render(); },
   'close-week': () => {
     const { missing } = weekState();

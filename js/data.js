@@ -244,6 +244,9 @@ export async function importAll(backup) {
 }
 
 export async function getWorkouts() {
+  return readWorkouts();
+}
+export function readWorkouts() {
   try { return JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]'); } catch { return []; }
 }
 

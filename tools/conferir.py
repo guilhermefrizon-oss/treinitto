@@ -18,7 +18,7 @@ t = datetime.date.today(); day = lambda n: (t - datetime.timedelta(days=n)).isof
 ex = lambda i, l: {'exerciseId': i, 'sets': [{'load': x, 'reps': 10} for x in l]}
 HIST = [{'at': 2, 'date': day(0), 'lessonId': 'u1-ea', 'title': 'A', 'level': 'normal', 'xp': 50, 'minutes': 40, 'results': [ex('leg-press', [120, 120])]},
         {'at': 1, 'date': day(5), 'lessonId': 'u1-eb', 'title': 'B', 'level': 'normal', 'xp': 50, 'minutes': 40, 'results': [ex('leg-press', [100])]}]
-SEED = """([h])=>{const k='treinitto:profile';const p=JSON.parse(localStorage.getItem(k));p.goal='massa';p.plan='evo';p.seenHelp=true;p.splits=[{from:1,split:'evo'}];p.completedLessons=['u1-eb'];p.lessonStars={'u1-eb':3};localStorage.setItem(k,JSON.stringify(p));localStorage.setItem('treinitto:history',JSON.stringify(h))}"""
+SEED = """([h])=>{const k='treinitto:profile';const p=JSON.parse(localStorage.getItem(k));p.goal='massa';p.plan='evo';p.seenHelp=true;p.weekAsked=new Date().toLocaleDateString('sv-SE');p.splits=[{from:1,split:'evo'}];p.completedLessons=['u1-eb'];p.lessonStars={'u1-eb':3};localStorage.setItem(k,JSON.stringify(p));localStorage.setItem('treinitto:history',JSON.stringify(h))}"""
 ROUTES = ['trilha', 'treino/u1-ea/normal', 'treinos', 'liga', 'perfil', 'perfil/ajustes', 'perfil/conquistas', 'perfil/backup', 'perfil/semana', 'perfil/visual', 'objetivo']
 OVER = """()=>{const W=document.documentElement.clientWidth,bad=[];document.querySelectorAll('#app *').forEach(e=>{const r=e.getBoundingClientRect();if(r.width&&(r.right>W+1||r.left<-1)&&getComputedStyle(e).position!=='fixed'&&!e.closest('.path,.confetti,.evo__stages,.stages,.evo-stage,.evo'))bad.push(e.tagName+'.'+String(e.className).slice(0,28))});return bad.slice(0,4)}"""
 SMALL = """()=>[...new Set([...document.querySelectorAll('#app button,#app a,#app summary')].filter(e=>{const r=e.getBoundingClientRect();return r.width&&r.height&&(r.height<34||r.width<34)&&!e.closest('.ex-dots,.days')}).map(e=>(e.dataset.action||e.tagName)))].slice(0,5)"""
@@ -70,9 +70,21 @@ with sync_playwright() as p:
     pg.on('pageerror', lambda e: pg.errs.append(str(e))); pg.on('dialog', lambda d: d.accept())
     for pat in ('**/*youtube*/**', '**/www.gstatic.com/**', '**/i.ytimg.com/**'): pg.route(pat, lambda r: r.abort())
     pg.goto(B + '#/trilha'); pg.wait_for_timeout(800)
-    if pg.locator('text=Treino não finalizado').count(): ok('treino de ontem não some e mostra aviso')
+    if 'Ontem ·' in pg.inner_text('.resume-bar') or day(1)[8:] + '/' in pg.inner_text('.resume-bar'): ok('barra mostra o dia em que o treino começou')
+    else: falha('barra sem o dia de início', pg.inner_text('.resume-bar'))
+    if pg.locator('.sheet [data-action=save-stale]').count(): ok('treino de ontem não some e abre o popup')
     else: falha('treino com séries feitas foi descartado depois de 20h')
-    pg.click('[data-action=finish-now]'); pg.wait_for_timeout(800)
+    pg.click('.sheet [data-action=close-popup]:not(.sheet-backdrop)'); pg.wait_for_timeout(300)
+    if pg.locator('[data-action=save-stale]').count() == 0 and pg.evaluate("localStorage.getItem('treinitto:session')"): ok('"Agora não" fecha o popup e mantém o treino')
+    else: falha('"Agora não" não funcionou')
+    for de in ('trilha', 'perfil'):
+        pg.goto(B + '#/' + de); pg.wait_for_timeout(500); pg.evaluate('window.scrollTo(0, 9999)')
+        pg.click('[data-action=show-in-trail]'); pg.wait_for_timeout(1200)
+        box = pg.locator('.node--current').bounding_box()
+        if '#/trilha' in pg.url and box and 0 < box['y'] < 700: ok(f'tocar no texto da barra (em {de}) mostra o treino na trilha')
+        else: falha(f'toque no texto da barra não levou ao treino (de {de})', (pg.url, box))
+    pg.reload(); pg.wait_for_timeout(800)
+    pg.click('[data-action=save-stale]'); pg.wait_for_timeout(800)
     h = json.loads(pg.evaluate("localStorage.getItem('treinitto:history')"))
     if h and h[0]['date'] == day(1): ok('treino salvo no histórico com a data de ontem')
     else: falha('treino não entrou no histórico com a data certa', h[:1])
@@ -84,18 +96,47 @@ with sync_playwright() as p:
     if pg.errs: falha('erros de JavaScript no fluxo', pg.errs)
     c.close()
 
+    print('\n== Treino parado há mais de 3 dias')
+    c, pg = novo(b, 390)
+    pg.click('.node--current'); pg.wait_for_timeout(400)
+    pg.locator('[data-action=mark-ex-done]').first.click(); pg.wait_for_timeout(250)
+    st = json.loads(pg.evaluate("localStorage.getItem('treinitto:session')"))
+    st['savedAt'] -= 4 * 86400 * 1000; st['startedAt'] -= 4 * 86400 * 1000
+    # grava depois que a página antiga fecha, para ela não sobrescrever
+    pg.add_init_script("if(!sessionStorage.getItem('x')){sessionStorage.setItem('x','1');localStorage.setItem('treinitto:session',%s)}" % json.dumps(json.dumps(st)))
+    pg.reload(); pg.wait_for_timeout(1000)
+    h = json.loads(pg.evaluate("localStorage.getItem('treinitto:history')"))
+    if len(h) == 3 and h[0]['date'] == day(4) and h[0]['results']: ok('foi para o histórico com a data original')
+    else: falha('treino antigo não foi salvo no histórico', h[:1])
+    if not pg.evaluate("localStorage.getItem('treinitto:session')") and '#/trilha' in pg.url: ok('ficou na trilha, sem sessão pendurada')
+    else: falha('sessão antiga continuou aberta', pg.url)
+    if pg.errs: falha('erros de JavaScript no salvamento automático', pg.errs)
+    c.close()
+
     print('\n== Fechar a semana')
     c, pg = novo(b, 390)
-    pg.evaluate("()=>{const k='treinitto:profile';const p=JSON.parse(localStorage.getItem(k));p.completedLessons=['u1-eb','u1-ec'];localStorage.setItem(k,JSON.stringify(p))}"); pg.reload(); pg.wait_for_timeout(700)
-    if pg.locator('[data-action=close-week]').count(): ok('botão Fechar a semana aparece com 2 treinos feitos')
-    else: falha('botão Fechar a semana não apareceu')
-    else_ = pg.locator('[data-action=close-week]')
-    if else_.count():
-        else_.click(); pg.wait_for_timeout(400)
+    if pg.locator('[data-action=ask-week]').count(): ok('link Fechar semana aparece no cartão')
+    else: falha('link Fechar semana não apareceu')
+    # domingo que vem: o popup abre sozinho e "Ainda não" vale até o outro domingo
+    sun = t + datetime.timedelta(days=(6 - t.weekday()) % 7 or 7)
+    def abre(d):
+        pg.clock.set_fixed_time(datetime.datetime.combine(d, datetime.time(12))); pg.reload(); pg.wait_for_timeout(700)
+        return pg.locator('.sheet [data-action=close-week]').count()
+    if abre(sun): ok('popup abre no domingo')
+    else: falha('popup não abriu no domingo')
+    if abre(sun + datetime.timedelta(days=1)): ok('sem resposta, aparece na próxima abertura')
+    else: falha('popup sumiu sem resposta')
+    pg.click('[data-action=week-no]'); pg.wait_for_timeout(300)
+    if not abre(sun + datetime.timedelta(days=2)): ok('depois de "Ainda não", não volta na semana')
+    else: falha('popup voltou depois de respondido')
+    if abre(sun + datetime.timedelta(days=7)):
+        ok('volta no domingo seguinte'); pg.click('.sheet [data-action=close-week]'); pg.wait_for_timeout(400)
         if pg.locator('.node--skipped').count(): ok('treinos que faltavam viraram "pulado"')
         else: falha('nenhum treino virou pulado')
         if pg.locator('text=Semana 2').count(): ok('semana 2 abriu')
         else: falha('semana 2 não abriu')
+    else: falha('popup não voltou no domingo seguinte')
+    if pg.errs: falha('erros de JavaScript ao fechar a semana', pg.errs)
     c.close(); b.close()
 srv.shutdown()
 print('\n' + ('TUDO CERTO' if not falhas else f'{len(falhas)} PROBLEMA(S): ' + '; '.join(falhas)))

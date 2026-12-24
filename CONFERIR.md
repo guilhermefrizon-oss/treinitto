@@ -11,9 +11,9 @@ Precisa de `pip install playwright` e `playwright install chromium`. O script co
 - as 11 telas abrem sem erro de JavaScript;
 - nada passa da borda da tela (corte horizontal) e nenhum botão ficou menor que 34 px;
 - o ✓ rápido não dispara cronômetro e as barras de progresso mostram o feito;
-- o treino em andamento fica salvo e **não some** (treino com séries feitas dura 3 dias, com aviso "Treino não finalizado");
+- o treino em andamento fica salvo e **não some** (popup para salvar; parado há mais de 3 dias, vai sozinho para o histórico);
 - salvar o treino grava no histórico com a data certa, abre "Concluído" e a trilha mostra o nó feito com estrelas;
-- "Fechar a semana" marca os restantes como pulado e abre a semana seguinte.
+- o popup "Fechar a semana" abre no domingo, respeita a resposta, marca os restantes como pulado e abre a semana seguinte.
 
 Se alguma linha disser FALHA, corrija antes de seguir. Não rode `pkill -f` (mata o terminal).
 
@@ -37,14 +37,14 @@ O script não vê tudo. Tire prints (Playwright, `full_page=True`, 390 px) e **o
 
 **Salvamento (o mais importante)**
 - [ ] Fechar e abrir o app no meio do treino: continua de onde parou.
-- [ ] Treino esquecido de ontem não some; o aviso aparece; ao salvar usa a data original.
+- [ ] Treino esquecido de ontem não some; o popup aparece; ao salvar usa a data original. Parado há mais de 3 dias, é salvo sozinho.
 - [ ] Histórico, recordes e gráfico aparecem na aba Treinos; apagar treino funciona.
 - [ ] Sem login: dados só no aparelho (avisar). Com login: sincroniza com a nuvem e tenta de novo ao voltar a ter sinal. O Firebase real **não** dá para testar no ambiente do Claude; avise o Guilherme para conferir no celular.
 - [ ] Backup exportar/importar funciona.
 
 **Trilha**
 - [ ] Nó feito = círculo verde cheio com estrelas; pendente = branco com borda verde; atual destacado; pulado = cinza tracejado com "· pulado".
-- [ ] "Fechar a semana" só aparece com 2+ treinos feitos; o pulado ainda pode ser feito depois.
+- [ ] "Fechar semana" (link no cartão e popup de domingo) precisa de 1+ treino feito; o pulado ainda pode ser feito depois.
 
 **Geral**
 - [ ] Modo escuro (automático/claro/escuro) e letras maiores em Ajustes.

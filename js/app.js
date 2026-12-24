@@ -122,6 +122,20 @@ const icon = {
   upload: (s) => svg('<path d="M12 15V4M7 9l5-5 5 5M5 20h14"/>', s),
   list: (s) => svg('<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>', s),
   check: (s = 16) => svg('<path d="M5 12l5 5 9-10"/>', s, 'stroke-width="4"'),
+  bike: (s) => svg('<circle cx="5.5" cy="17.5" r="3.5"/><circle cx="18.5" cy="17.5" r="3.5"/><path d="M12 17.5V14l-3-3 4-3 2 3h3"/><circle cx="15" cy="5" r="1"/>', s, 'style="stroke-width:2"'),
+  bulb: (s) => svg('<path d="M9 18h6M10 22h4M15 14c.2-1 .7-1.7 1.5-2.5A6 6 0 0 0 18 8 6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/>', s),
+  palette: (s) => svg('<path d="M12 3a9 9 0 0 0 0 18c1.1 0 1.6-.8 1.6-1.6 0-1.2-1-1.4-1-2.4 0-.8.7-1.4 1.6-1.4H16a5 5 0 0 0 5-5c0-4.2-4-7.6-9-7.6z"/><path d="M7.5 11h.01M10 7.5h.01M15 7.5h.01"/>', s),
+  settings: (s) => svg('<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>', s),
+  save: (s) => svg('<path d="M5 3h11l5 5v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M7 3v5h8M7 21v-7h10v7"/>', s),
+  medal: (s) => svg('<circle cx="12" cy="15" r="6"/><path d="M9 10L6 3h4l2 4 2-4h4l-3 7"/>', s),
+  coin: (s) => svg('<circle cx="12" cy="12" r="9"/><path d="M12 8v8"/>', s, 'style="color:var(--gold-text)"'),
+  bolt2: (s) => svg('<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>', s),
+  crown: (s) => svg('<path d="M3 7l4 4 5-7 5 7 4-4-2 12H5z"/>', s),
+  smile: (s) => svg('<circle cx="12" cy="12" r="9"/><path d="M8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01"/>', s),
+  eye: (s) => svg('<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/>', s),
+  mustache: (s) => svg('<path d="M12 11c-2-3-5-2-6 0s-2 3-4 2c1 4 8 4 10 0 2 4 9 4 10 0-2 1-3 0-4-2s-4-3-6 0z"/>', s),
+  cap: (s) => svg('<path d="M4 17v-3a8 8 0 0 1 16 0v3M4 17h18M12 6V4"/>', s),
+  bow: (s) => svg('<path d="M12 12L4 7v10zM12 12l8-5v10z"/><circle cx="12" cy="12" r="2"/>', s),
   dumbbell: (s) => svg('<path d="M6 7v10M3 9v6M18 7v10M21 9v6M6 12h12"/>', s),
   lock: (s) => svg('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>', s),
   chest: (s) => svg('<path d="M3 10a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4v9H3z"/><path d="M3 12h18M10 12v3h4v-3"/>', s),
@@ -170,11 +184,15 @@ function resumeBar() {
   const done = session.status.filter((x) => x === 'done').length;
   const total = session.status.filter((x) => x !== 'skipped').length;
   const resting = session.restLeft > 0 ? ` · descanso <span id="rest-time-bar">${fmtTime(session.restLeft)}</span>` : '';
-  return `<a class="resume-bar" href="#/treino/${session.lesson.id}/${session.level.id}">
-    <span class="resume-bar__icon">${icon.playLine(20)}</span>
-    <span class="resume-bar__text"><b>${esc(lessonTitle(session.lesson))}</b><small>Em andamento · ${done} de ${total} feitos${resting}</small></span>
-    <span class="resume-bar__go">Continuar</span>
-  </a>`;
+  const day = session.staleDate || new Date(session.startedAt || Date.now()).toLocaleDateString('sv-SE');
+  const ago = daysBetween(day, today());
+  const since = ago <= 0 ? 'Hoje' : ago === 1 ? 'Ontem' : fmtDate(day);
+  const href = `#/treino/${session.lesson.id}/${session.level.id}`;
+  // Texto → mostra o treino na trilha. Continuar → volta para o treino.
+  return `<div class="resume-bar">
+    <button type="button" class="resume-bar__text" data-action="show-in-trail"><b>${esc(lessonTitle(session.lesson))}</b><small>${since} · ${done} de ${total} feitos${resting}</small></button>
+    <a class="resume-bar__go" href="${href}">Continuar</a>
+  </div>`;
 }
 
 // ---------- Regras de progresso ----------
@@ -210,6 +228,8 @@ const currentUnitN = () => {
 };
 const currentLesson = () => unitN(currentUnitN()).lessons.find((l) => !passedSet().has(l.id));
 
+let streakOnOpen = null;     // sequência como estava guardada, antes de contar as faltas
+
 function refreshWeekAndStreak() {
   // Zera o XP semanal na virada da semana (segunda-feira).
   const ws = weekStart();
@@ -229,8 +249,9 @@ function refreshWeekAndStreak() {
   }
 }
 
-function applyStreak() {
-  const t = today();
+function applyStreak(t = today()) {
+  // Treino antigo salvo depois de um mais novo não mexe na sequência.
+  if (profile.lastWorkoutDate && t < profile.lastWorkoutDate) return;
   if (!profile.lastWorkoutDate) { profile.streak = 1; }
   else if (profile.lastWorkoutDate !== t) {
     const missed = missedDays(profile.lastWorkoutDate, t, trainingDays());
@@ -424,14 +445,10 @@ const views = {
     const skipped = new Set(profile.skippedLessons || []);
     const curUnitL = unitN(curN).lessons;
     const doneInWeek = curUnitL.filter((l) => done.has(l.id)).length;
-    const closeCard = doneInWeek >= 2 && curUnitL.some((l) => !done.has(l.id)) ? `<div class="close-week" role="region" aria-label="Fechar a semana"><div><b>Terminou a semana?</b><span>O que faltou fica como "pulado". Dá para fazer depois.</span></div><button type="button" class="btn btn--primary" data-action="close-week">Fechar a semana</button></div>` : '';
-    const staleBanner = session?.staleDate && session.started ? `<div class="close-week" role="region" aria-label="Treino não finalizado"><div><b>Treino não finalizado</b><span>${esc(lessonTitle(session.lesson))} de ${fmtDate(session.staleDate)} ainda não foi salvo.</span></div><button type="button" class="btn btn--primary" data-action="finish-now">Salvar treino</button></div>` : '';
     const deloadBanner = deloadSuggested() ? `<div class="deload-card" role="region" aria-label="Semana leve"><b>Hora de uma semana leve?</b><span>Já se passaram ${DELOAD_EVERY} semanas de treino pesado. Uma semana com 15% menos carga ajuda a recuperar e voltar mais forte.</span><div class="deload-card__row"><button type="button" class="btn btn--primary" data-action="start-deload">Fazer semana leve</button><button type="button" class="btn btn--ghost" data-action="skip-deload">Agora não</button></div></div>` : (isDeload(curN) ? `<div class="deload-card deload-card--on" role="status"><b>Semana leve ativa</b><span>Cargas 15% menores nesta semana. Depois dela, tudo volta ao normal.</span></div>` : '');
     // Mostra só a unidade anterior, a atual e a próxima (a trilha é infinita).
     const from = Math.max(1, curN - 1);
     const shown = [from, ...(from < curN ? [curN] : []), curN + 1].map(unitN);
-    let mascotPlaced = false;
-    let afterCurrent = false;
 
     const unitBlock = (unit) => {
       const nodes = unit.lessons.map((l, i) => {
@@ -453,11 +470,7 @@ const views = {
         else node = `<button type="button" class="node node--open" data-action="open-lesson" data-id="${l.id}" aria-label="${esc(title)}">${openIcon}</button>`;
         const label = wk.short;
         const info = !isDone && l.type !== 'chest' && l.type !== 'trophy' ? (() => { try { const st = planStats(planFor(l, levels[0].id)); return `${st.exercises} exerc. · ${st.minutes} min`; } catch { return ''; } })() : '';
-        const showMascot = afterCurrent && !mascotPlaced;
-        if (showMascot) mascotPlaced = true;
-        if (isCurrent) afterCurrent = true;
-        const side = x < 0 ? 'path__mascot--right' : '';
-        return `<li class="path__item ${isCurrent ? 'path__item--current' : ''}" style="--x:${x}px">${showMascot ? `<span class="path__mascot ${side}">${mascot(110)}</span>` : ''}${node}<span class="node__label ${isDone ? 'node__label--done' : isCurrent ? '' : 'node__label--open'}" aria-hidden="true">${esc(label)}${skipped.has(l.id) && !isDone ? ' · pulado' : ''}</span>${info ? `<span class="node__info" aria-hidden="true">${info}</span>` : ''}</li>`;
+        return `<li class="path__item ${isCurrent ? 'path__item--current' : ''}" style="--x:${x}px">${node}<span class="node__label ${isDone ? 'node__label--done' : isCurrent ? '' : 'node__label--open'}" aria-hidden="true">${esc(label)}${skipped.has(l.id) && !isDone ? ' · pulado' : ''}</span>${info ? `<span class="node__info" aria-hidden="true">${info}</span>` : ''}</li>`;
       }).join('');
 
       return `
@@ -467,7 +480,10 @@ const views = {
             <span class="unit__eyebrow">${unit.eyebrow} · ${SPLITS[unit.split].name.toUpperCase()}</span>
             <h${unit.n === curN ? 1 : 2} class="unit__title">${esc(unit.title)}</h${unit.n === curN ? 1 : 2}>
             <span class="unit__prog"><i style="width:${Math.round(unit.lessons.filter((l) => done.has(l.id)).length / unit.lessons.length * 100)}%"></i></span>
-            <span class="unit__count">${unit.lessons.filter((l) => done.has(l.id)).length} de ${unit.lessons.length} feitos</span>
+            <span class="unit__foot">
+              <span class="unit__count">${unit.lessons.filter((l) => done.has(l.id)).length} de ${unit.lessons.length} feitos</span>
+              ${unit.n === curN && canCloseWeek() ? '<button type="button" class="unit__close" data-action="ask-week">Fechar semana</button>' : ''}
+            </span>
           </div>
         </div>
         <ol class="path" aria-label="Treinos da semana ${unit.n}">${nodes}</ol>
@@ -485,9 +501,7 @@ const views = {
         </div>
       </div>
       ${curN > 2 ? `<span class="units-done">${icon.check(14)} ${curN - 1} ${curN - 1 > 1 ? "semanas concluídas" : "semana concluída"}</span>` : ''}
-      ${deloadBanner}
-      ${staleBanner}
-      ${closeCard}
+      ${deloadBanner || moment()}
       ${shown.map(unitBlock).join('')}
       <div class="spacer"></div>
       ${bottomNav('trilha')}
@@ -509,8 +523,11 @@ const views = {
     const pct = Math.round((doneCount / active) * 100);
     const calibrating = isNewLoad(item.id) && !sets.some((x) => x.done);
     if (calibrating && session.calibFor !== item.id) { session.calibFor = item.id; session.calibLoad = sets[0].load; }
-    // Dica aparece sozinha na primeira vez do exercício; depois, só tocando no 💡.
-    const showTip = session.tipFor === exIndex ? session.showTip : !lastSets(item.id);
+    // Dica/observação e vídeo/foto ficam recolhidos, para a carga aparecer sem rolar.
+    const showTip = session.tipFor === exIndex && session.showTip;
+    const showMedia = session.mediaFor === exIndex;
+    const last = lastSets(item.id);
+    const canChange = !sets.some((x) => x.done);
 
     const video = ex.youtubeId
       ? ytBox(ex)
@@ -521,8 +538,8 @@ const views = {
       const cls = s.done ? 'set--done' : i === currentSet ? 'set--current' : '';
       const editable = i === currentSet;
       const load = editable && ex.increment
-        ? `<span class="stepper"><button type="button" data-action="load" data-d="-1" aria-label="Diminuir carga">−</button><span>${fmtLoad(s.load, ex)}</span><button type="button" data-action="load" data-d="1" aria-label="Aumentar carga">+</button></span>`
-        : `<span style="font-size:15px">${fmtLoad(s.load, ex)}</span>`;
+        ? `<span class="stepper"><button type="button" data-action="load" data-d="-1" aria-label="Diminuir carga">−</button><span>${fmtNum(s.load)}</span><button type="button" data-action="load" data-d="1" aria-label="Aumentar carga">+</button></span>`
+        : `<span>${ex.increment ? fmtNum(s.load) : fmtLoad(s.load, ex)}</span>`;
       const reps = editable
         ? `<span class="stepper"><button type="button" data-action="reps" data-d="-1" aria-label="${ex.unit === 's' ? 'Menos segundos' : 'Menos repetições'}">−</button><span>${fmtReps(s.reps, ex)}</span><button type="button" data-action="reps" data-d="1" aria-label="${ex.unit === 's' ? 'Mais segundos' : 'Mais repetições'}">+</button></span>`
         : `<span>${fmtReps(s.reps, ex)}</span>`;
@@ -543,39 +560,42 @@ const views = {
       ? `${ex.increment ? `<p class="notice">${nextLoad(item, sets) > sets[0].load ? `${icon.trend(18)} Próximo: ${fmtLoad(nextLoad(item, sets), ex)}` : `${icon.weight(18)} Próximo: ${fmtLoad(sets[0].load, ex)}`}</p>` : ''}
          <button type="button" class="btn btn--primary" data-action="next-exercise">${isLast ? `${icon.flag(22)} Finalizar` : `Próximo ${icon.arrow(22)}`}</button>`
       : `         ${session.restDoneFlash ? `<p class="notice notice--go">${icon.flame2(18)} Bora!</p>` : ''}
-         <button type="button" class="btn btn--primary" data-action="complete-set" aria-label="Concluir série ${currentSet + 1}">${icon.check(22)} Série ${currentSet + 1}</button>
+         <button type="button" class="btn btn--primary" data-action="complete-set">${icon.check(22)} Concluir série ${currentSet + 1}</button>
          ${item.rest && sets.some((x) => x.done) ? `<button type="button" class="btn btn--ghost" data-action="start-rest">${icon.timer(20)} Descansar ${item.rest} s</button>` : ''}`;
 
+    const swapBtn = canChange && (alternatives[item.id] || []).length ? `<button type="button" class="ex-link" data-action="open-swap" data-i="${exIndex}">${icon.swap(18)} Trocar</button>` : '';
+    const laterBtn = canChange && exIndex < total - 1 ? `<button type="button" class="ex-link" data-action="move-later" data-i="${exIndex}">${icon.clock(18)} Deixar para depois</button>` : '';
+    const loadHead = ex.increment ? `kg${ex.perSide ? ' cada' : ''}` : 'carga';
+
     return `
-    <section class="screen">
+    <section class="screen screen--ex">
       <div class="topbar">
         <button type="button" class="icon-btn" data-action="open-list" aria-label="Voltar para a lista de exercícios">${icon.back(24)}</button>
-        <div class="progress" role="progressbar" aria-label="Progresso do treino" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><div class="progress__bar" style="width:${pct}%"></div></div>
-        <span class="xp-pill">${icon.bolt(18)}+${session.xp}</span>
-        <button type="button" class="icon-btn" data-action="open-list" aria-label="Ver lista de exercícios">${icon.list(24)}</button>
-      </div>
-      <div>
         ${exDots(exIndex)}
-        <h1 class="display exercise__title">${esc(ex.name)}</h1>
-        <div class="tags"><span class="tag tag--lg">${icon.target(16)}${esc(ex.group)}</span><span class="tag tag--lg">${icon.repeat(16)}${item.sets}×${fmtTarget(item, ex)}</span>${item.rest ? `<span class="tag tag--lg">${icon.clock(16)}${item.rest} s</span>` : ''}</div>
-        ${item.note ? `<p class="ex-note">${esc(item.note)}</p>` : ''}
+        <span class="xp-pill">${icon.bolt(18)}+${session.xp}</span>
       </div>
-      ${mediaBox(ex, video)}
-      <div class="ex-tools">
-        ${lastSets(item.id) ? `<span class="tag tag--lg tag--last" title="Última vez">${icon.history(16)}${esc(lastSets(item.id))}</span>` : `<span class="tag tag--lg tag--new">${icon.flame2(16)}Novo</span>`}
-        <span class="ex-tools__gap"></span>
-        <button type="button" class="tool-btn ${showTip ? 'tool-btn--on' : ''}" data-action="toggle-tip" aria-pressed="${showTip}" aria-label="Dica de execução">💡</button>
-        ${(alternatives[item.id] || []).length && !sets.some((x) => x.done) ? `<button type="button" class="tool-btn" data-action="open-swap" data-i="${exIndex}" aria-label="Trocar exercício">${icon.swap(20)}</button>` : ''}
+      <div class="ex-head">
+        <button type="button" class="ex-head__media" data-action="toggle-media" aria-expanded="${showMedia}" aria-label="Ver vídeo e foto">${ex.img ? `<img src="assets/ex/${ex.img}-0.webp" alt="" width="96" height="72">` : ''}<span aria-hidden="true">${showMedia ? icon.up(18) : icon.playLine(16)}</span></button>
+        <div class="ex-head__text">
+          <h1 class="display">${esc(ex.name)}</h1>
+          <small>${item.sets} × ${fmtTarget(item, ex)}${item.rest ? ` · descanso ${item.rest} s` : ''}</small>
+          ${last ? `<small>Última vez: ${esc(last)}</small>` : `<span class="tag tag--new">${icon.flame2(14)}Novo</span>`}
+        </div>
       </div>
-      ${showTip ? `<div class="mascot-row tip-row">${mascot(72)}<p class="bubble tip">${esc(ex.tip)}</p></div>` : ''}
-      ${calibrating ? calibCard(item, ex) : `${warmupBlock()}
-      <div class="sets">
-        <div class="sets__head"><span aria-label="Série">#</span><span class="th-icon" aria-label="Carga">${icon.weight(16)}</span><span class="th-icon" aria-label="${ex.unit === 's' ? 'Tempo' : 'Repetições'}">${ex.unit === 's' ? icon.timer(16) : icon.repeat(16)}</span><span></span></div>
+      ${showMedia ? mediaBox(ex, video) : ''}
+      <div class="ex-folds">
+        <button type="button" class="ex-fold" data-action="toggle-tip" aria-expanded="${showTip}">${icon.bulb(18)}<span>Como fazer</span>${showTip ? icon.up(18) : icon.down(18)}</button>
+        ${showTip ? `${item.note ? `<p class="ex-note">${esc(item.note)}</p>` : ''}<div class="mascot-row tip-row">${mascot(72)}<p class="bubble tip">${esc(ex.tip)}</p></div>` : ''}
+        ${calibrating ? '' : warmupBlock()}
+      </div>
+      ${calibrating ? calibCard(item, ex) : `<div class="sets">
+        <div class="sets__head"><span aria-label="Série">#</span><span>${loadHead}</span><span>${ex.unit === 's' ? 'segundos' : ex.unit === 'min' ? 'minutos' : 'reps'}</span><span></span></div>
         <ol style="list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px">${rows}</ol>
       </div>`}
       <div class="spacer"></div>
       ${calibrating ? `<button type="button" class="btn btn--primary" data-action="calib-ok">${icon.check(22)} Confirmar carga</button>
-        <button type="button" class="btn btn--ghost" data-action="calib-skip">🤷 Não sei, usar ${fmtLoad(session.calibLoad, ex)}</button>` : action}
+        <button type="button" class="btn btn--ghost" data-action="calib-skip">Não sei, usar ${fmtLoad(session.calibLoad, ex)}</button>` : action}
+      ${swapBtn || laterBtn ? `<div class="ex-links">${swapBtn}${laterBtn}</div>` : ''}
     </section>
     ${session.swapFor !== null ? swapSheet(session.swapFor) : ''}
     ${session.restLeft > 0 && !calibrating ? restOverlay(ex, sets, currentSet) : ''}`;
@@ -586,13 +606,15 @@ const views = {
     return `
     <section class="screen done">
       <div class="spacer"></div>
-      <div class="done__mascot">${mascot(220)}</div>
+      <div class="done__mascot">${mascot(220, face(lastResult.loads.some((l) => l.pr) ? 'estrela' : lastResult.weekDone ? 'feliz' : myAvatarBase().eyes))}</div>
       <h1 class="display">Perfetto!</h1>
+      ${lastResult.loads.some((l) => l.pr) ? `<p class="done__cheer">Recorde novo: ${esc(lastResult.loads.filter((l) => l.pr).map((l) => l.name).join(', '))}</p>` : ''}
+      ${lastResult.weekDone ? `<p class="done__cheer">Semana ${lastResult.weekDone} completa</p>` : ''}
       ${starsHtml(lastResult.stars ?? 3, 40, 'stars--big')}
       <p class="muted" style="font-weight:700">${esc(lastResult.title)} concluído${lastResult.skipped ? ` · ${lastResult.skipped} ${lastResult.skipped > 1 ? 'exercícios ficaram de fora' : 'exercício ficou de fora'}` : ''}</p>
       <div class="done__cards">
         <div class="done__card"><strong style="color:var(--gold-text)">+${lastResult.xp}</strong><span>XP</span></div>
-        <div class="done__card"><strong style="color:#B4530F">+${lastResult.coins ?? 0}</strong><span>🪙 MOEDAS</span></div>
+        <div class="done__card"><strong style="color:#B4530F">+${lastResult.coins ?? 0}</strong><span>MOEDAS</span></div>
         <div class="done__card"><strong style="color:var(--orange-text)">${lastResult.streak}</strong><span>NA SEQUÊNCIA</span></div>
       </div>
       ${lastResult.levelUp ? `<div class="levelup" role="status">
@@ -601,11 +623,11 @@ const views = {
       </div>` : ''}
       ${lastResult.newBadges?.length ? `<div class="newbadges" role="status">
         <h2 class="section-title">${lastResult.newBadges.length > 1 ? 'Novas conquistas' : 'Nova conquista'}</h2>
-        <ul>${lastResult.newBadges.map((b) => `<li><span class="badge__emoji" aria-hidden="true">${b.emoji}</span><span><b>${esc(b.name)}</b><small>${esc(b.desc)}</small></span></li>`).join('')}</ul>
+        <ul>${lastResult.newBadges.map((b) => `<li><span class="badge__emoji" aria-hidden="true">${icon[b.ico](28)}</span><span><b>${esc(b.name)}</b><small>${esc(b.desc)}</small></span></li>`).join('')}</ul>
       </div>` : ''}
       ${lastResult.loads.length ? `<div class="done__loads">
         <h2 class="section-title">Cargas do próximo treino</h2>
-        <ul>${lastResult.loads.map((l) => `<li><span>${esc(l.name)}</span><span>${fmtLoad(l.load, l.ex)}${l.up ? ' ↑' : l.down ? ' ↓' : ''}${l.pr ? ' <span class="pr-medal">🏅</span> recorde!' : ''}</span></li>`).join('')}</ul>
+        <ul>${lastResult.loads.map((l) => `<li><span>${esc(l.name)}</span><span>${fmtLoad(l.load, l.ex)}${l.up ? ' ↑' : l.down ? ' ↓' : ''}${l.pr ? ` <span class="pr-medal">${icon.medal(16)}</span> recorde!` : ''}</span></li>`).join('')}</ul>
       </div>` : ''}
       <div class="spacer"></div>
       <a class="btn btn--primary" href="#/trilha">Continuar ${icon.arrow(22)}</a>
@@ -670,7 +692,6 @@ function calibCard(item, ex) {
   const v = session.calibLoad;
   const big = ex.increment * (ex.increment >= 5 ? 2 : 5);   // passo longo: 10 kg em máquina, 5–12,5 kg em barra/halter
   return `<div class="calib" role="group" aria-label="Com quanto você faz este exercício?">
-    <span class="calib__icon" aria-hidden="true">⚖️</span>
     <b class="calib__q">Com quanto você faz?</b>
     <div class="calib__row">
       <button type="button" class="round-btn" data-action="calib" data-d="${-big}" aria-label="Menos ${fmtNum(big)} kg">${icon.minus(16)}<small>${fmtNum(big)}</small></button>
@@ -679,26 +700,21 @@ function calibCard(item, ex) {
       <button type="button" class="round-btn" data-action="calib" data-d="${ex.increment}" aria-label="Mais ${fmtNum(ex.increment)} kg">${icon.plus(20)}</button>
       <button type="button" class="round-btn" data-action="calib" data-d="${big}" aria-label="Mais ${fmtNum(big)} kg">${icon.plus(16)}<small>${fmtNum(big)}</small></button>
     </div>
-    <span class="tags" style="justify-content:center;margin-top:0"><span class="tag">${icon.repeat(14)}${item.sets}×${fmtTarget(item, ex)}</span></span>
   </div>`;
 }
 
 // Barrinhas de progresso: uma por exercício, na ordem da lista. Toque para ir até ele.
 // verde = feito · verde pela metade = algumas séries · amarelo com anel = exercício atual · tracejado = pulado · cinza = falta
 function exDots(current) {
-  const n = session.items.length;
-  let feitos = 0;
   const dots = session.items.map((it, i) => {
     const sets = session.allSets[i];
     const done = session.status[i] === 'done' || (session.started && session.status[i] === 'pending' && allSetsDone(i));
     const some = sets.some((x) => x.done);
-    if (done) feitos += 1;
     const cls = [done ? 'on' : some ? 'part' : '', session.status[i] === 'skipped' ? 'skip' : '', i === current ? 'now' : ''].filter(Boolean).join(' ');
     const label = `${i + 1}. ${exercises[it.id].name}: ${done ? 'feito' : session.status[i] === 'skipped' ? 'pulado' : some ? 'em andamento' : 'falta fazer'}`;
     return `<button type="button" class="${cls}" data-action="go-exercise" data-i="${i}" aria-label="${esc(label)}"${i === current ? ' aria-current="step"' : ''}></button>`;
   }).join('');
-  return `<div class="ex-prog"><div class="ex-dots">${dots}</div>
-    <div class="ex-prog__txt"><span>Exercício ${current + 1} de ${n}</span><span><b>${feitos}</b> feito${feitos === 1 ? '' : 's'}</span></div></div>`;
+  return `<div class="ex-dots">${dots}</div>`;
 }
 
 function warmupBlock() {
@@ -708,10 +724,10 @@ function warmupBlock() {
   const rows = w.sets.map((st, i) => `<li><button type="button" class="warm ${st.done ? 'warm--done' : ''}" data-action="warmup" data-i="${i}" aria-pressed="${st.done}">
       <span class="warm__check">${st.done ? icon.check(14) : ''}</span>
       <span>${fmtLoad(st.load, ex)} × ${st.reps}</span></button></li>`).join('');
-  return `<div class="warmup">
-    <span class="warmup__title">${icon.flame2(16)} Aquecimento</span>
-    <ul>${rows}</ul>
-  </div>`;
+  const open = session.warmFor === session.exIndex;
+  const summary = w.sets.every((st) => st.done) ? `${icon.check(14)} feito` : w.sets.map((st) => `${fmtNum(st.load)} kg × ${st.reps}`).join(' · ');
+  return `<button type="button" class="ex-fold" data-action="toggle-warm" aria-expanded="${open}">${icon.flame2(18)}<span>Aquecimento</span><small>${summary}</small>${open ? icon.up(18) : icon.down(18)}</button>
+  ${open ? `<div class="warmup"><ul>${rows}</ul></div>` : ''}`;
 }
 
 // Folha de detalhe: toque no exercício da lista, só para ver como é (sem começar).
@@ -741,6 +757,7 @@ function detailSheet(i) {
     ${mediaBox(ex, video)}
     <div class="mascot-row tip-row">${mascot(72)}<p class="bubble tip">${esc(ex.tip)}</p></div>
     ${go}
+    ${state === 'pending' && (alternatives[item.id] || []).length && !session.allSets[i].some((x) => x.done) ? `<button type="button" class="btn btn--ghost" data-action="open-swap" data-i="${i}">${icon.swap(20)} Trocar exercício</button>` : ''}
   </div>`;
 }
 
@@ -792,29 +809,26 @@ function swapSheet(i) {
   const ex = exercises[item.id];
   const original = item.swappedFrom || item.id;
   const options = swapOptions(i).filter((id) => !profile.unavailable?.[id]);
-  const cards = options.map((id) => {
+  const rows = options.map((id) => {
     const alt = exercises[id];
     const load = profile.loads[id] ?? alt.startLoad;
-    return `<li><button type="button" class="level swap-opt" data-action="do-swap" data-id="${id}">
-      <span class="level__head"><span class="level__name" style="font-size:18px">${esc(alt.name)}</span>${id === original ? '<span class="tag tag--flag">original</span>' : ''}</span>
-      <span class="level__meta"><span class="tag">${icon.target(14)}${esc(alt.group)}</span><span class="tag">${icon.weight(14)}${fmtLoad(load, alt)}</span></span>
-      ${lastSets(id) ? `<span class="level__meta"><span class="tag tag--ghost">${icon.history(13)}${esc(lastSets(id))}</span></span>` : ''}
-    </button></li>`;
+    const meta = [alt.increment ? fmtLoad(load, alt) : '', id === original ? 'original' : '', lastSets(id) ? `última vez ${lastSets(id)}` : ''].filter(Boolean).join(' · ');
+    const photo = alt.img ? `<img class="ex-row__photo" src="assets/ex/${alt.img}-0.webp" alt="" loading="lazy" width="56" height="56">` : `<span class="ex-row__photo">${muscle(workoutOf(session.lesson).ico, 28)}</span>`;
+    return `<li class="wl__row"><button type="button" class="ex-row__main" data-action="do-swap" data-id="${id}">${photo}<span class="ex-row__text"><b>${esc(alt.name)}</b>${meta ? `<small>${esc(meta)}</small>` : ''}</span></button></li>`;
   }).join('');
   return `
   <div class="sheet-backdrop" data-action="close-swap"></div>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="swap-title" tabindex="-1">
     <div class="sheet__head">
       <div>
-        <span class="eyebrow">${icon.swap(14)} TROCAR EXERCÍCIO</span>
-        <h2 class="display sheet__title" id="swap-title">${esc(ex.name)}</h2>
-        <span class="tags"><span class="tag">${icon.repeat(14)}${item.sets}×${fmtTarget(item, ex)}</span></span>
+        <h2 class="display sheet__title" id="swap-title">Trocar exercício</h2>
+        <p class="ex-summary">${esc(ex.name)} · ${item.sets} × ${fmtTarget(item, ex)}</p>
       </div>
       <button type="button" class="icon-btn" data-action="close-swap" aria-label="Fechar">${icon.close(24)}</button>
     </div>
-    <ul class="levels">${cards}</ul>
-    <button type="button" class="btn btn--ghost swap-missing" data-action="mark-unavailable">Esse aparelho não tem na minha academia</button>
-    <p class="swap-missing__hint">O app troca agora e passa a usar a alternativa nos próximos treinos. Dá pra desfazer em Perfil → Ajustes.</p>
+    <ul class="wl swap-rows">${rows}</ul>
+    <button type="button" class="btn btn--ghost swap-missing" data-action="mark-unavailable">Não tem na minha academia</button>
+    <p class="swap-missing__hint">Vale para os próximos treinos. Dá para desfazer em Ajustes.</p>
   </div>`;
 }
 
@@ -881,40 +895,27 @@ function workoutList() {
 
   const rows = s.items.map((item, i) => {
     const ex = exercises[item.id];
-    const state = s.status[i] === 'pending' && s.started && allSetsDone(i) ? 'done' : s.status[i];
+    const state = isDone(i) ? 'done' : s.status[i];
     const isCurrent = s.started && i === s.exIndex && state === 'pending';
     const doneSets = s.allSets[i].filter((x) => x.done).length;
-    const last = lastSets(item.id) && state !== 'skipped' ? lastSets(item.id) : '';
-    const loadTxt = ex.increment ? (isNewLoad(item.id) ? 'carga a descobrir' : fmtLoad(s.allSets[i][0].load, ex)) : '';
-    const meta = `<span class="wl__line">${icon.repeat(14)}${item.sets}×${fmtTarget(item, ex)}${loadTxt ? ` · ${loadTxt}` : ''}</span>${last ? `<span class="wl__last">${icon.history(13)}Última vez: ${esc(last)}</span>` : ''}`;
-    let badge = '';
-    if (state === 'done') badge = `<span class="wl__badge wl__badge--done">${icon.check(14)} Feito</span>`;
-    else if (state === 'skipped') badge = `<span class="wl__badge">${icon.pause(12)} Pulado</span>`;
-    else if (isCurrent) badge = `<span class="wl__badge wl__badge--now">${icon.playLine(12)} Agora</span>`;
-    else if (doneSets) badge = `<span class="wl__badge">${doneSets} de ${item.sets} séries</span>`;
-
-    let actionsHtml = '';
-    if (state === 'skipped') actionsHtml = `<button type="button" class="wl__btn wl__btn--go" data-action="go-exercise" data-i="${i}" aria-label="Voltar para ${esc(ex.name)} e fazer agora">${icon.playLine(18)}Fazer</button>`;
-    else if (state === 'pending') {
-      const canSwapBtn = (alternatives[item.id] || []).length && !doneSets;
-      const swapBtn = canSwapBtn ? `<button type="button" class="wl__btn wl__btn--icon" data-action="open-swap" data-i="${i}" aria-label="Trocar ${esc(ex.name)} por outro" title="Trocar">${icon.swap(20)}</button>` : '';
-      const laterBtn = isCurrent && i < s.items.length - 1 ? `<button type="button" class="wl__btn wl__btn--icon" data-action="move-later" data-i="${i}" aria-label="Deixar ${esc(ex.name)} para depois" title="Deixar pra depois">${icon.pause(20)}</button>` : '';
-      const playBtn = isCurrent ? '' : `<button type="button" class="wl__btn wl__btn--go" data-action="go-exercise" data-i="${i}" aria-label="${s.started ? 'Fazer' : 'Começar por'} ${esc(ex.name)} agora">${icon.playLine(18)}Fazer</button>`;
-      const checkBtn = `<button type="button" class="wl__btn wl__btn--ok" data-action="mark-ex-done" data-i="${i}" aria-label="Já fiz ${esc(ex.name)}: marcar como feito">${icon.check(18)}Já fiz</button>`;
-      actionsHtml = swapBtn + laterBtn + checkBtn + playBtn;
-    } else if (state === 'done') {
-      actionsHtml = `<button type="button" class="wl__btn" data-action="undo-ex-done" data-i="${i}" aria-label="Desfazer ${esc(ex.name)}">${icon.undo(18)}Desfazer</button>`;
-    }
+    const loadTxt = ex.increment && !isNewLoad(item.id) ? fmtLoad(s.allSets[i][0].load, ex) : '';
+    const status = state === 'skipped' ? 'pulado' : state === 'pending' && doneSets ? `${doneSets} de ${item.sets} séries` : isCurrent ? 'agora' : '';
+    const meta = [`${item.sets} × ${fmtTarget(item, ex)}`, loadTxt, item.swappedFrom ? 'trocado' : '', status].filter(Boolean).join(' · ');
     const canSwap = state === 'pending' && (alternatives[item.id] || []).length && !doneSets;
     const swipe = state === 'pending' ? (canSwap ? 'both' : 'skip') : state === 'skipped' ? 'skip' : 'none';
+    // Com o treino em andamento, a linha abre o exercício; antes de começar (ou já feito), abre os detalhes.
+    const open = state === 'skipped' || (s.started && state !== 'done') ? 'go-exercise' : 'open-detail';
+    const photo = ex.img ? `<img class="ex-row__photo" src="assets/ex/${ex.img}-0.webp" alt="" loading="lazy" width="56" height="56">` : `<span class="ex-row__photo">${muscle(wk.ico, 28)}</span>`;
+    const check = state === 'done'
+      ? `<button type="button" class="ex-row__check ex-row__check--on" data-action="undo-ex-done" data-i="${i}" aria-label="Desfazer ${esc(ex.name)}"><span>${icon.check(18)}</span></button>`
+      : state === 'pending' ? `<button type="button" class="ex-row__check" data-action="mark-ex-done" data-i="${i}" aria-label="Já fiz ${esc(ex.name)}: marcar como feito"><span>${icon.check(18)}</span></button>`
+      : '<span class="ex-row__check"></span>';
     return `<li class="wl__row" data-swipe="${swipe}" data-i="${i}">
       <span class="wl__bg wl__bg--skip" aria-hidden="true">${state === 'skipped' ? `${icon.undo(20)} Incluir` : `${icon.close(18)} Pular`}</span>
       <span class="wl__bg wl__bg--swap" aria-hidden="true">${icon.swap(20)} Trocar</span>
-      <div class="wl__item wl__item--${state} ${isCurrent ? 'wl__item--current' : ''}">
-      <span class="wl__num">${state === 'done' ? icon.check(16) : i + 1}</span>
-      <button type="button" class="wl__text" data-action="open-detail" data-i="${i}" aria-label="Ver detalhes de ${esc(ex.name)}"><span class="wl__name">${esc(ex.name)}</span><span class="wl__meta">${meta}</span>${item.swappedFrom ? `<span class="wl__last">${icon.swap(13)} ${esc(exercises[item.swappedFrom].name)}</span>` : ''}${badge}</button>
-      ${item.note ? `<span class="wl__note">${esc(item.note)}</span>` : ''}
-      <span class="wl__actions">${actionsHtml}</span>
+      <div class="wl__item ex-row ex-row--${state} ${isCurrent ? 'ex-row--current' : ''}">
+        <button type="button" class="ex-row__main" data-action="${open}" data-i="${i}">${photo}<span class="ex-row__text"><b>${esc(ex.name)}</b><small>${meta}</small></span></button>
+        ${check}
       </div>
     </li>`;
   }).join('');
@@ -940,17 +941,13 @@ function workoutList() {
     </div>
     <div>
       <h1 class="display exercise__title">${esc(lessonTitle(s.lesson))}</h1>
-      <div class="tags">
-        <span class="tag tag--lg">${levelBars(s.level.id)}${esc(s.level.name)}</span>
-        <span class="tag tag--lg">${icon.dumbbell(16)}${plan.length}</span>
-        <span class="tag tag--lg">${icon.layers(16)}${st.sets}</span>
-        <span class="tag tag--lg">${icon.timer(16)}${st.minutes}′</span>
-      </div>
+      <p class="ex-summary">${plan.length} exercícios · ${st.minutes} min · ${esc(s.level.name)}</p>
     </div>
-    ${!s.started ? `<div class="warm-hint" aria-label="Aqueça 5 minutos na bike ou esteira">🚴 <b>5′</b> <span>aquecimento</span></div>` : ''}
     ${s.deload ? `<p class="notice notice--deload" role="status">${icon.weight(18)} <b>Semana leve:</b> cargas com 15% a menos para recuperar. Suas cargas normais voltam na próxima semana.</p>` : ''}
-    ${pending && !s.started ? `<p class="wl__hint">Toque no <b>✓</b> se você já fez o exercício · Arraste: <b>→ pular</b> · <b>← trocar</b></p>` : ''}
-    <ol class="wl">${rows}</ol>
+    <ol class="wl">
+      ${!s.started ? `<li class="ex-row ex-row--warm"><span class="ex-row__main"><span class="ex-row__photo">${icon.bike(26)}</span><span class="ex-row__text"><b>Aquecimento</b><small>5 min de bike ou esteira</small></span></span></li>` : ''}
+      ${rows}
+    </ol>
     <div class="spacer"></div>
     ${footer}
   </section>`;
@@ -967,7 +964,7 @@ function helpSheet() {
       <button type="button" class="icon-btn" data-action="close-help" aria-label="Fechar">${icon.close(24)}</button></div>
     <ul class="plain-list help-list">
       <li><b>Trilha:</b> toque no treino e escolha o nível. Pode fazer fora de ordem.</li>
-      <li><b>✓ na lista:</b> já fez o exercício? Toque no ✓, sem precisar começar.</li>
+      <li><b>✓ na lista:</b> já fez o exercício? Toque no ✓, sem precisar começar. Toque na linha para ver o exercício.</li>
       <li><b>Arrastar para a direita:</b> pula o exercício. <b>Para a esquerda:</b> troca por um parecido.</li>
       <li><b>Descansar:</b> o cronômetro só começa quando você toca no botão de descanso.</li>
       <li><b>Fechar a semana:</b> não vai fazer todos os treinos? Feche a semana e a próxima abre.</li>
@@ -977,6 +974,73 @@ function helpSheet() {
     </ul>
     <button type="button" class="btn btn--primary" data-action="close-help">Entendi</button>
   </div>`;
+}
+
+// ---------- Avisos que abrem na trilha (um por vez) ----------
+let staleHidden = false;     // "Agora não": volta na próxima vez que abrir o app
+let weekHidden = false;      // fechou sem responder
+let weekAsked = false;       // aberto pelo link "Fechar semana"
+
+// Domingo mais recente (hoje, se for domingo).
+const lastSunday = () => { const d = new Date(); d.setDate(d.getDate() - d.getDay()); return d.toLocaleDateString('sv-SE'); };
+// Treinos feitos e faltando na semana atual da trilha.
+function weekState() {
+  const passed = passedSet();
+  const lessons = unitN(currentUnitN()).lessons;
+  return {
+    total: lessons.length,
+    done: lessons.filter((l) => profile.completedLessons.includes(l.id)).map((l) => l.id),
+    missing: lessons.filter((l) => !passed.has(l.id)).map((l) => l.id)
+  };
+}
+const canCloseWeek = () => { const w = weekState(); return w.done.length > 0 && w.missing.length > 0; };
+// Pergunta no domingo (ou na próxima vez que abrir), até a pessoa responder.
+function weekDue() {
+  const sunday = lastSunday();
+  if (weekHidden || (profile.weekAsked || '') >= sunday || !canCloseWeek()) return false;
+  const { done } = weekState();
+  return data.readWorkouts().some((w) => done.includes(w.lessonId) && w.date <= sunday);
+}
+function currentPopup() {
+  if (!staleHidden && session?.staleDate && session.started && !session.expired && anySetDone()) return 'stale';
+  if (canCloseWeek() && (weekAsked || weekDue())) return 'week';
+  return null;
+}
+function popupSheet() {
+  const kind = currentPopup();
+  if (!kind) return '';
+  let title, text, main, no;
+  if (kind === 'stale') {
+    const n = session.allSets.filter((sets) => sets.some((x) => x.done)).length;
+    title = `${esc(lessonTitle(session.lesson))} ficou aberto`;
+    text = `${fmtDate(session.staleDate)} · ${n} de ${session.items.length} exercícios feitos`;
+    main = '<button type="button" class="btn btn--primary" data-action="save-stale">Salvar treino</button>';
+    no = '<button type="button" class="btn btn--ghost" data-action="close-popup">Agora não</button>';
+  } else {
+    const w = weekState();
+    title = 'Fechar a semana?';
+    text = `${w.done.length} de ${w.total} feitos. ${w.missing.length > 1 ? `Os outros ${w.missing.length} ficam como pulados` : 'O que falta fica como pulado'}.`;
+    main = '<button type="button" class="btn btn--primary" data-action="close-week">Fechar a semana</button>';
+    no = '<button type="button" class="btn btn--ghost" data-action="week-no">Ainda não</button>';
+  }
+  return `<div class="sheet-backdrop" data-action="close-popup"></div>
+  <div class="sheet sheet--ask" role="dialog" aria-modal="true" aria-labelledby="ask-title" tabindex="-1">
+    <h2 class="display sheet__title" id="ask-title">${title}</h2>
+    <p class="muted">${text}</p>
+    ${main}
+    ${no}
+  </div>`;
+}
+
+// ---------- Treinitto reage ----------
+let closedWeek = null;       // semana que acabou de ser fechada (some ao reabrir o app)
+const face = (eyes) => ({ ...myAvatarBase(), eyes });
+function moment() {
+  const say = (eyes, text) => `<div class="moment" role="status">${mascot(84, face(eyes))}<p class="bubble">${text}</p></div>`;
+  if (closedWeek) return say('feliz', `Semana ${closedWeek} fechada. A próxima já está aberta.`);
+  const last = profile.lastWorkoutDate;
+  if (!last || session?.started || missedDays(last, today(), trainingDays()) < 2) return '';
+  return say('brilho', `Faz ${daysBetween(last, today())} dias desde o último treino. Bora voltar?`);
 }
 
 function levelSheet(lessonId) {
@@ -1048,30 +1112,27 @@ function recordsBlock(list) {
   const series = loadSeries(list);
   const ids = Object.keys(series).sort((a, b) => (exercises[a].name).localeCompare(exercises[b].name, 'pt-BR'));
   if (!ids.length) return '';
-  return `<h2 class="section-title">🏅 Recordes</h2>
+  return `<h2 class="section-title">${icon.medal(20)} Recordes</h2>
   <ul class="hist-list">${ids.map((id) => {
     const pts = series[id]; const ex = exercises[id];
     const best = pts.reduce((m, x) => (x.load > m.load ? x : m), pts[0]);
-    return `<li><details class="hist"><summary><span class="hist__text"><span class="hist__title">${esc(ex.name)}</span><span class="tags" style="margin-top:4px"><span class="tag">🏅 ${fmtLoad(best.load, ex)}</span><span class="tag">${fmtDate(best.date)}</span></span></span><span class="hist__chev" aria-hidden="true">${icon.back(18)}</span></summary><div style="padding:8px 4px">${lineChart(pts, ex.name)}</div></details></li>`;
+    return `<li><details class="hist"><summary><span class="hist__text"><span class="hist__title">${esc(ex.name)}</span><span class="tags" style="margin-top:4px"><span class="tag">${icon.medal(14)}${fmtLoad(best.load, ex)}</span><span class="tag">${fmtDate(best.date)}</span></span></span><span class="hist__chev" aria-hidden="true">${icon.back(18)}</span></summary><div style="padding:8px 4px">${lineChart(pts, ex.name)}</div></details></li>`;
   }).join('')}</ul>`;
 }
-// Resumo: esta semana x semana passada.
-function weeklySummary(list) {
+// Volume e minutos desta semana, comparados com a anterior.
+function weekTotals(list) {
   const ws = weekStart();
   const pd = new Date(`${ws}T12:00:00`); pd.setDate(pd.getDate() - 7);
   const prevStart = pd.toLocaleDateString('sv-SE');
   const vol = (w) => (w.results || []).reduce((t, r) => { const ex = exercises[r.exerciseId]; return t + (r.sets || []).reduce((a, x) => a + x.load * (ex?.unit ? 0 : x.reps) * (ex?.perSide ? 2 : 1), 0); }, 0);
   const cur = list.filter((w) => w.date >= ws);
-  const prev = list.filter((w) => w.date >= prevStart && w.date < ws);
-  if (!cur.length && !prev.length) return '';
+  if (!cur.length) return '';
   const sum = (a, f) => a.reduce((t, w) => t + f(w), 0);
-  const row = (label, c, p, fmt) => `<li><span>${label}</span><span class="evo__val"><b>${fmt(c)}</b>${p ? `<em>${c >= p ? '+' : ''}${fmt(c - p)}</em>` : ''} <small class="muted">antes: ${fmt(p)}</small></span></li>`;
-  return `<h2 class="section-title">${icon.calendar(18)} Resumo da semana</h2>
-  <ul class="evo">
-    ${row('Treinos', cur.length, prev.length, (n) => String(n))}
-    ${row('Volume (kg)', Math.round(sum(cur, vol)), Math.round(sum(prev, vol)), (n) => fmtNum(n))}
-    ${row('Minutos', sum(cur, (w) => w.minutes || 0), sum(prev, (w) => w.minutes || 0), (n) => fmtNum(n))}
-  </ul>`;
+  const v = Math.round(sum(cur, vol));
+  const before = Math.round(sum(list.filter((w) => w.date >= prevStart && w.date < ws), vol));
+  const mins = sum(cur, (w) => w.minutes || 0);
+  const diff = before && v !== before ? ` (${v > before ? '+' : ''}${fmtNum(v - before)})` : '';
+  return [v ? `${fmtNum(v)} kg levantados${diff}` : '', mins ? `${fmtNum(mins)} min` : ''].filter(Boolean).join(' · ');
 }
 
 function treinosView() {
@@ -1128,16 +1189,9 @@ function treinosView() {
     <h1 class="display" style="font-size:28px">Seus treinos</h1>
 
     <div class="week-card">
-      <div>
-        <span class="eyebrow">${icon.calendar(14)} ESTA SEMANA</span>
-        <span class="week-card__num">${thisWeek} de ${goal} dias</span>
-        ${weekStrip(weekDates)}
-      </div>
-      <div class="week-card__stats">
-        <span>${icon.flame(18)} <b>${profile.streak}</b> na sequência</span>
-        <span>${icon.bolt(18)} <b>${fmtNum(profile.xp)}</b> XP</span>
-        <span>${icon.dumbbell(18)} <b>${list.length}</b> ${list.length === 1 ? 'treino' : 'treinos'}</span>
-      </div>
+      <span class="week-card__num">${thisWeek} de ${goal} dias nesta semana</span>
+      ${weekStrip(weekDates)}
+      ${weekTotals(list) ? `<span class="week-card__totals">${weekTotals(list)}</span>` : ''}
     </div>
 
     ${next ? `<a class="next-card" href="#/trilha">
@@ -1146,7 +1200,6 @@ function treinosView() {
       <span class="next-card__go">${icon.arrow(20)}</span>
     </a>` : ''}
 
-    ${weeklySummary(list)}
     ${recordsBlock(list)}
 
     <h2 class="section-title">${icon.history(18)} Histórico</h2>
@@ -1167,21 +1220,20 @@ function treinosView() {
 }
 
 // Perfil: nível, evolução do Treinitto, conquistas e ajustes.
-// Perfil: topo (avatar, nível, números), semana, evolução e um menu com as subtelas.
+// Perfil: topo (avatar, nível), menu com as subtelas e a evolução do Treinitto.
 function perfilView() {
   const sub = parseRoute().param;
   if (sub === 'visual') return shopView();
-  if (sub === 'conquistas') return perfilSub('conquistas', '🏆 Conquistas', conquistasBody());
-  if (sub === 'ajustes') return perfilSub('ajustes', '⚙️ Ajustes', ajustesBody());
-  if (sub === 'backup') return perfilSub('backup', '💾 Backup', backupBody());
-  if (sub === 'semana') return perfilSub('semana', '🗓️ Editar semana', semanaBody(), '#/perfil/ajustes');
+  if (sub === 'conquistas') return perfilSub('conquistas', 'Conquistas', conquistasBody());
+  if (sub === 'ajustes') return perfilSub('ajustes', 'Ajustes', ajustesBody());
+  if (sub === 'backup') return perfilSub('backup', 'Backup', backupBody());
+  if (sub === 'semana') return perfilSub('semana', 'Editar semana', semanaBody(), '#/perfil/ajustes');
 
   const lv = levelInfo(profile.xp);
   const list = history || [];
   const badges = achievements(profile, list, exercises);
   const got = badges.filter((b) => b.done).length;
-  const ws = weekStart();
-  const weekDates = new Set(list.filter((w) => w.date >= ws).map((w) => w.date));
+  const best = Math.max(profile.bestStreak || 0, profile.streak);
   const lastB = profile.lastBackup;
   const backupLate = !lastB || daysBetween(lastB, today()) >= 14;
 
@@ -1203,10 +1255,11 @@ function perfilView() {
 
   return `<section class="screen screen--nav">
     <div class="hero">
-      <span class="coins-pill" aria-label="${profile.coins || 0} moedas">🪙 ${fmtNum(profile.coins || 0)}</span>
-      <a class="hero__mascot" href="#/perfil/visual" aria-label="Personalizar o Treinitto">${mascot(200)}<span class="hero__edit" aria-hidden="true">🎨</span></a>
+      <span class="coins-pill" aria-label="${profile.coins || 0} moedas">${icon.coin(18)}${fmtNum(profile.coins || 0)}</span>
+      <a class="hero__mascot" href="#/perfil/visual" aria-label="Personalizar o Treinitto">${mascot(200)}<span class="hero__edit" aria-hidden="true">${icon.palette(18)}</span></a>
       <span class="eyebrow">${esc(STAGES[lv.stage - 1].name.toUpperCase())}</span>
       <h1 class="display hero__name">${esc(profile.name || 'Você')}</h1>
+      <p class="hero__facts">${list.length} ${list.length === 1 ? 'treino' : 'treinos'} · melhor sequência: ${best} ${best === 1 ? 'dia' : 'dias'}</p>
       <div class="lvl">
         <span class="lvl__badge" aria-hidden="true">${lv.level}</span>
         <div class="lvl__info">
@@ -1218,21 +1271,11 @@ function perfilView() {
     </div>
 
     <ul class="menu">
-      ${row('visual', '🎨', 'Personalizar', `🪙 ${fmtNum(profile.coins || 0)}`)}
-      ${row('conquistas', '🏆', 'Conquistas', `${got}/${badges.length}`)}
-      ${row('ajustes', '⚙️', 'Ajustes')}
-      ${row('backup', '💾', 'Backup', backupLate ? '⏰' : `✓ ${fmtDate(lastB)}`, backupLate)}
+      ${row('visual', icon.palette(22), 'Personalizar', `${icon.coin(15)} ${fmtNum(profile.coins || 0)}`)}
+      ${row('conquistas', icon.trophy(22), 'Conquistas', `${got}/${badges.length}`)}
+      ${row('ajustes', icon.settings(22), 'Ajustes')}
+      ${row('backup', icon.save(22), 'Backup', backupLate ? icon.clock(15) : `${icon.check(12)} ${fmtDate(lastB)}`, backupLate)}
     </ul>
-
-    <div class="pstat-grid">
-      <div class="pstat">${icon.flame(22)}<b>${profile.streak}</b><small>sequência</small></div>
-      <div class="pstat">${icon.trophy(22)}<b>${Math.max(profile.bestStreak || 0, profile.streak)}</b><small>recorde</small></div>
-      <div class="pstat">${icon.dumbbell(22)}<b>${list.length}</b><small>treinos</small></div>
-      <div class="pstat">${icon.freeze(22)}<b>${profile.freezes ?? 0}</b><small>congelam.</small></div>
-    </div>
-
-    <h2 class="section-title">${icon.calendar(18)} Esta semana</h2>
-    ${weekStrip(weekDates)}
 
     <h2 class="section-title">${icon.trend(18)} Evolução</h2>
     <ol class="evo-path">${stages}</ol>
@@ -1256,7 +1299,7 @@ function shopView() {
   const lvNow = levelInfo(profile.xp).level;
 
   const tabs = AVATAR_CATS.map((c) => `<button type="button" role="tab" class="shop-tab" aria-selected="${c.id === cat}" data-action="shop-cat" data-cat="${c.id}">
-      <span aria-hidden="true">${c.emoji}</span><small>${c.name}</small></button>`).join('');
+      <span aria-hidden="true">${icon[c.ico](22)}</span><small>${c.name}</small></button>`).join('');
 
   const items = AVATAR_ITEMS[cat].map((it) => {
     const owned = ownsItem(cat, it);
@@ -1264,8 +1307,8 @@ function shopView() {
     const trying = prev?.id === it.id;
     const status = worn ? `<span class="shop-item__tag shop-item__tag--on">${icon.check(12)}</span>`
       : owned ? ''
-      : it.level ? `<span class="shop-item__tag">🔒 Nv ${it.level}</span>`
-      : `<span class="shop-item__tag ${coins >= it.price ? 'shop-item__tag--buy' : ''}">🪙 ${it.price}</span>`;
+      : it.level ? `<span class="shop-item__tag">${icon.lock(12)} Nv ${it.level}</span>`
+      : `<span class="shop-item__tag ${coins >= it.price ? 'shop-item__tag--buy' : ''}">${icon.coin(14)} ${it.price}</span>`;
     return `<li><button type="button" class="shop-item ${worn ? 'shop-item--worn' : ''} ${trying ? 'shop-item--try' : ''} ${owned ? '' : 'shop-item--locked'}"
         data-action="shop-item" data-cat="${cat}" data-id="${it.id}" aria-label="${esc(it.name)}${worn ? ', vestindo' : owned ? '' : it.level ? `, libera no nível ${it.level}` : `, ${it.price} moedas`}">
         ${avatarSvg({ ...base, [cat]: it.id }, 96, { className: 'shop-item__img' })}
@@ -1276,24 +1319,24 @@ function shopView() {
   let bar = '';
   if (prev && !ownsItem(cat, prev)) {
     bar = prev.level
-      ? `<button type="button" class="btn btn--secondary" disabled>🔒 Libera no nível ${prev.level} (você está no ${lvNow})</button>`
+      ? `<button type="button" class="btn btn--secondary" disabled>${icon.lock(18)} Libera no nível ${prev.level} (você está no ${lvNow})</button>`
       : coins >= prev.price
-        ? `<button type="button" class="btn btn--primary" data-action="shop-buy">🪙 ${prev.price} · Comprar ${esc(prev.name)}</button>`
-        : `<button type="button" class="btn btn--secondary" disabled>Faltam 🪙 ${prev.price - coins}</button>`;
+        ? `<button type="button" class="btn btn--primary" data-action="shop-buy">${icon.coin(18)} ${prev.price} · Comprar ${esc(prev.name)}</button>`
+        : `<button type="button" class="btn btn--secondary" disabled>Faltam ${icon.coin(16)} ${prev.price - coins}</button>`;
     bar += `<button type="button" class="btn btn--ghost" data-action="shop-cancel">${icon.close(18)} Tirar</button>`;
   }
 
   return `<section class="screen screen--nav shop">
     <div class="topbar">
       <a class="icon-btn" href="#/perfil" aria-label="Voltar">${icon.back(24)}</a>
-      <h1 class="topbar__title">🎨 Personalizar</h1>
-      <span class="coins-pill coins-pill--inline" aria-label="${coins} moedas">🪙 ${fmtNum(coins)}</span>
+      <h1 class="topbar__title">Personalizar</h1>
+      <span class="coins-pill coins-pill--inline" aria-label="${coins} moedas">${icon.coin(18)}${fmtNum(coins)}</span>
     </div>
     <div class="shop-stage ${prev ? 'shop-stage--try' : ''}">${avatarSvg(shown, 230, { className: 'mascot shop-stage__img' })}</div>
     <div class="shop-tabs" role="tablist" aria-label="Partes do Treinitto">${tabs}</div>
     <ul class="shop-grid">${items}</ul>
     ${bar ? `<div class="shop-bar">${bar}</div>` : ''}
-    <p class="muted" style="font-size:13px;text-align:center">🪙 1 por série · +10 por treino · +30 por nível · +20 por conquista</p>
+    <p class="muted" style="font-size:13px;text-align:center">${icon.coin(14)} 1 por série · +10 por treino · +30 por nível · +20 por conquista</p>
     <div class="spacer"></div>
     ${bottomNav('perfil')}
   </section>`;
@@ -1315,16 +1358,21 @@ function perfilSub(route, title, body, back = '#/perfil') {
 
 function conquistasBody() {
   const badges = achievements(profile, history || [], exercises);
-  const got = badges.filter((b) => b.done).length;
-  const badgeItems = badges.map((b) => `<li class="badge ${b.done ? 'badge--done' : ''}" title="${esc(b.desc)}">
-      <span class="badge__emoji" aria-hidden="true">${b.done ? b.emoji : '🔒'}</span>
-      <b>${esc(b.name)}</b>
-      <small>${b.done ? esc(b.desc) : `${fmtNum(b.cur)} / ${fmtNum(b.goal)}`}</small>
-      ${b.done ? '' : `<span class="badge__bar"><i style="width:${Math.round((b.cur / b.goal) * 100)}%"></i></span>`}
-    </li>`).join('');
-  return `<div class="badges-head"><b>${got}</b><span>/ ${badges.length}</span><span class="lvl__bar" style="flex:1"><i style="width:${Math.round((got / badges.length) * 100)}%"></i></span></div>
-    <ul class="badges">${badgeItems}</ul>
-    <p class="muted" style="font-size:13px;text-align:center">🪙 +20 por conquista</p>`;
+  const got = badges.filter((b) => b.done);
+  // Em destaque só o que está mais perto; o resto fica recolhido.
+  const todo = badges.filter((b) => !b.done).sort((a, b) => b.cur / b.goal - a.cur / a.goal);
+  const row = (b) => `<li class="ach ${b.done ? 'ach--done' : ''}">
+      <span class="ach__icon" aria-hidden="true">${icon[b.ico](22)}</span>
+      <span class="ach__text"><b>${esc(b.name)}</b><small>${esc(b.desc)}</small>
+        ${b.done ? '' : `<span class="ach__bar"><i style="width:${Math.round((b.cur / b.goal) * 100)}%"></i></span>`}</span>
+      <span class="ach__val">${b.done ? icon.check(16) : `${fmtNum(b.cur)} / ${fmtNum(b.goal)}`}</span>
+    </li>`;
+  const list = (items) => `<ul class="ach-list">${items.map(row).join('')}</ul>`;
+  return `<div class="badges-head"><b>${got.length}</b><span>/ ${badges.length}</span><span class="lvl__bar" style="flex:1"><i style="width:${Math.round((got.length / badges.length) * 100)}%"></i></span></div>
+    ${todo.length ? `<h2 class="section-title">Próximas</h2>${list(todo.slice(0, 3))}` : ''}
+    ${got.length ? `<h2 class="section-title">Feitas</h2>${list(got)}` : ''}
+    ${todo.length > 3 ? `<details class="ach-more"><summary>Ver as outras ${todo.length - 3}</summary>${list(todo.slice(3))}</details>` : ''}
+    <p class="muted" style="font-size:13px;text-align:center">${icon.coin(14)} +20 por conquista</p>`;
 }
 
 function ajustesBody() {
@@ -1457,6 +1505,7 @@ const authError = (err) => {
 async function adoptCloud() {
   profile = await data.getProfile();
   history = null;
+  streakOnOpen = profile.streak;
   refreshWeekAndStreak();
   if (profile.goal) draft = { goal: profile.goal, trainingDays: [...trainingDays()] };
   if (ensureSplit()) data.saveProfile(profile);
@@ -1496,7 +1545,7 @@ function backupHint() {
   const last = profile.lastBackup;
   const days = last ? daysBetween(last, today()) : null;
   if (last && days < 14) return `<small class="backup__hint">${icon.check(14)} ${fmtDate(last)}</small>`;
-  return `<small class="backup__hint backup__hint--warn">${last ? `⏰ ${days} dias sem backup` : '⏰ Nenhum backup ainda'}</small>`;
+  return `<small class="backup__hint backup__hint--warn">${last ? `${icon.clock(14)} ${days} dias sem backup` : `${icon.clock(14)} Nenhum backup ainda`}</small>`;
 }
 
 // Mini gráfico de linha do peso (últimos registros).
@@ -1650,19 +1699,32 @@ function restoreSession() {
   // Treino com séries feitas nunca some sozinho em 12 h: fica guardado por até 3 dias, esperando você salvar.
   const age = snap ? Date.now() - snap.savedAt : 0;
   const hasDone = !!snap?.allSets?.some((sets) => sets.some((x) => x.done));
-  if (!snap || age > (hasDone ? 3 * 24 : 12) * 3600 * 1000) { data.clearSession(); return; }
+  // Treino com séries feitas nunca é apagado: parado há mais de 3 dias, vai para o histórico.
+  if (!snap || (!hasDone && age > 12 * 3600 * 1000)) { data.clearSession(); return; }
   const base = newSession(snap.lessonId, snap.levelId);
-  if (!base) { data.clearSession(); return; }
+  if (!base) { if (!hasDone) data.clearSession(); return; }
   const { lessonId, levelId, savedAt, onWorkout, ...rest } = snap;
   session = { ...base, ...rest, swapFor: null, detailFor: null, restDoneFlash: false };
   session.items = session.items.map(normItem);
   session.sets = session.allSets[session.exIndex];
   if (age > 12 * 3600 * 1000) session.staleDate = new Date(snap.startedAt || snap.savedAt).toLocaleDateString('sv-SE');
+  if (age > 3 * 24 * 3600 * 1000) session.expired = true;
   // Descanso que estava rodando continua de onde parou (se ainda não acabou).
   const left = session.restEnd ? Math.ceil((session.restEnd - Date.now()) / 1000) : 0;
   session.restLeft = 0;
   if (left > 0 && session.sets.some((x) => !x.done)) startRest(left);
   return onWorkout;
+}
+
+let savingExpired = false;
+async function saveExpired() {
+  if (!session?.expired || savingExpired || data.authPending()) return;
+  savingExpired = true;
+  // Já foi salvo em outro aparelho? Então só descarta a cópia daqui.
+  if (data.readWorkouts().some((w) => w.lessonId === session.lesson.id && session.startedAt && w.at > session.startedAt)) { session = null; data.clearSession(); }
+  else await finishLesson({ auto: true });
+  savingExpired = false;
+  if (parseRoute().name === 'treino') go('trilha'); else render();
 }
 
 // Mantém a tela acesa durante o treino (quando o navegador permite).
@@ -1679,10 +1741,19 @@ async function keepAwake(on) {
   } catch { wakeLock = null; }
 }
 
+let trailTarget = false;     // pediu para ver o treino em andamento na trilha
+function showInTrail() {
+  trailTarget = false;
+  const node = $app.querySelector(`.path [data-id="${session?.lesson.id}"]`);
+  if (node) { node.scrollIntoView({ block: 'center', behavior: 'smooth' }); node.focus({ preventScroll: true }); }
+  else if (session) go(`treino/${session.lesson.id}/${session.level.id}`);   // semana antiga, fora da trilha visível
+}
+
 function render() {
   const { name } = parseRoute();
   if (needsLogin() && name !== 'entrar') { go('entrar'); return; }
-  $app.innerHTML = (views[name] || views.trilha)() + (helpOpen ? helpSheet() : '');
+  const ask = name === 'trilha' && !helpOpen && !picker ? popupSheet() : '';
+  $app.innerHTML = (views[name] || views.trilha)() + (helpOpen ? helpSheet() : ask);
   if (session) session.popSet = null;       // animação da série roda uma vez só
   persistSession();
   keepAwake(Boolean(session?.started) && name === 'treino');
@@ -1715,11 +1786,12 @@ async function onRoute() {
 
   render();
   window.scrollTo(0, 0);
-  $app.focus({ preventScroll: true });
+  ($app.querySelector('.sheet') || $app).focus({ preventScroll: true });
   // Na trilha, centraliza o treino da vez (útil quando já há unidades concluídas acima).
   if (name === 'trilha') {
     const node = $app.querySelector('.node--current');
     if (node && node.getBoundingClientRect().top > window.innerHeight * 0.6) node.scrollIntoView({ block: 'center' });
+    if (trailTarget && !$app.querySelector('.sheet')) showInTrail();
   }
 }
 
@@ -2049,13 +2121,13 @@ const actions = {
     render();
   },
   'toggle-tip': () => {
-    const item = session.items[session.exIndex];
-    const cur = session.tipFor === session.exIndex ? session.showTip : !lastSets(item.id);
+    session.showTip = !(session.tipFor === session.exIndex && session.showTip);
     session.tipFor = session.exIndex;
-    session.showTip = !cur;
     render();
   },
-  'open-swap': (el) => { session.swapFor = Number(el.dataset.i); render(); },
+  'toggle-media': () => { session.mediaFor = session.mediaFor === session.exIndex ? null : session.exIndex; render(); },
+  'toggle-warm': () => { session.warmFor = session.warmFor === session.exIndex ? null : session.exIndex; render(); },
+  'open-swap': (el) => { session.swapFor = Number(el.dataset.i); session.detailFor = null; render(); },
   'close-swap': () => { session.swapFor = null; render(); },
   'do-swap': (el) => { swapInto(session.swapFor, el.dataset.id); render(); },
   // "Esse aparelho não tem na minha academia": marca e já troca pela primeira alternativa que existe.
@@ -2119,6 +2191,7 @@ const actions = {
     session.sets = session.allSets[session.exIndex];
     if (session.warmup) session.warmup.index = remap(session.warmup.index);
     if (typeof session.tipFor === 'number') session.tipFor = remap(session.tipFor);
+    if (session.view === 'exercise') { const nx = session.status[i] === 'pending' ? i : nextPending(i); if (nx >= 0) { goToExercise(nx); return; } }
     render();
   },
   // Check rápido na lista: marca o exercício como feito, sem cronômetro de descanso.
@@ -2145,14 +2218,30 @@ const actions = {
     session.status[i] = 'pending';
     render();
   },
+  'show-in-trail': () => {
+    if (parseRoute().name === 'trilha') showInTrail();
+    else { trailTarget = true; go('trilha'); }
+  },
+  'ask-week': () => { weekAsked = true; render(); },
   'close-week': () => {
-    const n = currentUnitN();
-    const ids = unitN(n).lessons.map((l) => l.id).filter((id) => !profile.completedLessons.includes(id));
-    if (!ids.length) return;
-    if (!confirm('Fechar a semana? Os treinos que faltam ficam como "pulado" e a próxima semana abre.')) return;
-    profile.skippedLessons = [...new Set([...(profile.skippedLessons || []), ...ids])];
+    const { missing } = weekState();
+    closedWeek = currentUnitN();
+    profile.skippedLessons = [...new Set([...(profile.skippedLessons || []), ...missing])];
+    profile.weekAsked = lastSunday();
+    weekAsked = false;
     data.saveProfile(profile); render(); window.scrollTo(0, 0);
   },
+  'week-no': () => {
+    profile.weekAsked = lastSunday();
+    weekAsked = false;
+    data.saveProfile(profile); render();
+  },
+  'close-popup': () => {
+    if (currentPopup() === 'stale') staleHidden = true;
+    else { weekHidden = true; weekAsked = false; }
+    render();
+  },
+  'save-stale': async () => { await finishLesson(); },
   'start-deload': () => {
     profile.deload = { unit: currentUnitN() };
     profile.lastDeloadUnit = currentUnitN();
@@ -2197,8 +2286,9 @@ const actions = {
   }
 };
 
-async function finishLesson() {
+async function finishLesson({ auto = false } = {}) {
   const s = session;
+  const date = s.staleDate || today();           // treino esquecido vale na data em que foi feito
   stopRest();
   const earned = s.xp + rules.xpLessonBonus;
   // Para comparar depois: nível e conquistas antes deste treino.
@@ -2219,22 +2309,28 @@ async function finishLesson() {
 
   profile.lastSets = profile.lastSets || {};
   s.results.forEach((r) => {
+    if (profile.lastSets[r.exerciseId]?.date > date) return;   // já tem dado mais novo (outro aparelho)
     profile.loads[r.exerciseId] = r.nextLoad;
-    profile.lastSets[r.exerciseId] = { date: today(), sets: r.sets };
+    profile.lastSets[r.exerciseId] = { date, sets: r.sets };
     if (!s.deload) { profile.misses = profile.misses || {}; profile.misses[r.exerciseId] = r.missed && !r.down ? (profile.misses[r.exerciseId] || 0) + 1 : 0; }
   });
   const plannedSets = s.items.reduce((t, it) => t + it.sets, 0);
   const doneSets = s.allSets.reduce((t, sets) => t + sets.filter((x) => x.done).length, 0);
   const stars = ratingFor(doneSets, plannedSets);
   profile.lessonStars = { ...(profile.lessonStars || {}), [s.lesson.id]: Math.max(stars, (profile.lessonStars || {})[s.lesson.id] || 0) };
+  const weekBefore = currentUnitN();
   if (!profile.completedLessons.includes(s.lesson.id)) profile.completedLessons.push(s.lesson.id);
   if (profile.skippedLessons) profile.skippedLessons = profile.skippedLessons.filter((id) => id !== s.lesson.id);
   profile.xp += earned;
-  profile.weeklyXp += earned;
-  applyStreak();
+  if (date >= (profile.weekStart || '')) profile.weeklyXp += earned;
+  // Abrir o app dias depois pode ter zerado a sequência antes deste treino ser salvo: devolve e recalcula.
+  if (s.staleDate && date >= (profile.lastWorkoutDate || '') && streakOnOpen !== null) profile.streak = streakOnOpen;
+  applyStreak(date);
+  refreshWeekAndStreak();
 
   lastResult = {
     stars,
+    weekDone: currentUnitN() > weekBefore ? weekBefore : null,
     title: `${lessonTitle(s.lesson)} (${s.level.name})`,
     xp: earned,
     skipped,
@@ -2250,7 +2346,7 @@ async function finishLesson() {
   const minutes = s.startedAt ? Math.max(1, Math.round((Date.now() - s.startedAt) / 60000)) : null;
   const entry = {
     lessonId: s.lesson.id, workout: s.lesson.workout, title: lessonTitle(s.lesson),
-    level: s.level.id, date: s.staleDate || today(), minutes, xp: earned, skipped, results: s.results
+    level: s.level.id, date, minutes: s.staleDate ? null : minutes, xp: earned, skipped, results: s.results
   };
   await data.logWorkout(entry);
   history = [entry, ...prevHistory];
@@ -2268,6 +2364,7 @@ async function finishLesson() {
   // Evoluiu? Já veste o item novo da fase.
   if (lastResult.levelUp?.evolved) profile.avatar = { ...myAvatarBase(), ...stageDiff(lvBefore.stage, lvAfter.stage) };
   await data.saveProfile(profile);
+  if (auto) return;
   go('concluido');
   setTimeout(() => confetti(lastResult.levelUp ? 90 : 50), 150);
 }
@@ -2277,7 +2374,7 @@ let drag = null;
 let justDragged = false;
 $app.addEventListener('pointerdown', (e) => {
   const row = e.target.closest('.wl__row');
-  if (!row || row.dataset.swipe === 'none' || e.target.closest('.wl__icon, .wl__btn')) return;
+  if (!row || row.dataset.swipe === 'none' || e.target.closest('.ex-row__check')) return;
   drag = { row, card: row.querySelector('.wl__item'), x: e.clientX, y: e.clientY, dx: 0, on: false, id: e.pointerId };
 });
 $app.addEventListener('pointermove', (e) => {
@@ -2367,6 +2464,7 @@ document.addEventListener('keydown', (e) => {
   }
   if (e.key === 'Escape' && picker) actions['close-picker']();
   else if (e.key === 'Escape' && helpOpen) actions['close-help']();
+  else if (e.key === 'Escape' && parseRoute().name === 'trilha' && currentPopup()) actions['close-popup']();
   else if (e.key === 'Escape' && session?.detailFor != null) actions['close-detail']();
   else if (e.key === 'Escape' && session?.swapFor !== null && session?.swapFor !== undefined) actions['close-swap']();
 });
@@ -2376,6 +2474,7 @@ document.addEventListener('keydown', (e) => {
 async function boot() {
   await data.init();
   profile = await data.getProfile();
+  streakOnOpen = profile.streak;
   refreshWeekAndStreak();
   if (profile.goal) draft = { goal: profile.goal, trainingDays: [...trainingDays()] };
   // Moedas chegaram depois: quem já tinha XP ganha um saldo inicial proporcional + 50 de boas-vindas.
@@ -2405,7 +2504,12 @@ async function boot() {
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') hiddenAt = Date.now();
     // Ficou mais de 10 minutos fora? Ao voltar, abre na trilha.
-    else if (hiddenAt && Date.now() - hiddenAt > 10 * 60 * 1000 && !['trilha', 'entrar'].includes(parseRoute().name)) { go('trilha'); }
+    else if (hiddenAt && Date.now() - hiddenAt > 10 * 60 * 1000) {
+      // Voltar depois de um tempo conta como abrir o app de novo: os avisos podem aparecer.
+      staleHidden = false; weekHidden = false;
+      if (session?.started && anySetDone() && Date.now() - hiddenAt > 12 * 3600 * 1000) session.staleDate = new Date(session.startedAt || hiddenAt).toLocaleDateString('sv-SE');
+      if (parseRoute().name === 'trilha') render(); else if (parseRoute().name !== 'entrar') go('trilha');
+    }
     if (document.visibilityState === 'hidden') data.flush();
     if (!session) return;
     if (document.visibilityState === 'hidden') { persistSession(); return; }
@@ -2420,12 +2524,15 @@ async function boot() {
   // Com a conta ligada: busca o que mudou em outro aparelho (sem travar a abertura do app).
   if (data.cloudUser()) {
     data.syncDown().then(async (r) => {
-      if (!r.changed) return;
-      const onWorkout = parseRoute().name === 'treino';
-      await adoptCloud();
-      if (!onWorkout) onRoute();
+      if (r.changed) {
+        const onWorkout = parseRoute().name === 'treino';
+        await adoptCloud();
+        if (!onWorkout) onRoute();
+      }
+      // Só depois de sincronizar, para não salvar duas vezes o que outro aparelho já salvou.
+      await saveExpired();
     });
-  }
+  } else await saveExpired();
 }
 
 boot().catch((err) => {

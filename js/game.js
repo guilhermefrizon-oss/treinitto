@@ -43,12 +43,12 @@ export const stageOf = (level) => STAGES.reduce((s, st, i) => (level >= st.level
 // ---------- Avatar personalizável ----------
 // Cada categoria tem itens grátis, itens comprados com moedas (price) e itens liberados por nível (level).
 export const AVATAR_CATS = [
-  { id: 'plates', name: 'Anilhas', emoji: '🎨' },
-  { id: 'face', name: 'Rosto', emoji: '🙂' },
-  { id: 'eyes', name: 'Olhos', emoji: '👀' },
-  { id: 'stache', name: 'Bigode', emoji: '🥸' },
-  { id: 'head', name: 'Cabeça', emoji: '🧢' },
-  { id: 'neck', name: 'Pescoço', emoji: '🎀' }
+  { id: 'plates', name: 'Anilhas', ico: 'dumbbell' },
+  { id: 'face', name: 'Rosto', ico: 'smile' },
+  { id: 'eyes', name: 'Olhos', ico: 'eye' },
+  { id: 'stache', name: 'Bigode', ico: 'mustache' },
+  { id: 'head', name: 'Cabeça', ico: 'cap' },
+  { id: 'neck', name: 'Pescoço', ico: 'bow' }
 ];
 
 export const AVATAR_ITEMS = {
@@ -246,22 +246,22 @@ export function achievements(profile, history, exercises) {
   const cycle = [...new Set(SPLITS[curSplit].seq.map(([, wk]) => wk))];
   const abcd = cycle.filter((k) => letters.has(k)).length;
 
-  const a = (id, name, desc, emoji, cur, goalN) => ({ id, name, desc, emoji, cur: Math.min(cur, goalN), goal: goalN, done: cur >= goalN });
+  const a = (id, name, desc, ico, cur, goalN) => ({ id, name, desc, ico, cur: Math.min(cur, goalN), goal: goalN, done: cur >= goalN });
   return [
-    a('primeiro', 'Primeiro passo', 'Conclua seu primeiro treino', '👟', n, 1),
-    a('abcd', 'Ciclo completo', 'Faça todos os treinos da sua divisão', '🔄', abcd, cycle.length),
-    a('seq3', 'Pegando ritmo', '3 treinos na sequência', '🔥', best, 3),
-    a('semana', 'Semana perfeita', 'Treine todos os dias marcados de uma semana', '📅', perfectWeeks, 1),
-    a('carga', 'Subiu a carga', 'Aumente a carga de um exercício', '📈', ups, 1),
-    a('dez', 'Frequentador', 'Conclua 10 treinos', '🏋️', n, 10),
-    a('puxado', 'Sem medo do puxado', 'Conclua um treino no nível Puxado', '💥', list.some((w) => w.level === 'puxado') ? 1 : 0, 1),
-    a('seq7', 'Imparável', '7 treinos na sequência', '⚡', best, 7),
-    a('base', 'Base concluída', 'Termine a Semana 1', '🧱', unitDone(0) ? 1 : 0, 1),
-    a('tonelada', '5 toneladas', 'Levante 5.000 kg em um treino', '🦾', Math.round(maxVol), 5000),
-    a('evolucao', 'Evolução constante', 'Aumente a carga 15 vezes', '🚀', ups, 15),
-    a('vinte5', 'Rato de academia', 'Conclua 25 treinos', '🐭', n, 25),
-    a('semanas4', 'Mês de ferro', '4 semanas perfeitas', '🗓️', perfectWeeks, 4),
-    a('desafio', 'Corpo todo', 'Vença o desafio da Semana 3', '🏆', list.some((w) => w.workout === 'DESAFIO') ? 1 : 0, 1),
-    a('cinquenta', 'Leggenda', 'Conclua 50 treinos', '👑', n, 50)
+    a('primeiro', 'Primeiro passo', 'Conclua seu primeiro treino', 'flag', n, 1),
+    a('abcd', 'Ciclo completo', 'Faça todos os treinos da sua divisão', 'repeat', abcd, cycle.length),
+    a('seq3', 'Pegando ritmo', '3 treinos na sequência', 'flame2', best, 3),
+    a('semana', 'Semana perfeita', 'Treine todos os dias marcados de uma semana', 'calendar', perfectWeeks, 1),
+    a('carga', 'Subiu a carga', 'Aumente a carga de um exercício', 'trend', ups, 1),
+    a('dez', 'Frequentador', 'Conclua 10 treinos', 'dumbbell', n, 10),
+    a('puxado', 'Sem medo do puxado', 'Conclua um treino no nível Puxado', 'target', list.some((w) => w.level === 'puxado') ? 1 : 0, 1),
+    a('seq7', 'Imparável', '7 treinos na sequência', 'bolt2', best, 7),
+    a('base', 'Base concluída', 'Termine a Semana 1', 'layers', unitDone(0) ? 1 : 0, 1),
+    a('tonelada', '5 toneladas', 'Levante 5.000 kg em um treino', 'weight', Math.round(maxVol), 5000),
+    a('evolucao', 'Evolução constante', 'Aumente a carga 15 vezes', 'up', ups, 15),
+    a('vinte5', 'Rato de academia', 'Conclua 25 treinos', 'medal', n, 25),
+    a('semanas4', 'Mês de ferro', '4 semanas perfeitas', 'calendar', perfectWeeks, 4),
+    a('desafio', 'Corpo todo', 'Vença o desafio da Semana 3', 'trophy', list.some((w) => w.workout === 'DESAFIO') ? 1 : 0, 1),
+    a('cinquenta', 'Leggenda', 'Conclua 50 treinos', 'crown', n, 50)
   ];
 }

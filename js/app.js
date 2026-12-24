@@ -603,7 +603,7 @@ const views = {
       </div>` : ''}
       ${lastResult.loads.length ? `<div class="done__loads">
         <h2 class="section-title">Cargas do próximo treino</h2>
-        <ul>${lastResult.loads.map((l) => `<li><span>${esc(l.name)}</span><span>${fmtLoad(l.load, l.ex)}${l.up ? ' ↑' : l.down ? ' ↓' : ''}${l.pr ? ' 🏅 recorde!' : ''}</span></li>`).join('')}</ul>
+        <ul>${lastResult.loads.map((l) => `<li><span>${esc(l.name)}</span><span>${fmtLoad(l.load, l.ex)}${l.up ? ' ↑' : l.down ? ' ↓' : ''}${l.pr ? ' <span class="pr-medal">🏅</span> recorde!' : ''}</span></li>`).join('')}</ul>
       </div>` : ''}
       <div class="spacer"></div>
       <a class="btn btn--primary" href="#/trilha">Continuar ${icon.arrow(22)}</a>

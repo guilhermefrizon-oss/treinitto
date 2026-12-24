@@ -1239,3 +1239,15 @@ button.set__tap:active .set__check { transform: scale(.88); }
 .node__info { font-size: 12px; font-weight: 700; color: var(--muted); white-space: nowrap; margin-top: -2px; }
 .path__mascot { right: calc(100% + 8px); }
 .path__mascot--right { left: calc(100% + 8px); }
+
+/* Animações leves (só transform e opacity; desligam com movimento reduzido) */
+.levelup__badge { animation: badgespin .9s .2s cubic-bezier(.3, 1.4, .5, 1) both; }
+@keyframes badgespin { 0% { transform: scale(.3) rotate(-30deg); opacity: 0; } 70% { transform: scale(1.15) rotate(6deg); opacity: 1; } 100% { transform: none; } }
+.pr-medal { display: inline-block; animation: medal 1s .5s ease-out both; transform-origin: 50% 0; }
+@keyframes medal { 0% { transform: scale(.2); opacity: 0; } 40% { transform: scale(1.4) rotate(-14deg); opacity: 1; } 60% { transform: rotate(10deg); } 80% { transform: rotate(-5deg); } 100% { transform: none; } }
+.node--current { position: relative; }
+.node--current::after { content: ""; position: absolute; inset: -8px; border-radius: 50%; border: 3px solid var(--green); opacity: 0; animation: nodepulse 2.2s ease-out infinite; pointer-events: none; }
+@keyframes nodepulse { 0% { transform: scale(.92); opacity: .6; } 100% { transform: scale(1.22); opacity: 0; } }
+.progress__bar, .unit__prog i { transition: width .5s ease-out; }
+.wl__item--done .wl__num svg { animation: checkpop .4s cubic-bezier(.3, 1.6, .5, 1); }
+@media (prefers-reduced-motion: reduce) { .levelup__badge, .pr-medal, .node--current::after, .wl__item--done .wl__num svg { animation: none !important; } }

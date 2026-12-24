@@ -1251,3 +1251,17 @@ button.set__tap:active .set__check { transform: scale(.88); }
 .progress__bar, .unit__prog i { transition: width .5s ease-out; }
 .wl__item--done .wl__num svg { animation: checkpop .4s cubic-bezier(.3, 1.6, .5, 1); }
 @media (prefers-reduced-motion: reduce) { .levelup__badge, .pr-medal, .node--current::after, .wl__item--done .wl__num svg { animation: none !important; } }
+
+.mico--line { filter: none; }
+
+/* Modo escuro: superfícies verdes cheias precisam ser escuras para o texto branco ler bem */
+:root { --fill-g: var(--green-d); --fill-gd: var(--green-dd); }
+:root[data-theme="dark"] { --fill-g: #1E7F48; --fill-gd: #135B33; }
+.unit { background: var(--fill-g); border-bottom-color: var(--fill-gd); }
+.btn--primary { background: var(--fill-g); border-color: var(--fill-g); border-bottom-color: var(--fill-gd); }
+.wl__btn--go { background: var(--fill-g); border-color: var(--fill-g); border-bottom-color: var(--fill-gd); }
+.node--current:not(:disabled) { }
+/* Fechar a semana: texto em cima, botão embaixo */
+.close-week { flex-wrap: wrap; }
+.close-week > div { flex: 1 1 100%; font-size: 14px; }
+.close-week .btn { flex: 1 1 100%; }

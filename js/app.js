@@ -4,6 +4,7 @@
 // ==========================================================
 
 import { MUSCLE_ICONS } from './muscle-icons.js';
+import { LINE_ICONS } from './line-icons.js';
 import { unitAt, lessonById, splitAt, orderAt, orderedSeq, splitForDays, SPLITS, exercises, workouts, levels, goals, rules, alternatives, prescribe, GOAL_RX } from './content.js';
 import { levelInfo, mascotSvg, avatarSvg, stagePreset, STAGES, WEEKDAYS, defaultDays, missedDays, achievements, AVATAR_CATS, AVATAR_ITEMS, DEFAULT_AVATAR, itemOf, isFree } from './game.js';
 import * as data from './data.js';
@@ -77,8 +78,9 @@ const svg = (body, size = 24, extra = '') =>
   `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ${extra}>${body}</svg>`;
 
 // Ícones de músculo do caminho (game-icons.net, CC BY 3.0): silhuetas brancas sobre a bolinha verde.
-const muscle = (kind, size = 40) =>
-  `<svg class="mico" width="${size}" height="${size}" viewBox="0 0 512 512" fill="currentColor" aria-hidden="true">${MUSCLE_ICONS[kind] || MUSCLE_ICONS.body}</svg>`;
+const muscle = (kind, size = 40) => LINE_ICONS[kind]
+  ? `<svg class="mico mico--line" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${LINE_ICONS[kind]}</svg>`
+  : `<svg class="mico" width="${size}" height="${size}" viewBox="0 0 512 512" fill="currentColor" aria-hidden="true">${MUSCLE_ICONS[kind] || MUSCLE_ICONS.body}</svg>`;
 
 // Estrelas estilo Duolingo: 0,5 a 3 (meias estrelas), a partir de quantas séries do treino foram feitas.
 const STAR_PATH = 'M12 2.5l2.9 6.1 6.6.9-4.8 4.6 1.2 6.6L12 17.5l-5.9 3.2 1.2-6.6L2.5 9.5l6.6-.9z';
@@ -441,12 +443,12 @@ const views = {
         const progId = session?.started ? session.lesson.id : null;
         const isCurrent = !isDone && (progId ? l.id === progId : !!cur && l.id === cur.id);
         const inProg = isCurrent && !!progId;
-        const openIcon = l.type === 'chest' ? icon.chest(30) : l.type === 'trophy' ? icon.trophy(28) : `${muscle(wk.ico, 46)}`;
+        const openIcon = l.type === 'chest' ? icon.chest(30) : l.type === 'trophy' ? icon.trophy(28) : `${muscle(wk.ico, 36)}`;
         let node;
         const stars = (profile.lessonStars || {})[l.id] ?? 3;
         if (isDone) node = `<button type="button" class="node node--done" data-action="open-lesson" data-id="${l.id}" aria-label="${esc(title)}, concluído com ${stars} estrelas. Refazer">${openIcon}</button>${starsHtml(stars, 22, 'stars--node')}`;
         else if (skipped.has(l.id) && !isCurrent) node = `<button type="button" class="node node--skipped" data-action="open-lesson" data-id="${l.id}" aria-label="${esc(title)}, pulado. Fazer agora">${openIcon}</button>`;
-        else if (isCurrent) node = `<span class="start-tip ${inProg ? 'start-tip--ring' : ''}" aria-hidden="true">${inProg ? 'CONTINUAR' : 'COMEÇAR'}</span><span class="node-wrap">${inProg ? progressRing() : ''}<button type="button" class="node node--current" data-action="open-lesson" data-id="${l.id}" aria-label="${esc(title)}, começar">${l.type === 'chest' ? icon.chest(36) : l.type === 'trophy' ? icon.trophy(36) : `${muscle(wk.ico, 58)}`}</button></span>`;
+        else if (isCurrent) node = `<span class="start-tip ${inProg ? 'start-tip--ring' : ''}" aria-hidden="true">${inProg ? 'CONTINUAR' : 'COMEÇAR'}</span><span class="node-wrap">${inProg ? progressRing() : ''}<button type="button" class="node node--current" data-action="open-lesson" data-id="${l.id}" aria-label="${esc(title)}, começar">${l.type === 'chest' ? icon.chest(36) : l.type === 'trophy' ? icon.trophy(36) : `${muscle(wk.ico, 44)}`}</button></span>`;
         // Qualquer treino pode ser feito: a pessoa escolhe. O "da vez" só fica em destaque.
         else node = `<button type="button" class="node node--open" data-action="open-lesson" data-id="${l.id}" aria-label="${esc(title)}">${openIcon}</button>`;
         const label = wk.short;

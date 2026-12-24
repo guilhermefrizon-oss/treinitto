@@ -422,7 +422,7 @@ const views = {
     const skipped = new Set(profile.skippedLessons || []);
     const curUnitL = unitN(curN).lessons;
     const doneInWeek = curUnitL.filter((l) => done.has(l.id)).length;
-    const closeCard = doneInWeek >= 2 && curUnitL.some((l) => !done.has(l.id)) ? `<div class="close-week" role="region" aria-label="Fechar a semana"><div><b>Terminou a semana?</b><span>Os treinos que faltam ficam como "pulado" e a próxima semana abre. Dá para fazê-los depois.</span></div><button type="button" class="btn btn--primary" data-action="close-week">Fechar a semana</button></div>` : '';
+    const closeCard = doneInWeek >= 2 && curUnitL.some((l) => !done.has(l.id)) ? `<div class="close-week" role="region" aria-label="Fechar a semana"><div><b>Terminou a semana?</b><span>O que faltou fica como "pulado". Dá para fazer depois.</span></div><button type="button" class="btn btn--primary" data-action="close-week">Fechar a semana</button></div>` : '';
     const staleBanner = session?.staleDate && session.started ? `<div class="close-week" role="region" aria-label="Treino não finalizado"><div><b>Treino não finalizado</b><span>${esc(lessonTitle(session.lesson))} de ${fmtDate(session.staleDate)} ainda não foi salvo.</span></div><button type="button" class="btn btn--primary" data-action="finish-now">Salvar treino</button></div>` : '';
     const deloadBanner = deloadSuggested() ? `<div class="deload-card" role="region" aria-label="Semana leve"><b>Hora de uma semana leve?</b><span>Já se passaram ${DELOAD_EVERY} semanas de treino pesado. Uma semana com 15% menos carga ajuda a recuperar e voltar mais forte.</span><div class="deload-card__row"><button type="button" class="btn btn--primary" data-action="start-deload">Fazer semana leve</button><button type="button" class="btn btn--ghost" data-action="skip-deload">Agora não</button></div></div>` : (isDeload(curN) ? `<div class="deload-card deload-card--on" role="status"><b>Semana leve ativa</b><span>Cargas 15% menores nesta semana. Depois dela, tudo volta ao normal.</span></div>` : '');
     // Mostra só a unidade anterior, a atual e a próxima (a trilha é infinita).
@@ -643,7 +643,7 @@ const views = {
         <p class="muted" style="font-weight:600">Os ${rules.promoteTop} primeiros sobem para a Liga Prata</p>
         <span class="pill">${icon.clock(16)}Termina em ${daysLeft} ${daysLeft === 1 ? 'dia' : 'dias'}</span>
       </div>
-      ${league ? `<ol class="ranking" aria-label="Classificação da semana">${rows}</ol>` : '<p class="loading">Carregando liga…</p>'}
+      ${league ? `<ol class="ranking" aria-label="Classificação da semana">${rows}</ol>` : '<div class="skeleton" role="status" aria-label="Carregando a liga"><i></i><i></i><i></i><i></i><i></i></div>'}
       <div class="spacer"></div>
       ${bottomNav('liga')}
     </section>`;
@@ -791,7 +791,7 @@ function swapSheet(i) {
     const alt = exercises[id];
     const load = profile.loads[id] ?? alt.startLoad;
     return `<li><button type="button" class="level swap-opt" data-action="do-swap" data-id="${id}">
-      <span class="level__head"><span class="level__name" style="font-size:18px">${esc(alt.name)}</span>${id === original ? '<span class="tag">original</span>' : ''}</span>
+      <span class="level__head"><span class="level__name" style="font-size:18px">${esc(alt.name)}</span>${id === original ? '<span class="tag tag--flag">original</span>' : ''}</span>
       <span class="level__meta"><span class="tag">${icon.target(14)}${esc(alt.group)}</span><span class="tag">${icon.weight(14)}${fmtLoad(load, alt)}</span></span>
       ${lastSets(id) ? `<span class="level__meta"><span class="tag tag--ghost">${icon.history(13)}${esc(lastSets(id))}</span></span>` : ''}
     </button></li>`;
@@ -942,7 +942,7 @@ function workoutList() {
     </div>
     ${!s.started ? `<div class="warm-hint" aria-label="Aqueça 5 minutos na bike ou esteira">🚴 <b>5′</b> <span>aquecimento</span></div>` : ''}
     ${s.deload ? `<p class="notice notice--deload" role="status">${icon.weight(18)} <b>Semana leve:</b> cargas com 15% a menos para recuperar. Suas cargas normais voltam na próxima semana.</p>` : ''}
-    ${pending ? `<p class="wl__hint">Toque no <b>✓</b> se você já fez o exercício · Arraste: <b>→ pular</b> · <b>← trocar</b></p>` : ''}
+    ${pending && !s.started ? `<p class="wl__hint">Toque no <b>✓</b> se você já fez o exercício · Arraste: <b>→ pular</b> · <b>← trocar</b></p>` : ''}
     <ol class="wl">${rows}</ol>
     <div class="spacer"></div>
     ${footer}
@@ -1143,7 +1143,7 @@ function treinosView() {
     ${recordsBlock(list)}
 
     <h2 class="section-title">${icon.history(18)} Histórico</h2>
-    ${history === null ? '<p class="muted">Carregando…</p>'
+    ${history === null ? '<div class="skeleton" role="status" aria-label="Carregando o histórico"><i></i><i></i><i></i></div>'
       : list.length ? `<ul class="hist-list">${items}</ul>`
       : `<div class="mascot-row">${mascot(84)}<p class="bubble">Nenhum treino ainda. Faça o primeiro na trilha e ele aparece aqui!</p></div>`}
 
@@ -1363,7 +1363,7 @@ function ajustesBody() {
       <div class="field"><span>Ajuda e lembretes</span>
         <div class="stack-btns"><button type="button" class="pill-btn" data-action="open-help">Como usar o app</button>
         <button type="button" class="pill-btn" data-action="export-ics">${icon.calendar(16)} Lembrete no calendário</button></div>
-        <small>O lembrete é um arquivo para abrir no Calendário do iPhone. Ele avisa 30 min antes, nos seus dias de treino.</small></div>
+        <small>Avisa 30 min antes, nos seus dias de treino.</small></div>
     ${Object.keys(profile.unavailable || {}).length ? `<div class="field"><span>Não tem na minha academia</span><ul class="plain-list">${Object.keys(profile.unavailable).map((id) => `<li class="row-between"><span>${esc(exercises[id]?.name || id)}</span><button type="button" class="pill-btn" data-action="unmark-unavailable" data-id="${id}">Voltar</button></li>`).join('')}</ul><small>Esses exercícios são trocados pela alternativa em todo treino.</small></div>` : ''}
       <small class="muted" style="text-align:center">Ícones de músculo: game-icons.net (CC BY 3.0) · Fotos dos exercícios: free-exercise-db (domínio público)</small>
     </div>`;

@@ -1197,3 +1197,19 @@ button.set__tap:active .set__check { transform: scale(.88); }
 .ex-dots button.now { box-shadow: 0 0 0 3px var(--gold); }
 .ex-prog__txt { display: flex; justify-content: space-between; font-size: 13px; font-weight: 800; color: var(--muted); }
 .ex-prog__txt b { color: var(--green-d); }
+
+/* Dicas "como tirar o aspecto de IA": sem borda colorida na lateral, etiqueta só para exceção, um único esqueleto de carregamento */
+.wl__note, .ex-note { border-left: 0; border-radius: 12px; background: var(--locked); }
+/* Dados de rotina (séries, carga, descanso, músculo) viram texto simples com ícone; a pílula fica só para exceções (.tag--flag, Novo) */
+.tag { background: transparent; padding: 0; border-radius: 0; color: var(--muted); font-weight: 800; }
+.tag--lg { padding: 0; font-size: 15px; color: var(--ink); }
+.tags { gap: 4px 14px; }
+.wl__meta { gap: 2px 12px; }
+.tag--flag { background: var(--locked); padding: 3px 10px; border-radius: 999px; color: var(--ink); }
+.tag--new { background: #FFF1DC; padding: 3px 10px; border-radius: 999px; }
+.tag--last { background: transparent; border: 0; padding: 0; }
+.tag--ghost { border: 0; padding: 0; }
+.skeleton { display: flex; flex-direction: column; gap: 12px; padding: 4px 0; }
+.skeleton i { display: block; height: 56px; border-radius: 14px; background: linear-gradient(90deg, var(--locked) 25%, var(--line) 50%, var(--locked) 75%); background-size: 200% 100%; animation: skel 1.3s linear infinite; }
+@keyframes skel { to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .skeleton i { animation: none; } }

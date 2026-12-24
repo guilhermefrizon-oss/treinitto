@@ -450,11 +450,12 @@ const views = {
         // Qualquer treino pode ser feito: a pessoa escolhe. O "da vez" só fica em destaque.
         else node = `<button type="button" class="node node--open" data-action="open-lesson" data-id="${l.id}" aria-label="${esc(title)}">${openIcon}</button>`;
         const label = wk.short;
+        const info = !isDone && l.type !== 'chest' && l.type !== 'trophy' ? (() => { try { const st = planStats(planFor(l, levels[0].id)); return `${st.exercises} exerc. · ${st.minutes} min`; } catch { return ''; } })() : '';
         const showMascot = afterCurrent && !mascotPlaced;
         if (showMascot) mascotPlaced = true;
         if (isCurrent) afterCurrent = true;
         const side = x < 0 ? 'path__mascot--right' : '';
-        return `<li class="path__item ${isCurrent ? 'path__item--current' : ''}" style="--x:${x}px">${showMascot ? `<span class="path__mascot ${side}">${mascot(110)}</span>` : ''}${node}<span class="node__label ${isDone ? 'node__label--done' : isCurrent ? '' : 'node__label--open'}" aria-hidden="true">${esc(label)}${skipped.has(l.id) && !isDone ? ' · pulado' : ''}</span></li>`;
+        return `<li class="path__item ${isCurrent ? 'path__item--current' : ''}" style="--x:${x}px">${showMascot ? `<span class="path__mascot ${side}">${mascot(110)}</span>` : ''}${node}<span class="node__label ${isDone ? 'node__label--done' : isCurrent ? '' : 'node__label--open'}" aria-hidden="true">${esc(label)}${skipped.has(l.id) && !isDone ? ' · pulado' : ''}</span>${info ? `<span class="node__info" aria-hidden="true">${info}</span>` : ''}</li>`;
       }).join('');
 
       return `
@@ -463,6 +464,8 @@ const views = {
           <div class="unit__text">
             <span class="unit__eyebrow">${unit.eyebrow} · ${SPLITS[unit.split].name.toUpperCase()}</span>
             <h${unit.n === curN ? 1 : 2} class="unit__title">${esc(unit.title)}</h${unit.n === curN ? 1 : 2}>
+            <span class="unit__prog"><i style="width:${Math.round(unit.lessons.filter((l) => done.has(l.id)).length / unit.lessons.length * 100)}%"></i></span>
+            <span class="unit__count">${unit.lessons.filter((l) => done.has(l.id)).length} de ${unit.lessons.length} feitos</span>
           </div>
         </div>
         <ol class="path" aria-label="Treinos da semana ${unit.n}">${nodes}</ol>
@@ -879,7 +882,9 @@ function workoutList() {
     const state = s.status[i] === 'pending' && s.started && allSetsDone(i) ? 'done' : s.status[i];
     const isCurrent = s.started && i === s.exIndex && state === 'pending';
     const doneSets = s.allSets[i].filter((x) => x.done).length;
-    const meta = `<span class="tag">${icon.repeat(14)}${item.sets}×${fmtTarget(item, ex)}</span>${ex.increment ? `<span class="tag">${icon.weight(14)}${isNewLoad(item.id) ? '?' : fmtLoad(s.allSets[i][0].load, ex)}</span>` : ''}${lastSets(item.id) && state !== 'skipped' ? `<span class="tag tag--ghost" title="Última vez">${icon.history(13)}${esc(lastSets(item.id))}</span>` : ''}`;
+    const last = lastSets(item.id) && state !== 'skipped' ? lastSets(item.id) : '';
+    const loadTxt = ex.increment ? (isNewLoad(item.id) ? 'carga a descobrir' : fmtLoad(s.allSets[i][0].load, ex)) : '';
+    const meta = `<span class="wl__line">${icon.repeat(14)}${item.sets}×${fmtTarget(item, ex)}${loadTxt ? ` · ${loadTxt}` : ''}</span>${last ? `<span class="wl__last">${icon.history(13)}Última vez: ${esc(last)}</span>` : ''}`;
     let badge = '';
     if (state === 'done') badge = `<span class="wl__badge wl__badge--done">${icon.check(14)} Feito</span>`;
     else if (state === 'skipped') badge = `<span class="wl__badge">${icon.pause(12)} Pulado</span>`;
@@ -887,16 +892,16 @@ function workoutList() {
     else if (doneSets) badge = `<span class="wl__badge">${doneSets} de ${item.sets} séries</span>`;
 
     let actionsHtml = '';
-    if (state === 'skipped') actionsHtml = `<button type="button" class="wl__icon wl__icon--go" data-action="go-exercise" data-i="${i}" aria-label="Voltar para ${esc(ex.name)} e fazer agora" title="Voltar e fazer">${icon.playLine(20)}</button>`;
+    if (state === 'skipped') actionsHtml = `<button type="button" class="wl__btn wl__btn--go" data-action="go-exercise" data-i="${i}" aria-label="Voltar para ${esc(ex.name)} e fazer agora">${icon.playLine(18)}Fazer</button>`;
     else if (state === 'pending') {
       const canSwapBtn = (alternatives[item.id] || []).length && !doneSets;
-      const swapBtn = canSwapBtn ? `<button type="button" class="wl__icon" data-action="open-swap" data-i="${i}" aria-label="Trocar ${esc(ex.name)} por outro" title="Trocar">${icon.swap(20)}</button>` : '';
-      const laterBtn = isCurrent && i < s.items.length - 1 ? `<button type="button" class="wl__icon" data-action="move-later" data-i="${i}" aria-label="Deixar ${esc(ex.name)} para depois" title="Deixar pra depois">${icon.pause(20)}</button>` : '';
-      const playBtn = isCurrent ? '' : `<button type="button" class="wl__icon wl__icon--go" data-action="go-exercise" data-i="${i}" aria-label="${s.started ? 'Fazer' : 'Começar por'} ${esc(ex.name)} agora" title="Fazer agora">${icon.playLine(20)}</button>`;
-      const checkBtn = `<button type="button" class="wl__icon wl__icon--ok" data-action="mark-ex-done" data-i="${i}" aria-label="Já fiz ${esc(ex.name)}: marcar como feito" title="Já fiz">${icon.check(22)}</button>`;
+      const swapBtn = canSwapBtn ? `<button type="button" class="wl__btn wl__btn--icon" data-action="open-swap" data-i="${i}" aria-label="Trocar ${esc(ex.name)} por outro" title="Trocar">${icon.swap(20)}</button>` : '';
+      const laterBtn = isCurrent && i < s.items.length - 1 ? `<button type="button" class="wl__btn wl__btn--icon" data-action="move-later" data-i="${i}" aria-label="Deixar ${esc(ex.name)} para depois" title="Deixar pra depois">${icon.pause(20)}</button>` : '';
+      const playBtn = isCurrent ? '' : `<button type="button" class="wl__btn wl__btn--go" data-action="go-exercise" data-i="${i}" aria-label="${s.started ? 'Fazer' : 'Começar por'} ${esc(ex.name)} agora">${icon.playLine(18)}Fazer</button>`;
+      const checkBtn = `<button type="button" class="wl__btn wl__btn--ok" data-action="mark-ex-done" data-i="${i}" aria-label="Já fiz ${esc(ex.name)}: marcar como feito">${icon.check(18)}Já fiz</button>`;
       actionsHtml = swapBtn + laterBtn + checkBtn + playBtn;
     } else if (state === 'done') {
-      actionsHtml = `<button type="button" class="wl__icon" data-action="undo-ex-done" data-i="${i}" aria-label="Desfazer ${esc(ex.name)}" title="Desfazer">${icon.undo(20)}</button>`;
+      actionsHtml = `<button type="button" class="wl__btn" data-action="undo-ex-done" data-i="${i}" aria-label="Desfazer ${esc(ex.name)}">${icon.undo(18)}Desfazer</button>`;
     }
     const canSwap = state === 'pending' && (alternatives[item.id] || []).length && !doneSets;
     const swipe = state === 'pending' ? (canSwap ? 'both' : 'skip') : state === 'skipped' ? 'skip' : 'none';
@@ -906,8 +911,8 @@ function workoutList() {
       <div class="wl__item wl__item--${state} ${isCurrent ? 'wl__item--current' : ''}">
       <span class="wl__num">${state === 'done' ? icon.check(16) : i + 1}</span>
       <button type="button" class="wl__text" data-action="open-detail" data-i="${i}" aria-label="Ver detalhes de ${esc(ex.name)}"><span class="wl__name">${esc(ex.name)}</span><span class="wl__meta">${meta}</span>${item.swappedFrom ? `<span class="wl__last">${icon.swap(13)} ${esc(exercises[item.swappedFrom].name)}</span>` : ''}${badge}</button>
-      <span class="wl__actions">${actionsHtml}</span>
       ${item.note ? `<span class="wl__note">${esc(item.note)}</span>` : ''}
+      <span class="wl__actions">${actionsHtml}</span>
       </div>
     </li>`;
   }).join('');
@@ -2270,7 +2275,7 @@ let drag = null;
 let justDragged = false;
 $app.addEventListener('pointerdown', (e) => {
   const row = e.target.closest('.wl__row');
-  if (!row || row.dataset.swipe === 'none' || e.target.closest('.wl__icon')) return;
+  if (!row || row.dataset.swipe === 'none' || e.target.closest('.wl__icon, .wl__btn')) return;
   drag = { row, card: row.querySelector('.wl__item'), x: e.clientX, y: e.clientY, dx: 0, on: false, id: e.pointerId };
 });
 $app.addEventListener('pointermove', (e) => {

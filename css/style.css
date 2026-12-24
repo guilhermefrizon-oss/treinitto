@@ -1213,3 +1213,29 @@ button.set__tap:active .set__check { transform: scale(.88); }
 .skeleton i { display: block; height: 56px; border-radius: 14px; background: linear-gradient(90deg, var(--locked) 25%, var(--line) 50%, var(--locked) 75%); background-size: 200% 100%; animation: skel 1.3s linear infinite; }
 @keyframes skel { to { background-position: -200% 0; } }
 @media (prefers-reduced-motion: reduce) { .skeleton i { animation: none; } }
+
+/* Cartão do exercício: nome inteiro, dados em uma linha, botões embaixo */
+.wl__item { grid-template-columns: 26px minmax(0, 1fr); align-items: start; row-gap: 10px; padding: 14px; }
+.wl__item > .wl__num { margin-top: 1px; }
+.wl__name { font-size: 16px; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.wl__meta { display: flex; flex-direction: column; gap: 3px; margin-top: 4px; }
+.wl__line { display: inline-flex; align-items: center; gap: 5px; font-size: 14px; font-weight: 800; color: var(--ink); }
+.wl__line svg { color: var(--green-d); flex: none; }
+.wl__meta .wl__last { margin-top: 0; font-size: 13px; font-weight: 600; color: var(--muted); }
+.wl__item > .wl__note { grid-column: 2; background: none; padding: 0; font-size: 13px; font-weight: 600; color: var(--muted); }
+.wl__item > .wl__actions { grid-column: 1 / -1; display: flex; flex-direction: row; gap: 8px; align-items: stretch; }
+.wl__btn { flex: 1; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 0 12px; border-radius: 14px; font: inherit; font-weight: 800; font-size: 15px; background: var(--card); color: var(--ink); border: 2px solid var(--line); border-bottom-width: 3px; cursor: pointer; }
+.wl__btn:active { transform: translateY(1px); border-bottom-width: 2px; }
+.wl__btn--icon { flex: none; width: 48px; padding: 0; color: var(--muted); }
+.wl__btn--ok { color: var(--green-d); border-color: var(--green); background: transparent; }
+.wl__btn--go { background: var(--green-d); border-color: var(--green-d); border-bottom-color: var(--green-dd); color: #fff; }
+
+/* Trilha */
+.unit__prog { display: block; height: 8px; border-radius: 4px; background: rgba(255,255,255,.25); overflow: hidden; margin-top: 8px; }
+.unit__prog i { display: block; height: 100%; background: var(--gold); border-radius: 4px; }
+.unit__count { font-size: 13px; font-weight: 700; color: #E3F4E9; margin-top: 4px; }
+.path { gap: 22px; padding: 36px 0 24px; position: relative; }
+.path__item { z-index: 1; }
+.node__info { font-size: 12px; font-weight: 700; color: var(--muted); white-space: nowrap; margin-top: -2px; }
+.path__mascot { right: calc(100% + 8px); }
+.path__mascot--right { left: calc(100% + 8px); }

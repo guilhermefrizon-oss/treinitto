@@ -331,6 +331,29 @@ function newSession(lessonId, levelId) {
   };
 }
 
+// Exercícios que ficaram de fora do último registro deste treino.
+function missingFrom(lessonId) {
+  const lesson = findLesson(lessonId);
+  if (!lesson || !profile.completedLessons.includes(lessonId)) return null;
+  const entry = data.readWorkouts().find((w) => w.lessonId === lessonId);
+  if (!entry) return null;
+  // Registros antigos não guardavam a lista: compara o plano do nível com o que foi feito.
+  const done = new Set((entry.results || []).map((r) => r.exerciseId));
+  const items = entry.missing || (entry.skipped ? planFor(lesson, entry.level).map(applyUnavailable) : []);
+  const left = items.filter((it) => !done.has(it.id));
+  return left.length ? { entry, items: left } : null;
+}
+const lastEntry = (lessonId) => (profile.completedLessons.includes(lessonId) ? data.readWorkouts().find((w) => w.lessonId === lessonId) : null);
+// Treino feito reaberto (só com o que faltou): ao salvar, soma no registro que já existe.
+function reopenSession(lessonId) {
+  const entry = lastEntry(lessonId);
+  if (!entry) return null;
+  const base = newSession(lessonId, entry.level);
+  const items = (missingFrom(lessonId)?.items || []).map((it) => ({ ...it }));
+  const allSets = items.map((it) => buildSets(it, base.deload));
+  return { ...base, items, allSets, sets: allSets[0], status: items.map(() => 'pending'), reopen: { at: entry.at } };
+}
+
 // Próximo exercício pendente depois de "from" (dá a volta na lista). -1 = nenhum.
 function nextPending(from) {
   const n = session.items.length;
@@ -358,7 +381,7 @@ function goToExercise(i) {
   stopRest();
   if (!session.started) {
     session.startedAt = Date.now();
-    session.warmup = buildWarmup(i);
+    session.warmup = session.reopen ? null : buildWarmup(i);   // já treinou: sem aquecimento
   }
   session.started = true;
   session.exIndex = i;
@@ -582,7 +605,7 @@ const views = {
 
   treino: () => {
     if (!session) return views.trilha();
-    if (session.view === 'list') return workoutList() + (session.swapFor !== null ? swapSheet(session.swapFor) : session.detailFor != null ? detailSheet(session.detailFor) : '');
+    if (session.view === 'list') return workoutList() + (session.adding ? addSheet() : session.swapFor !== null ? swapSheet(session.swapFor) : session.detailFor != null ? detailSheet(session.detailFor) : '');
     const { exIndex, sets, items, level } = session;
     const item = items[exIndex];
     const ex = exercises[item.id];
@@ -877,6 +900,63 @@ function markDone(i) {
   session.status[i] = 'done';
 }
 
+// ---------- Adicionar exercício ao treino ----------
+const CATEGORIES = [['Peito', /^Peito/], ['Costas', /^Costas/], ['Ombros', /^(Ombro|Trapézio)/], ['Bíceps', /^Bíceps/], ['Tríceps', /^Tríceps/],
+  ['Quadríceps', /^Quadríceps/], ['Posterior e glúteos', /^(Posterior|Glúteos)/], ['Panturrilha', /^Panturrilha/], ['Abdômen', /^Abdômen/], ['Cardio', /^Condicionamento/]];
+const plain = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+
+function addSheet() {
+  const q = plain(session.addQuery || '');
+  const inList = new Set(session.items.map((it) => it.id));
+  let shown = 0;
+  const groups = CATEGORIES.map(([name, re]) => {
+    const rows = Object.keys(exercises).filter((id) => re.test(exercises[id].group))
+      .sort((a, b) => exercises[a].name.localeCompare(exercises[b].name, 'pt-BR'))
+      .map((id) => {
+        const ex = exercises[id];
+        const key = plain(`${ex.name} ${name} ${ex.group}`);
+        const hidden = !q.split(' ').every((w) => key.includes(w));
+        if (!hidden) shown += 1;
+        const has = inList.has(id);
+        const photo = ex.img ? `<img class="ex-row__photo" src="assets/ex/${ex.img}-0.webp" alt="" loading="lazy" width="56" height="56">` : `<span class="ex-row__photo">${icon.dumbbell(24)}</span>`;
+        return `<li class="add-row" data-key="${esc(key)}"${hidden ? ' hidden' : ''}><button type="button" class="ex-row__main" data-action="do-add" data-id="${id}"${has ? ' disabled' : ''}>${photo}<span class="ex-row__text"><b>${esc(ex.name)}</b>${has ? '<small>já está no treino</small>' : ''}</span>${has ? '' : icon.plus(20)}</button></li>`;
+      }).join('');
+    const empty = !rows.replace(/<li class="add-row" data-key="[^"]*" hidden>/g, '').includes('<li class="add-row"');
+    return `<section class="add-group"${empty ? ' hidden' : ''}><h3 class="section-title">${name}</h3><ul>${rows}</ul></section>`;
+  }).join('');
+  return `
+  <div class="sheet-backdrop" data-action="close-add"></div>
+  <div class="sheet sheet--add" role="dialog" aria-modal="true" aria-labelledby="add-title" tabindex="-1">
+    <div class="sheet__head">
+      <h2 class="display sheet__title" id="add-title">Adicionar exercício</h2>
+      <button type="button" class="icon-btn" data-action="close-add" aria-label="Fechar">${icon.close(24)}</button>
+    </div>
+    <input class="add-search" data-search type="search" enterkeyhint="search" autocomplete="off" placeholder="Buscar exercício" aria-label="Buscar exercício" value="${esc(session.addQuery || '')}">
+    <div class="add-list">${groups}<p class="add-none muted"${shown ? ' hidden' : ''}>Nenhum exercício encontrado.</p></div>
+  </div>`;
+}
+// Filtra sem redesenhar a tela, para o teclado não fechar.
+function filterAdd(text) {
+  session.addQuery = text;
+  const words = plain(text).split(' ');
+  $app.querySelectorAll('.add-row').forEach((li) => { li.hidden = !words.every((w) => li.dataset.key.includes(w)); });
+  $app.querySelectorAll('.add-group').forEach((g) => { g.hidden = !g.querySelector('.add-row:not([hidden])'); });
+  $app.querySelector('.add-none').hidden = Boolean($app.querySelector('.add-row:not([hidden])'));
+}
+function addExercise(id) {
+  const timed = exercises[id].unit === 's';
+  const rx = id === 'cardio'
+    ? { id, sets: 1, repMin: 15, repMax: 15, rest: 0 }
+    : prescribe([{ id, sets: 3, fixed: timed ? 30 : undefined }], profile.goal || 'massa', session.level.id)[0];
+  const item = { ...rx, added: true };
+  session.items.push(item);
+  session.allSets.push(buildSets(item));
+  session.status.push('pending');
+  if (session.items.length === 1) { session.exIndex = 0; session.sets = session.allSets[0]; }
+  session.adding = false;
+  session.addQuery = '';
+}
+
 function swapSheet(i) {
   const item = session.items[i];
   const ex = exercises[item.id];
@@ -994,7 +1074,8 @@ function workoutList() {
   }).join('');
 
   let footer;
-  if (!s.started) {
+  if (!s.items.length) footer = '';
+  else if (!s.started) {
     footer = `<button type="button" class="btn btn--primary" data-action="start-workout" ${pending ? '' : 'disabled'}>${pending ? `${icon.playLine(22)} Começar` : 'Inclua 1 exercício'}</button>
       ${pending ? `<button type="button" class="btn btn--ghost" data-action="mark-all-done">${icon.check(20)} Já fiz o treino todo</button>` : ''}`;
   } else {
@@ -1014,13 +1095,14 @@ function workoutList() {
     </div>
     <div>
       <h1 class="display exercise__title">${esc(lessonTitle(s.lesson))}</h1>
-      <p class="ex-summary">${plan.length} exercícios · ${st.minutes} min · ${esc(s.level.name)}</p>
+      <p class="ex-summary">${s.reopen ? 'Treino já feito · ' : ''}${plan.length} ${plan.length === 1 ? 'exercício' : 'exercícios'} · ${st.minutes} min · ${esc(s.level.name)}</p>
     </div>
     ${s.deload ? `<p class="notice notice--deload" role="status">${icon.weight(18)} <b>Semana leve:</b> cargas com 15% a menos para recuperar. Suas cargas normais voltam na próxima semana.</p>` : ''}
     <ol class="wl">
-      ${!s.started ? `<li class="ex-row ex-row--warm"><span class="ex-row__main"><span class="ex-row__photo">${icon.bike(26)}</span><span class="ex-row__text"><b>Aquecimento</b><small>5 min de bike ou esteira</small></span></span></li>` : ''}
+      ${!s.started && !s.reopen ? `<li class="ex-row ex-row--warm"><span class="ex-row__main"><span class="ex-row__photo">${icon.bike(26)}</span><span class="ex-row__text"><b>Aquecimento</b><small>5 min de bike ou esteira</small></span></span></li>` : ''}
       ${rows}
     </ol>
+    <button type="button" class="set-add" data-action="open-add">${icon.plus(18)} Adicionar exercício</button>
     <div class="spacer"></div>
     ${footer}
   </section>`;
@@ -1133,6 +1215,12 @@ function levelSheet(lessonId) {
     </a></li>`;
   }).join('');
 
+  const left = missingFrom(lessonId);
+  const redo = lastEntry(lessonId) ? `${left ? `<button type="button" class="btn btn--primary" data-action="reopen" data-id="${lesson.id}">${icon.playLine(20)} Fazer o que faltou</button>
+    <p class="missing">${left.items.map((it) => esc(exercises[it.id].name)).join(' · ')}</p>` : ''}
+    <button type="button" class="set-add" data-action="reopen" data-id="${lesson.id}" data-add="1">${icon.plus(18)} Adicionar exercício</button>
+    ${wk.fixed ? '' : '<h3 class="section-title">Refazer o treino</h3>'}` : '';
+
   return `
   <div class="sheet-backdrop" data-action="close-picker"></div>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title" tabindex="-1">
@@ -1143,7 +1231,8 @@ function levelSheet(lessonId) {
       </div>
       <button type="button" class="icon-btn" data-action="close-picker" aria-label="Fechar">${icon.close(24)}</button>
     </div>
-    <ul class="levels">${cards}</ul>
+    ${redo}
+    ${wk.fixed ? `<a class="btn btn--ghost" href="#/treino/${lesson.id}/normal">Refazer do começo</a>` : `<ul class="levels">${cards}</ul>`}
   </div>`;
 }
 
@@ -1768,7 +1857,7 @@ function downloadIcs() {
 // Foto do treino em andamento (só dados, sem funções) para salvar no aparelho.
 function persistSession() {
   if (!session) return;
-  const { lesson, level, swapFor, detailFor, restDoneFlash, popSet, ...rest } = session;
+  const { lesson, level, swapFor, detailFor, adding, addQuery, restDoneFlash, popSet, ...rest } = session;
   data.saveSession({ ...rest, lessonId: lesson.id, levelId: level.id, onWorkout: parseRoute().name === 'treino', savedAt: Date.now() });
 }
 
@@ -1799,7 +1888,7 @@ async function saveExpired() {
   if (!session?.expired || savingExpired || data.authPending()) return;
   savingExpired = true;
   // Já foi salvo em outro aparelho? Então só descarta a cópia daqui.
-  if (data.readWorkouts().some((w) => w.lessonId === session.lesson.id && session.startedAt && w.at > session.startedAt)) { session = null; data.clearSession(); }
+  if (data.readWorkouts().some((w) => w.lessonId === session.lesson.id && session.startedAt && (w.at > session.startedAt || w.updatedAt > session.startedAt))) { session = null; data.clearSession(); }
   else await finishLesson({ auto: true });
   savingExpired = false;
   if (parseRoute().name === 'treino') go('trilha'); else render();
@@ -2098,10 +2187,20 @@ const actions = {
     // Treino já em andamento: vai direto para a lista de exercícios, sem escolher nível de novo.
     if (session?.started && session.lesson.id === el.dataset.id) return go(`treino/${session.lesson.id}/${session.level.id}`);
     const lesson = findLesson(el.dataset.id);
-    if (lesson && workoutOf(lesson).fixed) return go(`treino/${lesson.id}/normal`);
+    if (lesson && workoutOf(lesson).fixed && !lastEntry(lesson.id)) return go(`treino/${lesson.id}/normal`);
     picker = el.dataset.id; render();
   },
   'close-picker': () => { picker = null; render(); },
+  reopen: (el) => {
+    if (session?.started && !confirm(`Você tem um treino em andamento (${lessonTitle(session.lesson)}). Descartar e começar este?`)) return;
+    const next = reopenSession(el.dataset.id);
+    if (!next) return;
+    stopRest();
+    session = next;
+    session.adding = Boolean(el.dataset.add);
+    persistSession();
+    go(`treino/${session.lesson.id}/${session.level.id}`);
+  },
   'open-help': () => { helpOpen = true; render(); },
   'close-help': () => { helpOpen = false; if (!profile.seenHelp) { profile.seenHelp = true; data.saveProfile(profile); } render(); },
   'delete-workout': async (el) => {
@@ -2221,6 +2320,9 @@ const actions = {
   'toggle-warm': () => { session.warmFor = session.warmFor === session.exIndex ? null : session.exIndex; render(); },
   'open-swap': (el) => { session.swapFor = Number(el.dataset.i); session.detailFor = null; render(); },
   'close-swap': () => { session.swapFor = null; render(); },
+  'open-add': () => { session.adding = true; session.addQuery = ''; session.detailFor = null; render(); },
+  'close-add': () => { session.adding = false; render(); },
+  'do-add': (el) => { addExercise(el.dataset.id); render(); },
   'do-swap': (el) => { swapInto(session.swapFor, el.dataset.id); render(); },
   // "Esse aparelho não tem na minha academia": marca e já troca pela primeira alternativa que existe.
   'mark-unavailable': () => {
@@ -2379,7 +2481,93 @@ const actions = {
   }
 };
 
+function collectResults(s) {
+  // Só entram exercícios com pelo menos 1 série feita. Carga sobe só se fez todas as séries com todas as reps.
+  s.results = [];
+  s.items.forEach((item, i) => {
+    const sets = s.allSets[i];
+    const done = sets.filter((x) => x.done);
+    if (!done.length) return;
+    const load = nextLoad(item, sets);
+    s.results.push({ exerciseId: item.id, sets: done.map(({ load: l, reps }) => ({ load: l, reps })), added: item.added, nextLoad: s.deload ? (profile.loads[item.id] ?? sets[0].load) : load, up: !s.deload && load > sets[0].load, down: !s.deload && load < sets[0].load, missed: failedMin(item, sets) });
+  });
+}
+// Previstos que ficaram sem nenhuma série (os adicionados não contam).
+const notDone = (s) => s.items.filter((it) => !it.added && !s.results.some((r) => r.exerciseId === it.id));
+// Cargas do próximo treino, guardadas por exercício.
+function applyLoads(s, date) {
+  profile.lastSets = profile.lastSets || {};
+  s.results.forEach((r) => {
+    if (profile.lastSets[r.exerciseId]?.date > date) return;   // já tem dado mais novo (outro aparelho)
+    profile.loads[r.exerciseId] = r.nextLoad;
+    profile.lastSets[r.exerciseId] = { date, sets: r.sets };
+    if (!s.deload) { profile.misses = profile.misses || {}; profile.misses[r.exerciseId] = r.missed && !r.down ? (profile.misses[r.exerciseId] || 0) + 1 : 0; }
+  });
+}
+
+// Salva o que faltava dentro do registro original: sem bônus de treino, sem mexer na sequência.
+async function finishMissing({ auto = false } = {}) {
+  const s = session;
+  const date = s.staleDate || today();
+  stopRest();
+  collectResults(s);
+  const prevHistory = await data.getWorkouts();
+  const old = prevHistory.find((w) => w.at === s.reopen.at);
+  const added = old?.extras?.includes(s.startedAt) ? [] : s.results;   // já salvo em outro aparelho
+  if (!added.length) { session = null; data.clearSession(); if (!auto) go('trilha'); return; }
+  const lvBefore = levelInfo(profile.xp);
+  const badgesBefore = new Set(achievements(JSON.parse(JSON.stringify(profile)), prevHistory, exercises).filter((b) => b.done).map((b) => b.id));
+  applyLoads(s, date);
+  const earned = added.reduce((t, r) => t + r.sets.length, 0) * rules.xpPerSet;
+  const missing = notDone(s);
+  // Exercício repetido vira um só no histórico, com todas as séries.
+  const results = (old?.results || []).map((r) => ({ ...r }));
+  added.forEach((r) => {
+    const same = results.find((x) => x.exerciseId === r.exerciseId);
+    if (same) Object.assign(same, { sets: [...same.sets, ...r.sets], nextLoad: r.nextLoad, up: r.up, down: r.down });
+    else results.push(r);
+  });
+
+  const plan = planFor(s.lesson, s.level.id);
+  const plannedSets = plan.reduce((t, it) => t + it.sets, 0);
+  const doneSets = results.filter((r) => !r.added).reduce((t, r) => t + Math.min(r.sets.length, plan.find((it) => it.id === r.exerciseId)?.sets ?? r.sets.length), 0);
+  const stars = Math.max(ratingFor(Math.min(doneSets, plannedSets), plannedSets), (profile.lessonStars || {})[s.lesson.id] || 0);
+  profile.lessonStars = { ...(profile.lessonStars || {}), [s.lesson.id]: stars };
+  profile.xp += earned;
+  if (date >= (profile.weekStart || '')) profile.weeklyXp += earned;
+
+  lastResult = {
+    stars, weekDone: null, title: `${lessonTitle(s.lesson)} (${s.level.name})`, xp: earned, skipped: missing.length, streak: profile.streak,
+    loads: added.filter((r) => exercises[r.exerciseId].increment)
+      .map((r) => ({ name: exercises[r.exerciseId].name, load: r.nextLoad, up: r.up, down: r.down, ex: exercises[r.exerciseId], pr: isNewRecord(r, prevHistory) }))
+  };
+  const minutes = s.startedAt && !s.staleDate ? Math.max(1, Math.round((Date.now() - s.startedAt) / 60000)) : 0;
+  const entry = old
+    ? { ...old, extras: [...(old.extras || []), s.startedAt], results, missing, skipped: missing.length, xp: (old.xp || 0) + earned, minutes: old.minutes ? old.minutes + minutes : old.minutes }
+    : { lessonId: s.lesson.id, workout: s.lesson.workout, title: lessonTitle(s.lesson), level: s.level.id, date, minutes: minutes || null, xp: earned, skipped: missing.length, missing, results };
+
+  session = null;
+  data.clearSession();
+  if (old) await data.updateWorkout(entry); else await data.logWorkout(entry);
+  history = await data.getWorkouts();
+
+  const lvAfter = levelInfo(profile.xp);
+  if (lvAfter.level > lvBefore.level) {
+    lastResult.levelUp = { level: lvAfter.level, title: lvAfter.title, evolved: lvAfter.stage > lvBefore.stage, stageName: STAGES[lvAfter.stage - 1].name };
+  }
+  lastResult.newBadges = achievements(profile, history, exercises).filter((b) => b.done && !badgesBefore.has(b.id));
+  const coins = added.reduce((t, r) => t + r.sets.length, 0) + (lastResult.levelUp ? 30 : 0) + lastResult.newBadges.length * 20;
+  profile.coins = (profile.coins || 0) + coins;
+  lastResult.coins = coins;
+  if (lastResult.levelUp?.evolved) profile.avatar = { ...myAvatarBase(), ...stageDiff(lvBefore.stage, lvAfter.stage) };
+  await data.saveProfile(profile);
+  if (auto) return;
+  go('concluido');
+  setTimeout(() => confetti(50), 150);
+}
+
 async function finishLesson({ auto = false } = {}) {
+  if (session.reopen) return finishMissing({ auto });
   const s = session;
   const date = s.staleDate || today();           // treino esquecido vale na data em que foi feito
   stopRest();
@@ -2389,27 +2577,14 @@ async function finishLesson({ auto = false } = {}) {
   const lvBefore = levelInfo(profile.xp);
   const badgesBefore = new Set(achievements(JSON.parse(JSON.stringify(profile)), prevHistory, exercises).filter((b) => b.done).map((b) => b.id));
 
-  // Só entram exercícios com pelo menos 1 série feita. Carga sobe só se fez todas as séries com todas as reps.
-  s.results = [];
-  s.items.forEach((item, i) => {
-    const sets = s.allSets[i];
-    const done = sets.filter((x) => x.done);
-    if (!done.length) return;
-    const load = nextLoad(item, sets);
-    s.results.push({ exerciseId: item.id, sets: done.map(({ load: l, reps }) => ({ load: l, reps })), nextLoad: s.deload ? (profile.loads[item.id] ?? sets[0].load) : load, up: !s.deload && load > sets[0].load, down: !s.deload && load < sets[0].load, missed: failedMin(item, sets) });
-  });
-  const skipped = s.items.length - s.results.length;
-
-  profile.lastSets = profile.lastSets || {};
-  s.results.forEach((r) => {
-    if (profile.lastSets[r.exerciseId]?.date > date) return;   // já tem dado mais novo (outro aparelho)
-    profile.loads[r.exerciseId] = r.nextLoad;
-    profile.lastSets[r.exerciseId] = { date, sets: r.sets };
-    if (!s.deload) { profile.misses = profile.misses || {}; profile.misses[r.exerciseId] = r.missed && !r.down ? (profile.misses[r.exerciseId] || 0) + 1 : 0; }
-  });
-  const plannedSets = s.items.reduce((t, it) => t + it.sets, 0);
-  // Série extra não compensa exercício que ficou de fora.
-  const doneSets = s.allSets.reduce((t, sets, i) => t + Math.min(s.items[i].sets, sets.filter((x) => x.done).length), 0);
+  collectResults(s);
+  const missing = notDone(s);
+  const skipped = missing.length;
+  applyLoads(s, date);
+  // Série ou exercício a mais não compensa o que ficou de fora. (Treino só com adicionados: conta eles.)
+  const counted = s.items.some((it) => !it.added) ? (it) => !it.added : () => true;
+  const plannedSets = s.items.reduce((t, it) => t + (counted(it) ? it.sets : 0), 0);
+  const doneSets = s.allSets.reduce((t, sets, i) => t + (counted(s.items[i]) ? Math.min(s.items[i].sets, sets.filter((x) => x.done).length) : 0), 0);
   const stars = ratingFor(doneSets, plannedSets);
   profile.lessonStars = { ...(profile.lessonStars || {}), [s.lesson.id]: Math.max(stars, (profile.lessonStars || {})[s.lesson.id] || 0) };
   const weekBefore = currentUnitN();
@@ -2440,7 +2615,7 @@ async function finishLesson({ auto = false } = {}) {
   const minutes = s.startedAt ? Math.max(1, Math.round((Date.now() - s.startedAt) / 60000)) : null;
   const entry = {
     lessonId: s.lesson.id, workout: s.lesson.workout, title: lessonTitle(s.lesson),
-    level: s.level.id, date, minutes: s.staleDate ? null : minutes, xp: earned, skipped, results: s.results
+    level: s.level.id, date, minutes: s.staleDate ? null : minutes, xp: earned, skipped, results: s.results, missing
   };
   await data.logWorkout(entry);
   history = [entry, ...prevHistory];
@@ -2538,6 +2713,7 @@ $app.addEventListener('focusin', (e) => {
   setTimeout(() => el.select(), 0);
 });
 $app.addEventListener('input', (e) => {
+  if (e.target.dataset.search !== undefined && session) return filterAdd(e.target.value);
   const { kg: kind } = e.target.dataset;
   const v = kind && session ? parseKg(e.target.value) : null;
   if (v !== null && (v > 0 || kind === 'set')) setTypedLoad(kind, v);
@@ -2594,6 +2770,7 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && picker) actions['close-picker']();
   else if (e.key === 'Escape' && helpOpen) actions['close-help']();
   else if (e.key === 'Escape' && parseRoute().name === 'trilha' && currentPopup()) actions['close-popup']();
+  else if (e.key === 'Escape' && session?.adding) actions['close-add']();
   else if (e.key === 'Escape' && session?.detailFor != null) actions['close-detail']();
   else if (e.key === 'Escape' && session?.swapFor !== null && session?.swapFor !== undefined) actions['close-swap']();
 });

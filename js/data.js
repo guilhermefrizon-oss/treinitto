@@ -138,13 +138,15 @@ export async function syncDown() {
     // Histórico: une os dois lados, sem repetir.
     const localH = readLocal(HISTORY_KEY) || [];
     const cloudH = await fb.getWorkouts();
-    const have = new Set(cloudH.map(entryKey));
-    const haveLocal = new Set(localH.map(entryKey));
-    const missingInCloud = localH.filter((e) => !have.has(entryKey(e)));
-    const missingHere = cloudH.filter((e) => !haveLocal.has(entryKey(e)));
+    // Falta de um lado, ou foi atualizado depois (updatedAt): o mais novo vale.
+    const byKey = (list) => new Map(list.map((e) => [entryKey(e), e]));
+    const newerThan = (other) => (e) => { const o = other.get(entryKey(e)); return !o || (e.updatedAt || 0) > (o.updatedAt || 0); };
+    const missingInCloud = localH.filter(newerThan(byKey(cloudH)));
+    const missingHere = cloudH.filter(newerThan(byKey(localH)));
     for (const e of missingInCloud) await fb.logWorkout(e, entryKey(e));
     if (missingHere.length) {
-      const merged = [...localH, ...missingHere].sort((a, b) => String(b.date).localeCompare(String(a.date)) || (b.at || 0) - (a.at || 0));
+      const incoming = byKey(missingHere);
+      const merged = [...localH.filter((e) => !incoming.has(entryKey(e))), ...missingHere].sort((a, b) => String(b.date).localeCompare(String(a.date)) || (b.at || 0) - (a.at || 0));
       try { localStorage.setItem(HISTORY_KEY, JSON.stringify(merged.slice(0, HISTORY_MAX))); changed = true; } catch { /* modo privado */ }
     }
 
@@ -205,6 +207,20 @@ export async function logWorkout(entry) {
   if (canCloud()) {
     cloudState = 'pending';
     try { await fb.logWorkout(entry, entryKey(entry)); cloudState = 'synced'; lastSyncAt = Date.now(); } catch (err) { cloudState = 'error'; console.warn(err); retrySoon(); }
+  }
+}
+
+// Troca um registro que já existe (exercício feito depois). updatedAt faz a versão nova ganhar na sincronização.
+export async function updateWorkout(entry) {
+  entry.updatedAt = Date.now();
+  const k = entryKey(entry);
+  try {
+    const list = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]').map((e) => (entryKey(e) === k ? entry : e));
+    localStorage.setItem(HISTORY_KEY, JSON.stringify(list));
+  } catch { /* modo privado */ }
+  if (canCloud()) {
+    cloudState = 'pending';
+    try { await fb.logWorkout(entry, k); cloudState = 'synced'; lastSyncAt = Date.now(); } catch (err) { cloudState = 'error'; console.warn(err); retrySoon(); }
   }
 }
 

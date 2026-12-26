@@ -461,6 +461,19 @@ button.node { padding: 0; }
 .sheet__title { font-size: 26px; margin-top: 2px; }
 .sheet__muscles { font-size: 14px; font-weight: 600; }
 
+/* Lista para adicionar exercício: altura fixa para não pular ao buscar. */
+.sheet--add { height: 88dvh; overflow: hidden; }
+.add-search { width: 100%; min-height: 48px; flex: none; padding: 0 14px; border-radius: 14px; border: 2px solid var(--line); background: var(--card); color: var(--ink); font: inherit; font-size: 16px; font-weight: 700; }
+.add-search:focus { outline: none; border-color: var(--green); }
+.add-list { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; }
+.add-list ul { list-style: none; margin: 0; padding: 0; }
+.add-row { border-bottom: 1px solid var(--line); display: flex; }
+.add-row[hidden], .add-group[hidden] { display: none; }
+.add-row .ex-row__text { flex: 1; }
+.add-row button > svg { color: var(--green-d); flex: none; }
+.add-row button:disabled { opacity: .5; cursor: default; }
+.set-add { flex-shrink: 0; }
+.missing { margin: 0; font-size: 13px; font-weight: 700; color: var(--muted); text-align: center; }
 .levels { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
 .level {
   display: flex; flex-direction: column; gap: 4px;

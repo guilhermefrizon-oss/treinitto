@@ -25,6 +25,9 @@ let audioCtx = null;                        // som do fim do descanso
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmtNum = (n) => Number(n).toLocaleString('pt-BR');
+// Campo para digitar a carga (pesos quebrados): aceita vírgula ou ponto.
+const typedNum = (n) => Number(n).toLocaleString('pt-BR', { useGrouping: false });
+const kgInput = (kind, value) => `<input class="kg-input" data-kg="${kind}" type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" maxlength="6" value="${typedNum(value)}" aria-label="Carga em kg, toque para digitar">`;
 const fmtLoad = (kg, ex) => (kg ? `${fmtNum(kg)} kg${ex?.perSide ? ' cada' : ''}` : 'Peso do corpo');
 const fmtReps = (n, ex) => (ex?.unit === 's' ? `${n} s` : ex?.unit === 'min' ? `${n} min` : `${n}`);
 // Alvo do exercício: faixa "8–12", tempo "30–45 s" ou "15 min".
@@ -606,7 +609,7 @@ const views = {
       const cls = s.done ? 'set--done' : i === currentSet ? 'set--current' : '';
       const editable = i === currentSet;
       const load = editable && ex.increment
-        ? `<span class="stepper"><button type="button" data-action="load" data-d="-1" aria-label="Diminuir carga">−</button><span>${fmtNum(s.load)}</span><button type="button" data-action="load" data-d="1" aria-label="Aumentar carga">+</button></span>`
+        ? `<span class="stepper"><button type="button" data-action="load" data-d="-1" aria-label="Diminuir carga">−</button>${kgInput('set', s.load)}<button type="button" data-action="load" data-d="1" aria-label="Aumentar carga">+</button></span>`
         : `<span>${ex.increment ? fmtNum(s.load) : fmtLoad(s.load, ex)}</span>`;
       const reps = editable
         ? `<span class="stepper"><button type="button" data-action="reps" data-d="-1" aria-label="${ex.unit === 's' ? 'Menos segundos' : 'Menos repetições'}">−</button><span>${fmtReps(s.reps, ex)}</span><button type="button" data-action="reps" data-d="1" aria-label="${ex.unit === 's' ? 'Mais segundos' : 'Mais repetições'}">+</button></span>`
@@ -766,7 +769,7 @@ function calibCard(item, ex) {
     <div class="calib__row">
       <button type="button" class="round-btn" data-action="calib" data-d="${-big}" aria-label="Menos ${fmtNum(big)} kg">${icon.minus(16)}<small>${fmtNum(big)}</small></button>
       <button type="button" class="round-btn" data-action="calib" data-d="${-ex.increment}" aria-label="Menos ${fmtNum(ex.increment)} kg">${icon.minus(20)}</button>
-      <span class="calib__val" aria-live="polite">${fmtNum(v)}<small>kg${ex.perSide ? ' cada' : ''}</small></span>
+      <span class="calib__val">${kgInput('calib', v)}<small>kg${ex.perSide ? ' cada' : ''}</small></span>
       <button type="button" class="round-btn" data-action="calib" data-d="${ex.increment}" aria-label="Mais ${fmtNum(ex.increment)} kg">${icon.plus(20)}</button>
       <button type="button" class="round-btn" data-action="calib" data-d="${big}" aria-label="Mais ${fmtNum(big)} kg">${icon.plus(16)}<small>${fmtNum(big)}</small></button>
     </div>
@@ -2514,6 +2517,41 @@ $app.addEventListener('click', (e) => {
 $app.addEventListener('submit', (e) => {
   if (e.target.dataset.form === 'auth') { e.preventDefault(); doAuth('signin'); }
 });
+
+// Digitar a carga: vale enquanto digita, sem redesenhar a tela (senão o toque em "Concluir série" se perderia).
+function setTypedLoad(kind, kg) {
+  if (kind === 'calib') session.calibLoad = kg;
+  else {
+    session.sets.forEach((st) => { if (!st.done) st.load = kg; });
+    // as séries seguintes mostram o novo peso
+    $app.querySelectorAll('.set:not(.set--done):not(.set--current) > span:nth-child(2)').forEach((el) => { el.textContent = fmtNum(kg); });
+  }
+  persistSession();
+}
+const kgNow = (kind) => (kind === 'calib' ? session.calibLoad : session.sets.find((st) => !st.done)?.load);
+const parseKg = (text) => (/^\d{1,4}([.,]\d{0,2})?$/.test(text.trim()) ? Number(text.trim().replace(',', '.')) : null);
+
+$app.addEventListener('focusin', (e) => {
+  const el = e.target;
+  if (!el.dataset.kg || !session) return;
+  el.dataset.before = kgNow(el.dataset.kg);
+  setTimeout(() => el.select(), 0);
+});
+$app.addEventListener('input', (e) => {
+  const { kg: kind } = e.target.dataset;
+  const v = kind && session ? parseKg(e.target.value) : null;
+  if (v !== null && (v > 0 || kind === 'set')) setTypedLoad(kind, v);
+});
+$app.addEventListener('focusout', (e) => {
+  const el = e.target;
+  const kind = el.dataset.kg;
+  if (!kind || !session || !el.isConnected) return;
+  const v = parseKg(el.value);
+  // Campo apagado ou inválido: volta ao peso de antes.
+  if (v === null || (kind === 'calib' && !v)) setTypedLoad(kind, Number(el.dataset.before));
+  el.value = typedNum(kgNow(kind) ?? el.dataset.before);
+});
+$app.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.dataset.kg) e.target.blur(); });
 
 $app.addEventListener('change', async (e) => {
   if (e.target.dataset.change === 'import') {

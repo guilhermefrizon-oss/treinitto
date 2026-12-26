@@ -333,6 +333,10 @@ button.node { padding: 0; }
   font-weight: 800; font-size: 16px; line-height: 1; color: var(--green-d);
 }
 .stepper span { min-width: 0; text-align: center; flex: 1; font-size: 15px; }
+/* Carga digitável: parece o número, com um tracejado avisando que dá para tocar. 16px evita o zoom do iPhone. */
+.kg-input { min-width: 0; width: 100%; flex: 1; padding: 0; background: none; border: 0; border-bottom: 2px dashed var(--locked-d); border-radius: 0; font: inherit; font-size: 16px; color: var(--ink); text-align: center; }
+.kg-input:focus { outline: none; border-bottom: 2px solid var(--green); }
+.stepper .kg-input { height: 44px; }
 
 .rest {
   display: flex; align-items: center; justify-content: center; gap: 8px;
@@ -820,6 +824,7 @@ button.set__tap:active .set__check { transform: scale(.88); }
 .calib__row .round-btn { width: 44px; height: 44px; color: var(--green-d); }
 .calib__row .round-btn small { font-size: 11px; }
 .calib__val { min-width: 96px; text-align: center; font-family: var(--display); font-size: 44px; font-weight: 800; line-height: 1; }
+.calib__val .kg-input { width: 96px; font-size: 44px; }
 .calib__val small { display: block; font-family: var(--font); font-size: 14px; font-weight: 800; color: var(--muted); margin-top: 2px; }
 
 /* ---------- Perfil: menu ---------- */

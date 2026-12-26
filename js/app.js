@@ -271,7 +271,9 @@ function applyStreak(t = today()) {
 function nextLoad(item, sets) {
   const ex = exercises[item.id];
   // Faixa de repetições: só sobe a carga quando TODAS as séries chegaram no topo da faixa.
-  const hitAll = sets.length === item.sets && sets.every((s, k) => s.done && s.reps >= (item.perSet?.[k] ?? item.repMax));
+  // Séries extras ("Adicionar série") não entram na conta: valem só as previstas.
+  const planned = sets.slice(0, item.sets);
+  const hitAll = planned.length === item.sets && planned.every((s, k) => s.done && s.reps >= (item.perSet?.[k] ?? item.repMax));
   if (hitAll) return sets[0].load + ex.increment;
   // Falhou (ficou abaixo do mínimo da faixa) duas vezes seguidas com a mesma carga: desce um degrau.
   if (failedMin(item, sets) && (profile.misses?.[item.id] || 0) >= 1 && ex.increment) return Math.max(ex.increment, sets[0].load - ex.increment);
@@ -280,7 +282,7 @@ function nextLoad(item, sets) {
 const timed = (ex) => ex.unit === 's' || ex.unit === 'min';
 function failedMin(item, sets) {
   if (timed(exercises[item.id])) return false;
-  return sets.some((x) => x.done && x.reps < item.repMin);
+  return sets.slice(0, item.sets).some((x) => x.done && x.reps < item.repMin);
 }
 
 // Semana leve (deload): a cada ~6 semanas, 1 semana com 85% das cargas para recuperar.
@@ -657,6 +659,8 @@ const views = {
       ${calibrating ? calibCard(item, ex) : `<div class="sets">
         <div class="sets__head"><span aria-label="Série">#</span><span>${loadHead}</span><span>${ex.unit === 's' ? 'segundos' : ex.unit === 'min' ? 'minutos' : 'reps'}</span><span></span></div>
         <ol style="list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px">${rows}</ol>
+        <button type="button" class="set-add" data-action="add-set">${icon.plus(18)} Adicionar série</button>
+        ${sets.length > item.sets && !sets[sets.length - 1].done ? '<button type="button" class="linkbtn" data-action="remove-set">Remover série extra</button>' : ''}
       </div>`}
       <div class="spacer"></div>
       ${calibrating ? `<button type="button" class="btn btn--primary" data-action="calib-ok">${icon.check(22)} Confirmar carga</button>
@@ -965,7 +969,7 @@ function workoutList() {
     const isCurrent = s.started && i === s.exIndex && state === 'pending';
     const doneSets = s.allSets[i].filter((x) => x.done).length;
     const loadTxt = ex.increment && !isNewLoad(item.id) ? fmtLoad(s.allSets[i][0].load, ex) : '';
-    const status = state === 'skipped' ? 'pulado' : state === 'pending' && doneSets ? `${doneSets} de ${item.sets} séries` : isCurrent ? 'agora' : '';
+    const status = state === 'skipped' ? 'pulado' : state === 'pending' && doneSets ? `${doneSets} de ${s.allSets[i].length} séries` : isCurrent ? 'agora' : '';
     const meta = [`${item.sets} × ${fmtTarget(item, ex)}`, loadTxt, item.swappedFrom ? 'trocado' : '', status].filter(Boolean).join(' · ');
     const canSwap = state === 'pending' && (alternatives[item.id] || []).length && !doneSets;
     const swipe = state === 'pending' ? (canSwap ? 'both' : 'skip') : state === 'skipped' ? 'skip' : 'none';
@@ -2141,6 +2145,20 @@ const actions = {
     render();
   },
 
+  // Série a mais neste treino: começa com a carga e as repetições da última.
+  'add-set': () => {
+    const { load, reps } = session.sets[session.sets.length - 1];
+    session.sets.push({ load, reps, done: false });
+    session.popSet = null;
+    session.restDoneFlash = false;
+    render();
+  },
+  'remove-set': () => {
+    if (session.sets.length <= session.items[session.exIndex].sets || session.sets[session.sets.length - 1].done) return;
+    session.sets.pop();
+    render();
+  },
+
   'start-rest': () => {
     unlockAudio();
     const rest = session.items[session.exIndex].rest;
@@ -2387,7 +2405,8 @@ async function finishLesson({ auto = false } = {}) {
     if (!s.deload) { profile.misses = profile.misses || {}; profile.misses[r.exerciseId] = r.missed && !r.down ? (profile.misses[r.exerciseId] || 0) + 1 : 0; }
   });
   const plannedSets = s.items.reduce((t, it) => t + it.sets, 0);
-  const doneSets = s.allSets.reduce((t, sets) => t + sets.filter((x) => x.done).length, 0);
+  // Série extra não compensa exercício que ficou de fora.
+  const doneSets = s.allSets.reduce((t, sets, i) => t + Math.min(s.items[i].sets, sets.filter((x) => x.done).length), 0);
   const stars = ratingFor(doneSets, plannedSets);
   profile.lessonStars = { ...(profile.lessonStars || {}), [s.lesson.id]: Math.max(stars, (profile.lessonStars || {})[s.lesson.id] || 0) };
   const weekBefore = currentUnitN();

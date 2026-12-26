@@ -324,6 +324,8 @@ button.node { padding: 0; }
 .set--current .set__check { border-color: var(--green); }
 .set--done .set__check { background: var(--green); border-color: var(--green); color: #fff; }
 
+.set-add { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 48px; border-radius: 14px; border: 2px dashed var(--line); background: none; font: inherit; font-weight: 800; font-size: 15px; color: var(--green-d); cursor: pointer; }
+
 .stepper { display: flex; align-items: center; gap: 2px; }
 .stepper button {
   width: 44px; height: 44px; border-radius: 9px;

@@ -1916,11 +1916,26 @@ function showInTrail() {
   else if (session) go(`treino/${session.lesson.id}/${session.level.id}`);   // semana antiga, fora da trilha visível
 }
 
+// Troca de tela: o conteúdo novo aparece subindo de leve; a barra de baixo fica parada.
+let shownScreen = null;
+function enterScreen() {
+  // Dentro do treino o endereço não muda, mas lista e cada exercício são telas diferentes.
+  const inside = parseRoute().name === 'treino' && session ? `${session.view}:${session.view === 'exercise' ? session.exIndex : ''}` : '';
+  const screen = location.hash + inside;
+  if (screen === shownScreen) return;   // redesenho da mesma tela não anima
+  shownScreen = screen;
+  if (reducedMotion()) return;
+  for (const el of $app.querySelectorAll('.screen > :not(.bottom-nav, .resume-bar, .rest-overlay, .sheet, .sheet-backdrop)')) {
+    el.animate?.([{ opacity: 0, translate: '0 10px' }, { opacity: 1, translate: '0 0' }], { duration: 180, easing: 'ease-out' });
+  }
+}
+
 function render() {
   const { name } = parseRoute();
   if (needsLogin() && name !== 'entrar') { go('entrar'); return; }
   const ask = name === 'trilha' && !helpOpen && !picker ? popupSheet() : '';
   $app.innerHTML = (views[name] || views.trilha)() + (helpOpen ? helpSheet() : ask);
+  enterScreen();
   if (session) session.popSet = null;       // animação da série roda uma vez só
   persistSession();
   keepAwake(Boolean(session?.started) && name === 'treino');

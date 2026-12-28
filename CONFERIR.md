@@ -32,6 +32,10 @@ O script não vê tudo. Tire prints (Playwright, `full_page=True`, 390 px) e **o
 - [ ] O descanso só começa ao tocar em "Descansar".
 - [ ] Arrastar → pula, ← troca; "Não tem na minha academia" troca e lembra nas próximas vezes.
 - [ ] Barrinhas de progresso: verde = feito (inclui ✓), meio verde = algumas séries, anel amarelo = atual, tracejado = pulado; tocar vai ao exercício.
+- [ ] Trocar no meio do exercício: séries feitas ficam no antigo, o novo entra com as que faltam. Busca e "Criar exercício" funcionam.
+- [ ] Exercício adicionado pode ser removido; do plano pode ser pulado.
+- [ ] Treinos → "Corrigir" muda carga/repetições, e a carga do próximo treino acompanha.
+- [ ] Ao terminar um exercício aparece só o aviso no topo; descanso automático é opcional (Ajustes).
 - [ ] Carga: sobe após sessão completa, cai após 2 treinos abaixo do mínimo, semana leve a cada 6 semanas.
 - [ ] Ao voltar do exercício, volta para a lista (não para a trilha). O app sempre abre na trilha.
 

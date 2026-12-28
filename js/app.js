@@ -53,7 +53,7 @@ const lastSets = (exId) => {
 };
 // Exercício com carga que a pessoa nunca fez nem informou: pergunta "com quanto você faz?".
 const isNewLoad = (exId) => exercises[exId].increment > 0 && profile.loads[exId] === undefined
-  && !profile.lastSets?.[exId] && !(session?.calibrated || []).includes(exId);
+  && !profile.lastSets?.[exId];
 const levelBars = (levelId, size = 14) => {
   const n = levels.findIndex((l) => l.id === levelId) + 1;
   return `<span class="bars" style="--h:${size}px" aria-hidden="true">${[1, 2, 3].map((b) => `<i class="${b <= n ? 'on' : ''}"></i>`).join('')}</span>`;
@@ -273,6 +273,7 @@ function applyStreak(t = today()) {
 // A carga é guardada por exercício, então vale em qualquer nível e em qualquer dia em que ele aparecer.
 function nextLoad(item, sets) {
   const ex = exercises[item.id];
+  if (item.partial) return sets[0].load;   // trocado no meio: poucas séries para mexer na carga
   // Faixa de repetições: só sobe a carga quando TODAS as séries chegaram no topo da faixa.
   // Séries extras ("Adicionar série") não entram na conta: valem só as previstas.
   const planned = sets.slice(0, item.sets);
@@ -375,6 +376,13 @@ function buildWarmup(i) {
   if (!ex.increment || !load) return null;
   const round = (kg) => Math.max(ex.increment, Math.round(kg / ex.increment) * ex.increment);
   return { index: i, sets: [{ load: round(load * 0.5), reps: 12, done: false }, { load: round(load * 0.75), reps: 6, done: false }] };
+}
+
+// Carga ajustada antes da 1ª série: o aquecimento acompanha.
+function refreshWarmup() {
+  const w = session.warmup;
+  if (!w || w.index !== session.exIndex || session.sets.some((x) => x.done) || w.sets.some((x) => x.done)) return;
+  session.warmup = buildWarmup(w.index);
 }
 
 function goToExercise(i) {
@@ -615,13 +623,12 @@ const views = {
     const active = session.status.filter((st) => st !== 'skipped').length || 1;
     const doneCount = session.status.filter((st) => st === 'done').length + (allDone ? 1 : 0);
     const pct = Math.round((doneCount / active) * 100);
-    const calibrating = isNewLoad(item.id) && !sets.some((x) => x.done);
-    if (calibrating && session.calibFor !== item.id) { session.calibFor = item.id; session.calibLoad = sets[0].load; }
+    const newLoad = isNewLoad(item.id) && !sets.some((x) => x.done);
     // Dica/observação e vídeo/foto ficam recolhidos, para a carga aparecer sem rolar.
     const showTip = session.tipFor === exIndex && session.showTip;
     const showMedia = session.mediaFor === exIndex;
     const last = lastSets(item.id);
-    const canChange = !sets.some((x) => x.done);
+    const canChange = !sets.some((x) => x.done);   // sem série feita: dá para pular ou deixar para depois
 
     const video = ex.youtubeId
       ? ytBox(ex)
@@ -657,7 +664,10 @@ const views = {
          <button type="button" class="btn btn--primary" data-action="complete-set">${icon.check(22)} Concluir série ${currentSet + 1}</button>
          ${item.rest && sets.some((x) => x.done) ? `<button type="button" class="btn btn--ghost" data-action="start-rest">${icon.timer(20)} Descansar ${item.rest} s</button>` : ''}`;
 
-    const swapBtn = canChange && (alternatives[item.id] || []).length ? `<button type="button" class="ex-link" data-action="open-swap" data-i="${exIndex}">${icon.swap(18)} Trocar</button>` : '';
+    const dropBtn = item.added
+      ? `<button type="button" class="ex-link" data-action="remove-ex" data-i="${exIndex}">${icon.close(18)} Remover</button>`
+      : canChange ? `<button type="button" class="ex-link" data-action="skip-ex" data-i="${exIndex}">${icon.close(18)} Pular</button>` : '';
+    const swapBtn = !allDone ? `<button type="button" class="ex-link" data-action="open-swap" data-i="${exIndex}">${icon.swap(18)} Trocar</button>` : '';
     const laterBtn = canChange && exIndex < total - 1 ? `<button type="button" class="ex-link" data-action="move-later" data-i="${exIndex}">${icon.clock(18)} Deixar para depois</button>` : '';
     const loadHead = ex.increment ? `kg${ex.perSide ? ' cada' : ''}` : 'carga';
 
@@ -669,7 +679,7 @@ const views = {
         <span class="xp-pill">${icon.bolt(18)}+${session.xp}</span>
       </div>
       <div class="ex-head">
-        <button type="button" class="ex-head__media" data-action="toggle-media" aria-expanded="${showMedia}" aria-label="Ver vídeo e foto">${ex.img ? `<img src="assets/ex/${ex.img}-0.webp" alt="" width="96" height="72">` : ''}<span aria-hidden="true">${showMedia ? icon.up(18) : icon.playLine(16)}</span></button>
+        <button type="button" class="ex-head__media" data-action="toggle-media" aria-expanded="${showMedia}" aria-label="Ver vídeo e foto">${ex.img ? `<img src="assets/ex/${ex.img}-0.webp" alt="" width="96" height="72">` : icon.dumbbell(32)}<span aria-hidden="true">${showMedia ? icon.up(18) : icon.playLine(16)}</span></button>
         <div class="ex-head__text">
           <h1 class="display">${esc(ex.name)}</h1>
           <small>${item.sets} × ${fmtTarget(item, ex)}${item.rest ? ` · descanso ${item.rest} s` : ''}</small>
@@ -678,23 +688,23 @@ const views = {
       </div>
       ${showMedia ? mediaBox(ex, video) : ''}
       <div class="ex-folds">
-        <button type="button" class="ex-fold" data-action="toggle-tip" aria-expanded="${showTip}">${icon.bulb(18)}<span>Como fazer</span>${showTip ? icon.up(18) : icon.down(18)}</button>
+        ${ex.tip || item.note ? `<button type="button" class="ex-fold" data-action="toggle-tip" aria-expanded="${showTip}">${icon.bulb(18)}<span>Como fazer</span>${showTip ? icon.up(18) : icon.down(18)}</button>` : ''}
         ${showTip ? `${item.note ? `<p class="ex-note">${esc(item.note)}</p>` : ''}<div class="mascot-row tip-row">${mascot(72)}<p class="bubble tip">${esc(ex.tip)}</p></div>` : ''}
-        ${calibrating ? '' : warmupBlock()}
+        ${warmupBlock()}
       </div>
-      ${calibrating ? calibCard(item, ex) : `<div class="sets">
+      <div class="sets">
+        ${newLoad ? '<p class="sets__hint">Ajuste a carga na série 1.</p>' : ''}
         <div class="sets__head"><span aria-label="Série">#</span><span>${loadHead}</span><span>${ex.unit === 's' ? 'segundos' : ex.unit === 'min' ? 'minutos' : 'reps'}</span><span></span></div>
         <ol style="list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px">${rows}</ol>
         <button type="button" class="set-add" data-action="add-set">${icon.plus(18)} Adicionar série</button>
         ${sets.length > item.sets && !sets[sets.length - 1].done ? '<button type="button" class="linkbtn" data-action="remove-set">Remover série extra</button>' : ''}
-      </div>`}
+      </div>
       <div class="spacer"></div>
-      ${calibrating ? `<button type="button" class="btn btn--primary" data-action="calib-ok">${icon.check(22)} Confirmar carga</button>
-        <button type="button" class="btn btn--ghost" data-action="calib-skip">Não sei, usar ${fmtLoad(session.calibLoad, ex)}</button>` : action}
-      ${swapBtn || laterBtn ? `<div class="ex-links">${swapBtn}${laterBtn}</div>` : ''}
+      ${action}
+      ${swapBtn || laterBtn || dropBtn ? `<div class="ex-links">${swapBtn}${laterBtn}${dropBtn}</div>` : ''}
     </section>
     ${session.swapFor !== null ? swapSheet(session.swapFor) : ''}
-    ${session.restLeft > 0 && !calibrating ? restOverlay(ex, sets, currentSet) : ''}`;
+    ${session.restLeft > 0 ? restOverlay(ex, sets, currentSet) : ''}`;
   },
 
   concluido: () => {
@@ -783,22 +793,6 @@ const views = {
     </section>`
 };
 
-// Primeira vez com carga: seletor grande para informar a carga real.
-function calibCard(item, ex) {
-  const v = session.calibLoad;
-  const big = ex.increment * (ex.increment >= 5 ? 2 : 5);   // passo longo: 10 kg em máquina, 5–12,5 kg em barra/halter
-  return `<div class="calib" role="group" aria-label="Com quanto você faz este exercício?">
-    <b class="calib__q">Com quanto você faz?</b>
-    <div class="calib__row">
-      <button type="button" class="round-btn" data-action="calib" data-d="${-big}" aria-label="Menos ${fmtNum(big)} kg">${icon.minus(16)}<small>${fmtNum(big)}</small></button>
-      <button type="button" class="round-btn" data-action="calib" data-d="${-ex.increment}" aria-label="Menos ${fmtNum(ex.increment)} kg">${icon.minus(20)}</button>
-      <span class="calib__val">${kgInput('calib', v)}<small>kg${ex.perSide ? ' cada' : ''}</small></span>
-      <button type="button" class="round-btn" data-action="calib" data-d="${ex.increment}" aria-label="Mais ${fmtNum(ex.increment)} kg">${icon.plus(20)}</button>
-      <button type="button" class="round-btn" data-action="calib" data-d="${big}" aria-label="Mais ${fmtNum(big)} kg">${icon.plus(16)}<small>${fmtNum(big)}</small></button>
-    </div>
-  </div>`;
-}
-
 // Barrinhas de progresso: uma por exercício, na ordem da lista. Toque para ir até ele.
 // verde = feito · verde pela metade = algumas séries · amarelo com anel = exercício atual · tracejado = pulado · cinza = falta
 function exDots(current) {
@@ -851,9 +845,11 @@ function detailSheet(i) {
       <button type="button" class="icon-btn" data-action="close-detail" aria-label="Fechar">${icon.close(24)}</button>
     </div>
     ${mediaBox(ex, video)}
-    <div class="mascot-row tip-row">${mascot(72)}<p class="bubble tip">${esc(ex.tip)}</p></div>
+    ${ex.tip ? `<div class="mascot-row tip-row">${mascot(72)}<p class="bubble tip">${esc(ex.tip)}</p></div>` : ''}
     ${go}
-    ${state === 'pending' && (alternatives[item.id] || []).length && !session.allSets[i].some((x) => x.done) ? `<button type="button" class="btn btn--ghost" data-action="open-swap" data-i="${i}">${icon.swap(20)} Trocar exercício</button>` : ''}
+    ${state === 'pending' && !allSetsDone(i) ? `<button type="button" class="btn btn--ghost" data-action="open-swap" data-i="${i}">${icon.swap(20)} Trocar exercício</button>` : ''}
+    ${state === 'pending' && !item.added && !session.allSets[i].some((x) => x.done) ? `<button type="button" class="btn btn--ghost" data-action="skip-ex" data-i="${i}">${icon.close(18)} Pular hoje</button>` : ''}
+    ${item.added ? `<button type="button" class="btn btn--ghost btn--danger" data-action="remove-ex" data-i="${i}">${icon.close(18)} Remover do treino</button>` : ''}
   </div>`;
 }
 
@@ -864,29 +860,83 @@ const swapOptions = (i) => {
   return [...new Set([original, ...(alternatives[original] || []), ...(alternatives[item.id] || [])])].filter((id) => id !== item.id);
 };
 
+// Depois de tirar ou inserir um exercício, os índices guardados precisam acompanhar.
+function remapIndexes(fn) {
+  session.exIndex = fn(session.exIndex);
+  if (session.warmup) session.warmup.index = fn(session.warmup.index);
+  ['tipFor', 'mediaFor', 'warmFor'].forEach((k) => { if (typeof session[k] === 'number') session[k] = fn(session[k]); });
+}
+
 // Troca o exercício i por newId, mantendo séries e (no treino da academia) a prescrição da ficha.
+// Se já há séries feitas, elas ficam no exercício antigo e o novo entra em seguida com as que faltam.
 function swapInto(i, newId) {
   const old = session.items[i];
+  const sets = session.allSets[i];
+  const done = sets.filter((x) => x.done);
+  const split = done.length > 0 && done.length < sets.length;
+  const count = split ? sets.length - done.length : old.sets;
   const original = old.swappedFrom || old.id;
   // Recalcula faixa e descanso para o tipo do exercício novo (composto/isolado), mantendo as séries.
-  const rx = prescribe([{ id: newId, sets: old.sets, fixed: old.repMin }], profile.goal || 'massa', session.level.id)[0];
+  const rx = prescribe([{ id: newId, sets: count, fixed: exercises[newId].unit === 's' ? (exercises[old.id].unit === 's' ? old.repMin : 30) : undefined }], profile.goal || 'massa', session.level.id)[0];
   // Treino da academia: a prescrição é da ficha, então só troca o exercício (sem a observação do antigo).
   const next = old.custom ? { ...old, id: newId, note: undefined } : { ...old, id: newId, repMin: rx.repMin, repMax: rx.repMax, rest: rx.rest };
+  next.sets = count;
+  next.def = exercises[newId].custom ? exercises[newId] : undefined;
   if (next.id === original) delete next.swappedFrom; else next.swappedFrom = original;
-  session.items[i] = next;
-  session.allSets[i] = buildSets(next);
-  if (i === session.exIndex) session.sets = session.allSets[i];
-  if (session.warmup && session.warmup.index === i) session.warmup = buildWarmup(i);
+  if (split) {
+    // Exercício dividido não sobe nem desce carga: fez menos séries que o previsto de propósito.
+    next.partial = true;
+    if (old.perSet) next.perSet = old.perSet.slice(done.length);
+    session.items[i] = { ...old, sets: done.length, partial: true, perSet: old.perSet?.slice(0, done.length) };
+    session.allSets[i] = done;
+    session.status[i] = 'done';
+    const current = session.exIndex === i;
+    remapIndexes((k) => (k > i ? k + 1 : k));
+    session.items.splice(i + 1, 0, next);
+    session.allSets.splice(i + 1, 0, buildSets(next));
+    session.status.splice(i + 1, 0, 'pending');
+    if (current) { stopRest(); session.exIndex = i + 1; }
+  } else {
+    session.items[i] = next;
+    session.allSets[i] = buildSets(next);
+    if (session.warmup && session.warmup.index === i) session.warmup = buildWarmup(i);
+  }
+  session.sets = session.allSets[session.exIndex];
+  closeSwap();
+}
+function closeSwap() {
   session.swapFor = null;
+  session.missingPick = false;
+  session.creating = false;
+  session.addQuery = '';
+}
+
+// Só para exercícios adicionados (os do plano são pulados, para não sumirem do histórico como "não feito").
+function removeExercise(i) {
+  const done = session.allSets[i].filter((x) => x.done).length;
+  if (done && !confirm(`Remover ${exercises[session.items[i].id].name}? ${done > 1 ? `As ${done} séries feitas não serão salvas` : 'A série feita não será salva'}.`)) return;
+  const current = session.exIndex === i;
+  if (current) stopRest();
+  session.xp = Math.max(0, session.xp - done * rules.xpPerSet);
+  session.items.splice(i, 1);
+  session.allSets.splice(i, 1);
+  session.status.splice(i, 1);
+  if (session.warmup?.index === i) session.warmup = null;
+  remapIndexes((k) => (k > i ? k - 1 : k));
+  session.exIndex = Math.max(0, Math.min(session.exIndex, session.items.length - 1));
+  session.sets = session.allSets[session.exIndex] || [];
+  session.detailFor = null;
+  if (current) session.view = 'list';
 }
 
 // Exercícios que a academia não tem são trocados pela primeira alternativa disponível, em todo treino.
 function applyUnavailable(it) {
   if (!profile.unavailable?.[it.id]) return it;
-  const alt = (alternatives[it.id] || []).find((a) => exercises[a] && !profile.unavailable[a]);
+  const alt = [profile.substitutes?.[it.id], ...(alternatives[it.id] || [])].find((a) => a && exercises[a] && !profile.unavailable[a]);
   if (!alt) return it;
   const rx = prescribe([{ id: alt, sets: it.sets, fixed: it.repMin }], profile.goal || 'massa', 'normal')[0];
   const next = it.custom ? { ...it, id: alt, note: undefined } : { ...it, id: alt, repMin: rx.repMin, repMax: rx.repMax, rest: rx.rest };
+  next.def = exercises[alt].custom ? exercises[alt] : undefined;
   next.swappedFrom = it.id;
   return next;
 }
@@ -905,55 +955,110 @@ const CATEGORIES = [['Peito', /^Peito/], ['Costas', /^Costas/], ['Ombros', /^(Om
   ['Quadríceps', /^Quadríceps/], ['Posterior e glúteos', /^(Posterior|Glúteos)/], ['Panturrilha', /^Panturrilha/], ['Abdômen', /^Abdômen/], ['Cardio', /^Condicionamento/]];
 const plain = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 
-function addSheet() {
-  const q = plain(session.addQuery || '');
-  const inList = new Set(session.items.map((it) => it.id));
+const categoryOf = (id) => CATEGORIES.find(([, re]) => re.test(exercises[id].group))?.[0];
+const byName = (a, b) => exercises[a].name.localeCompare(exercises[b].name, 'pt-BR');
+const searchWords = () => plain(session.addQuery || '').split(' ');
+
+// Grupos de exercícios com busca. "searchOnly" só aparece quando a pessoa digita.
+function pickList(groups, action, note) {
+  const words = searchWords();
+  const typing = Boolean(plain(session.addQuery || ''));
   let shown = 0;
-  const groups = CATEGORIES.map(([name, re]) => {
-    const rows = Object.keys(exercises).filter((id) => re.test(exercises[id].group))
-      .sort((a, b) => exercises[a].name.localeCompare(exercises[b].name, 'pt-BR'))
-      .map((id) => {
-        const ex = exercises[id];
-        const key = plain(`${ex.name} ${name} ${ex.group}`);
-        const hidden = !q.split(' ').every((w) => key.includes(w));
-        if (!hidden) shown += 1;
-        const has = inList.has(id);
-        const photo = ex.img ? `<img class="ex-row__photo" src="assets/ex/${ex.img}-0.webp" alt="" loading="lazy" width="56" height="56">` : `<span class="ex-row__photo">${icon.dumbbell(24)}</span>`;
-        return `<li class="add-row" data-key="${esc(key)}"${hidden ? ' hidden' : ''}><button type="button" class="ex-row__main" data-action="do-add" data-id="${id}"${has ? ' disabled' : ''}>${photo}<span class="ex-row__text"><b>${esc(ex.name)}</b>${has ? '<small>já está no treino</small>' : ''}</span>${has ? '' : icon.plus(20)}</button></li>`;
-      }).join('');
-    const empty = !rows.replace(/<li class="add-row" data-key="[^"]*" hidden>/g, '').includes('<li class="add-row"');
-    return `<section class="add-group"${empty ? ' hidden' : ''}><h3 class="section-title">${name}</h3><ul>${rows}</ul></section>`;
+  const html = groups.map(([title, ids, searchOnly]) => {
+    let visible = 0;
+    const rows = ids.map((id) => {
+      const ex = exercises[id];
+      const key = plain(`${ex.name} ${categoryOf(id) || ''} ${ex.group}`);
+      const hidden = !words.every((w) => key.includes(w));
+      if (!hidden) visible += 1;
+      const { disabled, meta } = note(id);
+      const photo = ex.img ? `<img class="ex-row__photo" src="assets/ex/${ex.img}-0.webp" alt="" loading="lazy" width="56" height="56">` : `<span class="ex-row__photo">${icon.dumbbell(24)}</span>`;
+      return `<li class="add-row" data-key="${esc(key)}"${hidden ? ' hidden' : ''}><button type="button" class="ex-row__main" data-action="${action}" data-id="${id}"${disabled ? ' disabled' : ''}>${photo}<span class="ex-row__text"><b>${esc(ex.name)}</b>${meta ? `<small>${esc(meta)}</small>` : ''}</span>${action === 'do-add' && !disabled ? icon.plus(20) : ''}</button></li>`;
+    }).join('');
+    const off = (searchOnly && !typing) || !visible;
+    if (!off) shown += visible;
+    return ids.length ? `<section class="add-group"${searchOnly ? ' data-search-only' : ''}${off ? ' hidden' : ''}><h3 class="section-title">${title}</h3><ul>${rows}</ul></section>` : '';
   }).join('');
+  return `<div class="add-list">${html}<p class="add-none muted"${shown ? ' hidden' : ''}>Nenhum exercício encontrado.</p>
+    <button type="button" class="btn btn--ghost add-create" data-action="open-create">${icon.plus(18)} Criar exercício</button></div>`;
+}
+const searchBox = () => `<input class="add-search" data-search type="search" enterkeyhint="search" autocomplete="off" placeholder="Buscar exercício" aria-label="Buscar exercício" value="${esc(session.addQuery || '')}">`;
+
+// Formulário do exercício próprio: fica dentro da mesma janela.
+function createForm(group, submit) {
+  return `<form class="create" data-form="custom">
+    <label class="field"><span>Nome</span><input class="add-search" name="name" required maxlength="40" autocomplete="off" value="${esc((session.addQuery || '').trim())}"></label>
+    <label class="field"><span>Grupo</span><select class="add-search" name="group">${CATEGORIES.map(([name]) => {
+      const value = name === 'Posterior e glúteos' ? 'Posterior de coxa' : name === 'Cardio' ? 'Condicionamento' : name;
+      return `<option value="${value}"${name === group ? ' selected' : ''}>${name}</option>`;
+    }).join('')}</select></label>
+    <label class="create__check"><input type="checkbox" name="weighted" checked> Usa carga em kg</label>
+    <button type="submit" class="btn btn--primary">${submit}</button>
+    <button type="button" class="btn btn--ghost" data-action="close-create">Voltar</button>
+  </form>`;
+}
+function sheetFrame(close, titleId, title, sub, body) {
   return `
-  <div class="sheet-backdrop" data-action="close-add"></div>
-  <div class="sheet sheet--add" role="dialog" aria-modal="true" aria-labelledby="add-title" tabindex="-1">
+  <div class="sheet-backdrop" data-action="${close}"></div>
+  <div class="sheet sheet--add" role="dialog" aria-modal="true" aria-labelledby="${titleId}" tabindex="-1">
     <div class="sheet__head">
-      <h2 class="display sheet__title" id="add-title">Adicionar exercício</h2>
-      <button type="button" class="icon-btn" data-action="close-add" aria-label="Fechar">${icon.close(24)}</button>
+      <div><h2 class="display sheet__title" id="${titleId}">${title}</h2>${sub ? `<p class="ex-summary">${sub}</p>` : ''}</div>
+      <button type="button" class="icon-btn" data-action="${close}" aria-label="Fechar">${icon.close(24)}</button>
     </div>
-    <input class="add-search" data-search type="search" enterkeyhint="search" autocomplete="off" placeholder="Buscar exercício" aria-label="Buscar exercício" value="${esc(session.addQuery || '')}">
-    <div class="add-list">${groups}<p class="add-none muted"${shown ? ' hidden' : ''}>Nenhum exercício encontrado.</p></div>
+    ${body}
   </div>`;
 }
-// Filtra sem redesenhar a tela, para o teclado não fechar.
-function filterAdd(text) {
-  session.addQuery = text;
-  const words = plain(text).split(' ');
-  $app.querySelectorAll('.add-row').forEach((li) => { li.hidden = !words.every((w) => li.dataset.key.includes(w)); });
-  $app.querySelectorAll('.add-group').forEach((g) => { g.hidden = !g.querySelector('.add-row:not([hidden])'); });
-  $app.querySelector('.add-none').hidden = Boolean($app.querySelector('.add-row:not([hidden])'));
+
+function addSheet() {
+  if (session.creating) return sheetFrame('close-add', 'add-title', 'Criar exercício', '', createForm('Peito', 'Criar e adicionar'));
+  const inList = new Set(session.items.map((it) => it.id));
+  const groups = CATEGORIES.map(([name]) => [name, Object.keys(exercises).filter((id) => categoryOf(id) === name).sort(byName)]);
+  return sheetFrame('close-add', 'add-title', 'Adicionar exercício', '',
+    searchBox() + pickList(groups, 'do-add', (id) => ({ disabled: inList.has(id), meta: inList.has(id) ? 'já está no treino' : '' })));
 }
+// Filtra sem redesenhar a tela, para o teclado não fechar.
+function filterList(text) {
+  session.addQuery = text;
+  const words = searchWords();
+  const typing = Boolean(plain(text));
+  $app.querySelectorAll('.add-row').forEach((li) => { li.hidden = !words.every((w) => li.dataset.key.includes(w)); });
+  $app.querySelectorAll('.add-group').forEach((g) => { g.hidden = (g.dataset.searchOnly !== undefined && !typing) || !g.querySelector('.add-row:not([hidden])'); });
+  $app.querySelector('.add-none').hidden = Boolean($app.querySelector('.add-group:not([hidden])'));
+}
+function createExercise(form) {
+  const name = form.name.value.trim();
+  if (!name) return;
+  const id = `meu-${Date.now().toString(36)}`;
+  const weighted = form.weighted.checked;
+  const def = { name, group: form.group.value, startLoad: weighted ? 10 : 0, increment: weighted ? 2.5 : 0, tip: '', youtubeId: '', custom: true };
+  profile.customExercises = { ...(profile.customExercises || {}), [id]: def };
+  exercises[id] = def;
+  data.saveProfile(profile);
+  if (session.swapFor !== null) pickSwap(id); else addExercise(id);
+  session.creating = false;
+  render();
+}
+// Exercícios criados pela pessoa entram no catálogo. Vêm do perfil e, por segurança
+// (outro aparelho, perfil antigo), também do que foi guardado no histórico e no treino em andamento.
+function registerCustom() {
+  const put = (id, def) => { if (def && !exercises[id]) exercises[id] = def; };
+  Object.entries(profile.customExercises || {}).forEach(([id, def]) => put(id, def));
+  data.readWorkouts().forEach((w) => [...(w.results || []), ...(w.missing || [])].forEach((r) => put(r.exerciseId || r.id, r.def)));
+  data.loadSession()?.items?.forEach((it) => put(it.id, it.def));
+}
+
 function addExercise(id) {
   const timed = exercises[id].unit === 's';
   const rx = id === 'cardio'
     ? { id, sets: 1, repMin: 15, repMax: 15, rest: 0 }
     : prescribe([{ id, sets: 3, fixed: timed ? 30 : undefined }], profile.goal || 'massa', session.level.id)[0];
-  const item = { ...rx, added: true };
+  const item = { ...rx, added: true, def: exercises[id].custom ? exercises[id] : undefined };
   session.items.push(item);
   session.allSets.push(buildSets(item));
   session.status.push('pending');
   if (session.items.length === 1) { session.exIndex = 0; session.sets = session.allSets[0]; }
   session.adding = false;
+  session.creating = false;
   session.addQuery = '';
 }
 
@@ -961,28 +1066,36 @@ function swapSheet(i) {
   const item = session.items[i];
   const ex = exercises[item.id];
   const original = item.swappedFrom || item.id;
-  const options = swapOptions(i).filter((id) => !profile.unavailable?.[id]);
-  const rows = options.map((id) => {
+  const category = categoryOf(item.id);
+  if (session.creating) return sheetFrame('close-swap', 'swap-title', 'Criar exercício', '', createForm(category, 'Criar e trocar'));
+  const inList = new Set(session.items.map((it) => it.id));
+  const free = (id) => !inList.has(id) && !profile.unavailable?.[id];
+  const similar = swapOptions(i).filter(free);
+  const rest = Object.keys(exercises).filter((id) => free(id) && !similar.includes(id)).sort(byName);
+  const groups = [['Parecidos', similar], [category ? `Outros de ${category.toLowerCase()}` : 'Outros', rest.filter((id) => categoryOf(id) === category)],
+    ['Outros grupos', rest.filter((id) => categoryOf(id) !== category), true]];
+  const note = (id) => {
     const alt = exercises[id];
-    const load = profile.loads[id] ?? alt.startLoad;
-    const meta = [alt.increment ? fmtLoad(load, alt) : '', id === original ? 'original' : '', lastSets(id) ? `última vez ${lastSets(id)}` : ''].filter(Boolean).join(' · ');
-    const photo = alt.img ? `<img class="ex-row__photo" src="assets/ex/${alt.img}-0.webp" alt="" loading="lazy" width="56" height="56">` : `<span class="ex-row__photo">${muscle(workoutOf(session.lesson).ico, 28)}</span>`;
-    return `<li class="wl__row"><button type="button" class="ex-row__main" data-action="do-swap" data-id="${id}">${photo}<span class="ex-row__text"><b>${esc(alt.name)}</b>${meta ? `<small>${esc(meta)}</small>` : ''}</span></button></li>`;
-  }).join('');
-  return `
-  <div class="sheet-backdrop" data-action="close-swap"></div>
-  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="swap-title" tabindex="-1">
-    <div class="sheet__head">
-      <div>
-        <h2 class="display sheet__title" id="swap-title">Trocar exercício</h2>
-        <p class="ex-summary">${esc(ex.name)} · ${item.sets} × ${fmtTarget(item, ex)}</p>
-      </div>
-      <button type="button" class="icon-btn" data-action="close-swap" aria-label="Fechar">${icon.close(24)}</button>
-    </div>
-    <ul class="wl swap-rows">${rows}</ul>
-    <button type="button" class="btn btn--ghost swap-missing" data-action="mark-unavailable">Não tem na minha academia</button>
-    <p class="swap-missing__hint">Vale para os próximos treinos. Dá para desfazer em Ajustes.</p>
-  </div>`;
+    const load = profile.loads[id];
+    return { meta: [alt.increment && load ? fmtLoad(load, alt) : '', id === original ? 'original' : '', lastSets(id) ? `última vez ${lastSets(id)}` : ''].filter(Boolean).join(' · ') };
+  };
+  const done = session.allSets[i].filter((x) => x.done).length;
+  const sub = session.missingPick ? 'Escolha o substituto. Ele entra no lugar nos próximos treinos.'
+    : done ? `${done > 1 ? `As ${done} séries feitas ficam` : 'A série feita fica'} em ${esc(ex.name)}` : `${esc(ex.name)} · ${item.sets} × ${fmtTarget(item, ex)}`;
+  return sheetFrame('close-swap', 'swap-title', 'Trocar exercício', sub,
+    searchBox() + pickList(groups, 'do-swap', note)
+    + (session.missingPick || done ? '' : '<button type="button" class="btn btn--ghost swap-missing" data-action="mark-unavailable">Não tem na minha academia</button>'));
+}
+// Escolha feita na folha de troca. No modo "não tem na academia", guarda o substituto.
+function pickSwap(newId) {
+  const i = session.swapFor;
+  if (session.missingPick) {
+    const gone = session.items[i].id;
+    profile.unavailable = { ...(profile.unavailable || {}), [gone]: true };
+    profile.substitutes = { ...(profile.substitutes || {}), [gone]: newId };
+    data.saveProfile(profile);
+  }
+  swapInto(i, newId);
 }
 
 // Fotos do exercício (posição inicial e final), alternando sozinhas.
@@ -1054,7 +1167,7 @@ function workoutList() {
     const loadTxt = ex.increment && !isNewLoad(item.id) ? fmtLoad(s.allSets[i][0].load, ex) : '';
     const status = state === 'skipped' ? 'pulado' : state === 'pending' && doneSets ? `${doneSets} de ${s.allSets[i].length} séries` : isCurrent ? 'agora' : '';
     const meta = [`${item.sets} × ${fmtTarget(item, ex)}`, loadTxt, item.swappedFrom ? 'trocado' : '', status].filter(Boolean).join(' · ');
-    const canSwap = state === 'pending' && (alternatives[item.id] || []).length && !doneSets;
+    const canSwap = state === 'pending' && !allSetsDone(i);
     const swipe = state === 'pending' ? (canSwap ? 'both' : 'skip') : state === 'skipped' ? 'skip' : 'none';
     // Com o treino em andamento, a linha abre o exercício; antes de começar (ou já feito), abre os detalhes.
     const open = state === 'skipped' || (s.started && state !== 'done') ? 'go-exercise' : 'open-detail';
@@ -1120,10 +1233,11 @@ function helpSheet() {
     <ul class="plain-list help-list">
       <li><b>Trilha:</b> toque no treino e escolha o nível. Pode fazer fora de ordem.</li>
       <li><b>✓ na lista:</b> já fez o exercício? Toque no ✓, sem precisar começar. Toque na linha para ver o exercício.</li>
+      <li><b>Trocar ou pular:</b> no próprio exercício, a qualquer momento.</li>
       <li><b>Arrastar para a direita:</b> pula o exercício. <b>Para a esquerda:</b> troca por um parecido.</li>
-      <li><b>Descansar:</b> o cronômetro só começa quando você toca no botão de descanso.</li>
+      <li><b>Descansar:</b> toque no botão de descanso, ou ligue o descanso automático em Ajustes.</li>
       <li><b>Fechar a semana:</b> não vai fazer todos os treinos? Feche a semana e a próxima abre.</li>
-      <li><b>Não tem na academia?</b> Na troca, toque em "Não tem na minha academia".</li>
+      <li><b>Não tem na academia?</b> Na troca, toque em "Não tem na minha academia" e escolha o substituto.</li>
       <li><b>Recordes e gráficos:</b> na aba Treinos.</li>
       <li><b>Nuvem:</b> entre na sua conta em Perfil → Ajustes para não perder nada e usar em outro aparelho.</li>
     </ul>
@@ -1297,6 +1411,57 @@ function weekTotals(list) {
   return [v ? `${fmtNum(v)} kg levantados${diff}` : '', mins ? `${fmtNum(mins)} min` : ''].filter(Boolean).join(' · ');
 }
 
+// Correção de um treino salvo: carga e repetições de cada série, no próprio cartão.
+let fixing = null;   // treino em correção
+let fixed = null;    // recém-salvo: continua aberto
+function fixForm(w, i) {
+  const rows = (w.results || []).map((r, k) => {
+    const ex = exercises[r.exerciseId];
+    const unit = ex?.unit === 's' ? 's' : ex?.unit === 'min' ? 'min' : 'reps';
+    const sets = r.sets.map((st, n) => `<li class="fix__set"><span>${n + 1}</span>
+      <input data-fix="load" data-k="${k}" data-n="${n}" inputmode="decimal" autocomplete="off" value="${typedNum(st.load)}" aria-label="Carga da série ${n + 1}"><small>kg</small>
+      <input data-fix="reps" data-k="${k}" data-n="${n}" inputmode="numeric" autocomplete="off" value="${st.reps}" aria-label="${unit} da série ${n + 1}"><small>${unit}</small></li>`).join('');
+    return `<li><b>${esc(ex?.name || r.exerciseId)}</b><ul>${sets}</ul></li>`;
+  }).join('');
+  return `<div class="fix"><ul>${rows}</ul>
+    <div class="hist__actions">
+      <button type="button" class="pill-btn" data-action="save-fix" data-i="${i}">${icon.check(16)} Salvar</button>
+      <button type="button" class="pill-btn" data-action="cancel-fix">Cancelar</button>
+    </div></div>`;
+}
+// Se o treino corrigido é o mais recente do exercício, a carga do próximo treino acompanha.
+async function saveFix(i) {
+  const w = (history || [])[i];
+  if (!w) return;
+  const value = (kind, k, n) => $app.querySelector(`[data-fix="${kind}"][data-k="${k}"][data-n="${n}"]`)?.value || '';
+  let changed = false;
+  const results = w.results.map((r, k) => {
+    const sets = r.sets.map((st, n) => {
+      const load = parseKg(value('load', k, n));
+      const reps = value('reps', k, n).trim();
+      return { load: load ?? st.load, reps: /^\d{1,3}$/.test(reps) ? Number(reps) : st.reps };
+    });
+    if (sets.every((st, n) => st.load === r.sets[n].load && st.reps === r.sets[n].reps)) return r;
+    changed = true;
+    const shift = sets[0].load - r.sets[0].load;
+    const nextLoad = Math.max(0, Math.round(((r.nextLoad ?? r.sets[0].load) + shift) * 100) / 100);
+    const latest = history.find((x) => x.results?.some((y) => y.exerciseId === r.exerciseId)) === w;
+    if (latest && profile.lastSets?.[r.exerciseId]?.date === w.date) {
+      profile.lastSets[r.exerciseId] = { date: w.date, sets };
+      if (shift) profile.loads[r.exerciseId] = nextLoad;
+    }
+    return { ...r, sets, nextLoad };
+  });
+  fixed = fixing;
+  fixing = null;
+  if (changed) {
+    await data.updateWorkout({ ...w, results });
+    await data.saveProfile(profile);
+    history = await data.getWorkouts();
+  }
+  render();
+}
+
 function treinosView() {
   const list = history || [];
   const ws = weekStart();
@@ -1328,7 +1493,9 @@ function treinosView() {
       const ex = exercises[r.exerciseId];
       return `<li><span>${esc(ex?.name || r.exerciseId)}</span><span>${esc(fmtSets(r.sets, ex))}${r.up ? ' ↑' : ''}</span></li>`;
     }).join('');
-    return `<li><details class="hist">
+    const at = String(w.at || list.indexOf(w));
+    const editing = fixing === at;
+    return `<li><details class="hist" data-at="${at}"${editing || fixed === at ? ' open' : ''}>
       <summary>
         <span class="hist__date"><b>${fmtDate(w.date)}</b><small>${esc(weekday(w.date))}</small></span>
         <span class="hist__text">
@@ -1342,8 +1509,11 @@ function treinosView() {
         </span>
         <span class="hist__chev" aria-hidden="true">${icon.back(18)}</span>
       </summary>
-      <ul class="hist__ex">${exRows || '<li><span>Sem séries registradas</span></li>'}</ul>
-      <button type="button" class="pill-btn" data-action="delete-workout" data-at="${w.at || ''}" data-i="${list.indexOf(w)}" style="margin:8px 0 4px">Apagar este treino</button>
+      ${editing ? fixForm(w, list.indexOf(w)) : `<ul class="hist__ex">${exRows || '<li><span>Sem séries registradas</span></li>'}</ul>
+      <div class="hist__actions">
+        ${w.results?.length ? `<button type="button" class="pill-btn" data-action="fix-workout" data-at="${at}">Corrigir</button>` : ''}
+        <button type="button" class="pill-btn" data-action="delete-workout" data-at="${w.at || ''}" data-i="${list.indexOf(w)}">Apagar este treino</button>
+      </div>`}
     </details></li>`;
   }).join('');
 
@@ -1582,6 +1752,8 @@ function ajustesBody() {
           ${[['auto', 'Automático'], ['light', 'Claro'], ['dark', 'Escuro']].map(([id, n]) => `<button type="button" role="radio" aria-checked="${(profile.theme || 'auto') === id}" data-action="set-theme" data-id="${id}">${n}</button>`).join('')}
         </div>
         <button type="button" class="pill-btn" role="switch" aria-checked="${!!profile.bigText}" data-action="toggle-bigtext" style="align-self:flex-start">Letras maiores: ${profile.bigText ? 'ligado' : 'desligado'}</button></div>
+      <div class="field"><span>Treino</span>
+        <button type="button" class="pill-btn" role="switch" aria-checked="${!!profile.autoRest}" data-action="toggle-autorest" style="align-self:flex-start">Descanso automático: ${profile.autoRest ? 'ligado' : 'desligado'}</button></div>
       <div class="field"><span>Ajuda e lembretes</span>
         <div class="stack-btns"><button type="button" class="pill-btn" data-action="open-help">Como usar o app</button>
         <button type="button" class="pill-btn" data-action="export-ics">${icon.calendar(16)} Lembrete no calendário</button></div>
@@ -1671,6 +1843,7 @@ const authError = (err) => {
 // Depois de entrar: o aparelho recebeu dados da nuvem → recarrega perfil, histórico e treino em andamento.
 async function adoptCloud() {
   profile = await data.getProfile();
+  registerCustom();
   history = null;
   streakOnOpen = profile.streak;
   refreshWeekAndStreak();
@@ -1796,35 +1969,19 @@ function confetti(count = 60) {
   setTimeout(() => layer.remove(), 3000);
 }
 
-// Exercício concluído: Treinitto pulando, XP e confete. Some sozinho ou com um toque.
+// Exercício concluído: só uma faixa no topo, que some sozinha e não bloqueia o toque.
 function celebrateExercise() {
   if (!session) return;
-  const item = session.items[session.exIndex];
-  const ex = exercises[item.id];
-  const sets = session.sets;
-  const xp = sets.filter((x) => x.done).length * rules.xpPerSet;
-  const next = ex.increment ? nextLoad(item, sets) : null;
-  const up = next !== null && next > sets[0].load;
-  const remaining = session.status.filter((st, i) => st === 'pending' && i !== session.exIndex).length;
-
-  document.querySelector('.party')?.remove();
+  const ex = exercises[session.items[session.exIndex].id];
+  const xp = session.sets.filter((x) => x.done).length * rules.xpPerSet;
+  document.querySelector('.done-toast')?.remove();
   const el = document.createElement('div');
-  el.className = 'party';
+  el.className = 'done-toast';
   el.setAttribute('role', 'status');
-  el.innerHTML = `<div class="party__card">
-      <div class="party__mascot">${mascot(170)}</div>
-      <b class="party__title">Perfetto!</b>
-      <span class="party__sub">${esc(ex.name)} concluído</span>
-      <span class="party__xp">${icon.bolt(22)} +${xp} XP</span>
-      ${up ? `<span class="party__up">${icon.trend(16)} Próximo treino: ${fmtLoad(next, ex)}</span>` : ''}
-      <small>${remaining ? `Faltam ${remaining} ${remaining > 1 ? 'exercícios' : 'exercício'}` : 'Último exercício do dia!'} · toque para continuar</small>
-    </div>`;
-  el.addEventListener('click', () => el.remove());
+  el.innerHTML = `${icon.check(18)}<span>${esc(ex.name)}</span><b>+${xp} XP</b>`;
   document.body.appendChild(el);
-  confetti(70);
-  beep(660, 0.12, 0); beep(880, 0.12, 0.12); beep(1175, 0.28, 0.24);
-  setTimeout(() => el.classList.add('party--out'), 2300);
-  setTimeout(() => el.remove(), 2700);
+  beep(880, 0.12, 0); beep(1175, 0.2, 0.12);
+  setTimeout(() => el.remove(), 2200);
 }
 
 function applyTheme() {
@@ -1857,7 +2014,7 @@ function downloadIcs() {
 // Foto do treino em andamento (só dados, sem funções) para salvar no aparelho.
 function persistSession() {
   if (!session) return;
-  const { lesson, level, swapFor, detailFor, adding, addQuery, restDoneFlash, popSet, ...rest } = session;
+  const { lesson, level, swapFor, detailFor, adding, addQuery, creating, missingPick, restDoneFlash, popSet, ...rest } = session;
   data.saveSession({ ...rest, lessonId: lesson.id, levelId: level.id, onWorkout: parseRoute().name === 'treino', savedAt: Date.now() });
 }
 
@@ -1940,6 +2097,7 @@ function render() {
   persistSession();
   keepAwake(Boolean(session?.started) && name === 'treino');
   const sheet = $app.querySelector('.sheet');
+  if (sheet && sheetWasOpen) $app.querySelectorAll('.sheet, .sheet-backdrop').forEach((el) => { el.style.animation = 'none'; });
   if (sheet) { if (!sheetWasOpen) sheet.focus({ preventScroll: true }); }
   else if (sheetWasOpen && lastOpener) {
     const q = `[data-action="${lastOpener.a}"]${lastOpener.id ? `[data-id="${lastOpener.id}"]` : ''}${lastOpener.i ? `[data-i="${lastOpener.i}"]` : ''}`;
@@ -1951,6 +2109,8 @@ function render() {
 async function onRoute() {
   const { name, param, extra } = parseRoute();
   picker = null;
+  fixing = null;
+  fixed = null;
   if (needsLogin() && name !== 'entrar') return go('entrar');
 
   if (name === 'treino') {
@@ -2225,9 +2385,13 @@ const actions = {
     history = await data.getWorkouts();
     render();
   },
+  'fix-workout': (el) => { fixing = el.dataset.at; render(); },
+  'cancel-fix': () => { fixed = fixing; fixing = null; render(); },
+  'save-fix': (el) => saveFix(Number(el.dataset.i)),
   'set-theme': (el) => { profile.theme = el.dataset.id; applyTheme(); data.saveProfile(profile); render(); },
   'toggle-bigtext': () => { profile.bigText = !profile.bigText; applyTheme(); data.saveProfile(profile); render(); },
   'export-ics': () => downloadIcs(),
+  'toggle-autorest': () => { profile.autoRest = !profile.autoRest; data.saveProfile(profile); render(); },
 
   load: (el) => {
     const exId = session.items[session.exIndex].id;
@@ -2236,6 +2400,7 @@ const actions = {
     set.load = Math.max(0, set.load + step * Number(el.dataset.d));
     // carga ajustada vale para as séries seguintes também
     session.sets.forEach((s) => { if (!s.done) s.load = set.load; });
+    refreshWarmup();
     render();
   },
 
@@ -2258,7 +2423,8 @@ const actions = {
     if (navigator.vibrate) navigator.vibrate(finished ? [60, 40, 120] : 30);
     if (!finished) beep(990, 0.07);
     else setTimeout(() => celebrateExercise(), 250);
-    stopRest();   // o descanso só começa quando a pessoa toca em "Descansar"
+    stopRest();   // por padrão o descanso só começa no botão; com "automático" ligado, começa aqui
+    if (profile.autoRest && !finished && session.items[session.exIndex].rest) startRest();
     render();
   },
 
@@ -2305,27 +2471,6 @@ const actions = {
     st.done = !st.done;
     render();
   },
-  calib: (el) => {
-    const ex = exercises[session.items[session.exIndex].id];
-    session.calibLoad = Math.max(0, Math.round((session.calibLoad + Number(el.dataset.d)) * 100) / 100);
-    if (ex.increment && session.calibLoad < ex.increment) session.calibLoad = ex.increment;
-    render();
-  },
-  'calib-ok': async () => {
-    const i = session.exIndex;
-    const id = session.items[i].id;
-    session.allSets[i].forEach((st) => { if (!st.done) st.load = session.calibLoad; });
-    session.sets = session.allSets[i];
-    session.calibrated = [...(session.calibrated || []), id];
-    profile.loads[id] = session.calibLoad;               // lembra para os próximos treinos
-    if (session.warmup?.index === i) session.warmup = buildWarmup(i);
-    render();
-    await data.saveProfile(profile);
-  },
-  'calib-skip': () => {
-    session.calibrated = [...(session.calibrated || []), session.items[session.exIndex].id];
-    render();
-  },
   'toggle-tip': () => {
     session.showTip = !(session.tipFor === session.exIndex && session.showTip);
     session.tipFor = session.exIndex;
@@ -2333,26 +2478,34 @@ const actions = {
   },
   'toggle-media': () => { session.mediaFor = session.mediaFor === session.exIndex ? null : session.exIndex; render(); },
   'toggle-warm': () => { session.warmFor = session.warmFor === session.exIndex ? null : session.exIndex; render(); },
-  'open-swap': (el) => { session.swapFor = Number(el.dataset.i); session.detailFor = null; render(); },
-  'close-swap': () => { session.swapFor = null; render(); },
-  'open-add': () => { session.adding = true; session.addQuery = ''; session.detailFor = null; render(); },
-  'close-add': () => { session.adding = false; render(); },
+  'open-swap': (el) => { closeSwap(); session.swapFor = Number(el.dataset.i); session.detailFor = null; render(); },
+  'close-swap': () => { closeSwap(); render(); },
+  'open-add': () => { session.adding = true; session.creating = false; session.addQuery = ''; session.detailFor = null; render(); },
+  'close-add': () => { session.adding = false; session.creating = false; render(); },
+  'open-create': () => { session.creating = true; render(); },
+  'close-create': () => { session.creating = false; render(); },
   'do-add': (el) => { addExercise(el.dataset.id); render(); },
-  'do-swap': (el) => { swapInto(session.swapFor, el.dataset.id); render(); },
-  // "Esse aparelho não tem na minha academia": marca e já troca pela primeira alternativa que existe.
-  'mark-unavailable': () => {
-    const i = session.swapFor;
-    const id = session.items[i].id;
-    profile.unavailable = { ...(profile.unavailable || {}), [id]: true };
-    data.saveProfile(profile);
-    const target = swapOptions(i).find((o) => !profile.unavailable[o]);
-    if (target) swapInto(i, target); else session.swapFor = null;
+  'do-swap': (el) => { pickSwap(el.dataset.id); render(); },
+  // "Não tem na minha academia": a mesma lista passa a escolher o substituto fixo.
+  'mark-unavailable': () => { session.missingPick = true; render(); },
+  'remove-ex': (el) => { removeExercise(Number(el.dataset.i)); render(); },
+  'skip-ex': (el) => {
+    const i = Number(el.dataset.i);
+    session.status[i] = 'skipped';
+    session.detailFor = null;
+    if (session.view === 'exercise' && i === session.exIndex) {
+      stopRest();
+      const nx = nextPending(i);
+      if (nx >= 0) { goToExercise(nx); return; }
+      session.view = 'list';
+    }
     render();
   },
   'unmark-unavailable': (el) => {
     const u = { ...(profile.unavailable || {}) };
     delete u[el.dataset.id];
     profile.unavailable = u;
+    if (profile.substitutes) delete profile.substitutes[el.dataset.id];
     data.saveProfile(profile); render();
   },
 
@@ -2504,7 +2657,7 @@ function collectResults(s) {
     const done = sets.filter((x) => x.done);
     if (!done.length) return;
     const load = nextLoad(item, sets);
-    s.results.push({ exerciseId: item.id, sets: done.map(({ load: l, reps }) => ({ load: l, reps })), added: item.added, nextLoad: s.deload ? (profile.loads[item.id] ?? sets[0].load) : load, up: !s.deload && load > sets[0].load, down: !s.deload && load < sets[0].load, missed: failedMin(item, sets) });
+    s.results.push({ exerciseId: item.id, sets: done.map(({ load: l, reps }) => ({ load: l, reps })), added: item.added, def: exercises[item.id].custom ? exercises[item.id] : undefined, nextLoad: s.deload ? (profile.loads[item.id] ?? sets[0].load) : load, up: !s.deload && load > sets[0].load, down: !s.deload && load < sets[0].load, missed: !item.partial && failedMin(item, sets) });
   });
 }
 // Previstos que ficaram sem nenhuma série (os adicionados não contam).
@@ -2705,42 +2858,38 @@ $app.addEventListener('click', (e) => {
 });
 
 $app.addEventListener('submit', (e) => {
+  if (e.target.dataset.form === 'custom') { e.preventDefault(); createExercise(e.target); return; }
   if (e.target.dataset.form === 'auth') { e.preventDefault(); doAuth('signin'); }
 });
 
 // Digitar a carga: vale enquanto digita, sem redesenhar a tela (senão o toque em "Concluir série" se perderia).
-function setTypedLoad(kind, kg) {
-  if (kind === 'calib') session.calibLoad = kg;
-  else {
-    session.sets.forEach((st) => { if (!st.done) st.load = kg; });
-    // as séries seguintes mostram o novo peso
-    $app.querySelectorAll('.set:not(.set--done):not(.set--current) > span:nth-child(2)').forEach((el) => { el.textContent = fmtNum(kg); });
-  }
+function setTypedLoad(kg) {
+  session.sets.forEach((st) => { if (!st.done) st.load = kg; });
+  // as séries seguintes mostram o novo peso
+  $app.querySelectorAll('.set:not(.set--done):not(.set--current) > span:nth-child(2)').forEach((el) => { el.textContent = fmtNum(kg); });
+  refreshWarmup();
   persistSession();
 }
-const kgNow = (kind) => (kind === 'calib' ? session.calibLoad : session.sets.find((st) => !st.done)?.load);
+const kgNow = () => session.sets.find((st) => !st.done)?.load;
 const parseKg = (text) => (/^\d{1,4}([.,]\d{0,2})?$/.test(text.trim()) ? Number(text.trim().replace(',', '.')) : null);
 
 $app.addEventListener('focusin', (e) => {
   const el = e.target;
   if (!el.dataset.kg || !session) return;
-  el.dataset.before = kgNow(el.dataset.kg);
+  el.dataset.before = kgNow();
   setTimeout(() => el.select(), 0);
 });
 $app.addEventListener('input', (e) => {
-  if (e.target.dataset.search !== undefined && session) return filterAdd(e.target.value);
-  const { kg: kind } = e.target.dataset;
-  const v = kind && session ? parseKg(e.target.value) : null;
-  if (v !== null && (v > 0 || kind === 'set')) setTypedLoad(kind, v);
+  if (e.target.dataset.search !== undefined && session) return filterList(e.target.value);
+  const v = e.target.dataset.kg && session ? parseKg(e.target.value) : null;
+  if (v !== null) setTypedLoad(v);
 });
 $app.addEventListener('focusout', (e) => {
   const el = e.target;
-  const kind = el.dataset.kg;
-  if (!kind || !session || !el.isConnected) return;
-  const v = parseKg(el.value);
+  if (!el.dataset.kg || !session || !el.isConnected) return;
   // Campo apagado ou inválido: volta ao peso de antes.
-  if (v === null || (kind === 'calib' && !v)) setTypedLoad(kind, Number(el.dataset.before));
-  el.value = typedNum(kgNow(kind) ?? el.dataset.before);
+  if (parseKg(el.value) === null) setTypedLoad(Number(el.dataset.before));
+  el.value = typedNum(kgNow() ?? el.dataset.before);
 });
 $app.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.dataset.kg) e.target.blur(); });
 
@@ -2795,6 +2944,7 @@ document.addEventListener('keydown', (e) => {
 async function boot() {
   await data.init();
   profile = await data.getProfile();
+  registerCustom();
   streakOnOpen = profile.streak;
   refreshWeekAndStreak();
   if (profile.goal) draft = { goal: profile.goal, trainingDays: [...trainingDays()] };

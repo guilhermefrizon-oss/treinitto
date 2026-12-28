@@ -28,7 +28,9 @@ const fmtNum = (n) => Number(n).toLocaleString('pt-BR');
 // Campo para digitar a carga (pesos quebrados): aceita vírgula ou ponto.
 const typedNum = (n) => Number(n).toLocaleString('pt-BR', { useGrouping: false });
 const kgInput = (kind, value) => `<input class="kg-input" data-kg="${kind}" type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" maxlength="6" value="${typedNum(value)}" aria-label="Carga em kg, toque para digitar">`;
-const fmtLoad = (kg, ex) => (kg ? `${fmtNum(kg)} kg${ex?.perSide ? ' cada' : ''}` : 'Peso do corpo');
+const fmtLoad = (kg, ex) => (kg ? `${fmtNum(kg)} kg${ex?.perSide ? ' cada' : ''}${ex?.assisted ? ' de ajuda' : ''}` : ex?.assisted ? 'Sem ajuda' : 'Peso do corpo');
+// Aparelho assistido (graviton): o peso ajuda, então evoluir é diminuir. "gain" > 0 = ficou mais forte.
+const gain = (from, to, ex) => (ex?.assisted ? from - to : to - from);
 const fmtReps = (n, ex) => (ex?.unit === 's' ? `${n} s` : ex?.unit === 'min' ? `${n} min` : `${n}`);
 // Alvo do exercício: faixa "8–12", tempo "30–45 s" ou "15 min".
 const fmtTarget = (item, ex) => {
@@ -278,9 +280,10 @@ function nextLoad(item, sets) {
   // Séries extras ("Adicionar série") não entram na conta: valem só as previstas.
   const planned = sets.slice(0, item.sets);
   const hitAll = planned.length === item.sets && planned.every((s, k) => s.done && s.reps >= (item.perSet?.[k] ?? item.repMax));
-  if (hitAll) return sets[0].load + ex.increment;
+  const step = ex.assisted ? -ex.increment : ex.increment;
+  if (hitAll) return Math.max(0, sets[0].load + step);
   // Falhou (ficou abaixo do mínimo da faixa) duas vezes seguidas com a mesma carga: desce um degrau.
-  if (failedMin(item, sets) && (profile.misses?.[item.id] || 0) >= 1 && ex.increment) return Math.max(ex.increment, sets[0].load - ex.increment);
+  if (failedMin(item, sets) && (profile.misses?.[item.id] || 0) >= 1 && ex.increment) return ex.assisted ? sets[0].load + ex.increment : Math.max(ex.increment, sets[0].load - ex.increment);
   return sets[0].load;
 }
 const timed = (ex) => ex.unit === 's' || ex.unit === 'min';
@@ -293,7 +296,7 @@ function failedMin(item, sets) {
 const DELOAD_EVERY = 6;
 const isDeload = (unitN) => profile.deload?.unit === unitN;
 const deloadSuggested = () => !profile.deload && currentUnitN() - (profile.lastDeloadUnit || 0) >= DELOAD_EVERY && profile.completedLessons.length >= DELOAD_EVERY * 3;
-const deloadLoad = (load, ex) => ex.increment && !timed(ex) ? Math.max(ex.increment, Math.round((load * 0.85) / ex.increment) * ex.increment) : load;
+const deloadLoad = (load, ex) => ex.assisted ? Math.max(load + ex.increment, Math.round((load * 1.15) / ex.increment) * ex.increment) : ex.increment && !timed(ex) ? Math.max(ex.increment, Math.round((load * 0.85) / ex.increment) * ex.increment) : load;
 
 const workoutOf = (lesson) => workouts[lesson.workout];
 const lessonTitle = (lesson) => workoutOf(lesson).name;
@@ -373,7 +376,7 @@ function buildWarmup(i) {
   const item = session.items[i];
   const ex = exercises[item.id];
   const load = session.allSets[i][0].load;
-  if (!ex.increment || !load) return null;
+  if (!ex.increment || !load || ex.assisted) return null;
   const round = (kg) => Math.max(ex.increment, Math.round(kg / ex.increment) * ex.increment);
   return { index: i, sets: [{ load: round(load * 0.5), reps: 12, done: false }, { load: round(load * 0.75), reps: 6, done: false }] };
 }
@@ -658,7 +661,7 @@ const views = {
 
     const isLast = nextPending(exIndex) === -1;
     const action = allDone
-      ? `${ex.increment ? `<p class="notice">${nextLoad(item, sets) > sets[0].load ? `${icon.trend(18)} Próximo: ${fmtLoad(nextLoad(item, sets), ex)}` : `${icon.weight(18)} Próximo: ${fmtLoad(sets[0].load, ex)}`}</p>` : ''}
+      ? `${ex.increment ? `<p class="notice">${gain(sets[0].load, nextLoad(item, sets), ex) > 0 ? `${icon.trend(18)} Próximo: ${fmtLoad(nextLoad(item, sets), ex)}` : `${icon.weight(18)} Próximo: ${fmtLoad(sets[0].load, ex)}`}</p>` : ''}
          <button type="button" class="btn btn--primary" data-action="next-exercise">${isLast ? `${icon.flag(22)} Finalizar` : `Próximo ${icon.arrow(22)}`}</button>`
       : `         ${session.restDoneFlash ? `<p class="notice notice--go">${icon.flame2(18)} Bora!</p>` : ''}
          <button type="button" class="btn btn--primary" data-action="complete-set">${icon.check(22)} Concluir série ${currentSet + 1}</button>
@@ -669,7 +672,7 @@ const views = {
       : canChange ? `<button type="button" class="ex-link" data-action="skip-ex" data-i="${exIndex}">${icon.close(18)} Pular</button>` : '';
     const swapBtn = !allDone ? `<button type="button" class="ex-link" data-action="open-swap" data-i="${exIndex}">${icon.swap(18)} Trocar</button>` : '';
     const laterBtn = canChange && exIndex < total - 1 ? `<button type="button" class="ex-link" data-action="move-later" data-i="${exIndex}">${icon.clock(18)} Deixar para depois</button>` : '';
-    const loadHead = ex.increment ? `kg${ex.perSide ? ' cada' : ''}` : 'carga';
+    const loadHead = ex.assisted ? 'kg de ajuda' : ex.increment ? `kg${ex.perSide ? ' cada' : ''}` : 'carga';
 
     return `
     <section class="screen screen--ex">
@@ -733,7 +736,7 @@ const views = {
       </div>` : ''}
       ${lastResult.loads.length ? `<div class="done__loads">
         <h2 class="section-title">Cargas do próximo treino</h2>
-        <ul>${lastResult.loads.map((l) => `<li><span>${esc(l.name)}</span><span>${fmtLoad(l.load, l.ex)}${l.up ? ' ↑' : l.down ? ' ↓' : ''}${l.pr ? ` <span class="pr-medal">${icon.medal(16)}</span> recorde!` : ''}</span></li>`).join('')}</ul>
+        <ul>${lastResult.loads.map((l) => `<li><span>${esc(l.name)}</span><span>${fmtLoad(l.load, l.ex)}${l.up ? (l.ex.assisted ? ' ↓' : ' ↑') : l.down ? (l.ex.assisted ? ' ↑' : ' ↓') : ''}${l.pr ? ` <span class="pr-medal">${icon.medal(16)}</span> recorde!` : ''}</span></li>`).join('')}</ul>
       </div>` : ''}
       <div class="spacer"></div>
       <a class="btn btn--primary" href="#/trilha">Continuar ${icon.arrow(22)}</a>
@@ -1353,15 +1356,19 @@ function levelSheet(lessonId) {
 // Tela Treinos: próximo treino, resumo da semana, histórico e evolução das cargas.
 
 // ---------- Recordes ----------
-const maxLoadOf = (r) => Math.max(0, ...(r.sets || []).map((x) => x.load || 0));
+// Melhor carga do treino: a maior, ou a menor ajuda no aparelho assistido.
+const bestLoadOf = (r) => {
+  const loads = (r.sets || []).map((x) => x.load || 0);
+  return exercises[r.exerciseId]?.assisted ? Math.min(...loads) : Math.max(0, ...loads);
+};
 // Série de cargas máximas por treino (do mais antigo ao mais novo), por exercício com carga.
 function loadSeries(list) {
   const out = {};
   [...list].reverse().forEach((w) => (w.results || []).forEach((r) => {
     const ex = exercises[r.exerciseId];
     if (!ex?.increment || !r.sets?.length) return;
-    const m = maxLoadOf(r);
-    if (m > 0) (out[r.exerciseId] = out[r.exerciseId] || []).push({ date: w.date, load: m });
+    const m = bestLoadOf(r);
+    if (m > 0 || ex.assisted) (out[r.exerciseId] = out[r.exerciseId] || []).push({ date: w.date, load: m });
   }));
   return out;
 }
@@ -1369,7 +1376,7 @@ function isNewRecord(result, prev) {
   const ex = exercises[result.exerciseId];
   if (!ex?.increment || !result.sets?.length) return false;
   const before = (loadSeries(prev)[result.exerciseId] || []).map((x) => x.load);
-  return before.length > 0 && maxLoadOf(result) > Math.max(...before);
+  return before.length > 0 && before.every((load) => gain(load, bestLoadOf(result), ex) > 0);
 }
 function lineChart(pts, label) {
   if (pts.length < 2) return '<small class="muted">Faça mais um treino para ver o gráfico.</small>';
@@ -1391,7 +1398,7 @@ function recordsBlock(list) {
   return `<h2 class="section-title">${icon.medal(20)} Recordes</h2>
   <ul class="hist-list">${ids.map((id) => {
     const pts = series[id]; const ex = exercises[id];
-    const best = pts.reduce((m, x) => (x.load > m.load ? x : m), pts[0]);
+    const best = pts.reduce((m, x) => (gain(m.load, x.load, ex) > 0 ? x : m), pts[0]);
     return `<li><details class="hist"><summary><span class="hist__text"><span class="hist__title">${esc(ex.name)}</span><span class="tags" style="margin-top:4px"><span class="tag">${icon.medal(14)}${fmtLoad(best.load, ex)}</span><span class="tag">${fmtDate(best.date)}</span></span></span><span class="hist__chev" aria-hidden="true">${icon.back(18)}</span></summary><div style="padding:8px 4px">${lineChart(pts, ex.name)}</div></details></li>`;
   }).join('')}</ul>`;
 }
@@ -1400,7 +1407,7 @@ function weekTotals(list) {
   const ws = weekStart();
   const pd = new Date(`${ws}T12:00:00`); pd.setDate(pd.getDate() - 7);
   const prevStart = pd.toLocaleDateString('sv-SE');
-  const vol = (w) => (w.results || []).reduce((t, r) => { const ex = exercises[r.exerciseId]; return t + (r.sets || []).reduce((a, x) => a + x.load * (ex?.unit ? 0 : x.reps) * (ex?.perSide ? 2 : 1), 0); }, 0);
+  const vol = (w) => (w.results || []).reduce((t, r) => { const ex = exercises[r.exerciseId]; return t + (r.sets || []).reduce((a, x) => a + x.load * (ex?.unit || ex?.assisted ? 0 : x.reps) * (ex?.perSide ? 2 : 1), 0); }, 0);
   const cur = list.filter((w) => w.date >= ws);
   if (!cur.length) return '';
   const sum = (a, f) => a.reduce((t, w) => t + f(w), 0);
@@ -1473,7 +1480,7 @@ function treinosView() {
   const levelName = (id) => levels.find((l) => l.id === id)?.name || '';
   const volume = (w) => (w.results || []).reduce((t, r) => {
     const ex = exercises[r.exerciseId];
-    return t + (r.sets || []).reduce((a, x) => a + x.load * (ex?.unit ? 0 : x.reps) * (ex?.perSide ? 2 : 1), 0);
+    return t + (r.sets || []).reduce((a, x) => a + x.load * (ex?.unit || ex?.assisted ? 0 : x.reps) * (ex?.perSide ? 2 : 1), 0);
   }, 0);
 
   // Evolução: primeira carga registrada × carga atual, por exercício.
@@ -1484,7 +1491,7 @@ function treinosView() {
   const evo = Object.keys(first)
     .filter((id) => exercises[id]?.increment)
     .map((id) => ({ id, from: first[id], to: profile.loads[id] ?? first[id] }))
-    .sort((a, b) => (b.to - b.from) - (a.to - a.from));
+    .sort((a, b) => gain(b.from, b.to, exercises[b.id]) - gain(a.from, a.to, exercises[a.id]));
 
 
   const items = list.map((w) => {
@@ -1542,8 +1549,8 @@ function treinosView() {
     ${evo.length ? `<h2 class="section-title">${icon.trend(18)} Evolução das cargas</h2>
     <ul class="evo">${evo.map((e) => {
       const ex = exercises[e.id];
-      const diff = e.to - e.from;
-      return `<li><span>${esc(ex.name)}</span><span class="evo__val">${fmtLoad(e.from, ex)} → <b>${fmtLoad(e.to, ex)}</b>${diff > 0 ? `<em>+${fmtNum(diff)}</em>` : ''}</span></li>`;
+      const diff = gain(e.from, e.to, ex);
+      return `<li><span>${esc(ex.name)}</span><span class="evo__val">${fmtLoad(e.from, ex)} → <b>${fmtLoad(e.to, ex)}</b>${diff > 0 ? `<em>${ex.assisted ? '−' : '+'}${fmtNum(diff)}</em>` : ''}</span></li>`;
     }).join('')}</ul>` : ''}
 
     <div class="spacer"></div>
@@ -2657,7 +2664,7 @@ function collectResults(s) {
     const done = sets.filter((x) => x.done);
     if (!done.length) return;
     const load = nextLoad(item, sets);
-    s.results.push({ exerciseId: item.id, sets: done.map(({ load: l, reps }) => ({ load: l, reps })), added: item.added, def: exercises[item.id].custom ? exercises[item.id] : undefined, nextLoad: s.deload ? (profile.loads[item.id] ?? sets[0].load) : load, up: !s.deload && load > sets[0].load, down: !s.deload && load < sets[0].load, missed: !item.partial && failedMin(item, sets) });
+    s.results.push({ exerciseId: item.id, sets: done.map(({ load: l, reps }) => ({ load: l, reps })), added: item.added, def: exercises[item.id].custom ? exercises[item.id] : undefined, nextLoad: s.deload ? (profile.loads[item.id] ?? sets[0].load) : load, up: !s.deload && gain(sets[0].load, load, exercises[item.id]) > 0, down: !s.deload && gain(sets[0].load, load, exercises[item.id]) < 0, missed: !item.partial && failedMin(item, sets) });
   });
 }
 // Previstos que ficaram sem nenhuma série (os adicionados não contam).

@@ -81,7 +81,7 @@ export const exercises = {
   'remada-maquina': ex('Remada na máquina', 'Costas', 30, 5,
     'Peito apoiado. Puxe levando os cotovelos para trás e junte as escápulas.'),
   'barra-fixa-graviton': ex('Barra fixa no graviton', 'Costas', 30, 5,
-    'No graviton, quanto mais peso, mais ajuda. Puxe até o queixo passar da barra.'),
+    'No graviton, quanto mais peso, mais ajuda. Puxe até o queixo passar da barra.', { assisted: true }),
   'pulldown': ex('Pulldown na polia', 'Costas', 20, 2.5,
     'Braços quase estendidos. Leve a barra até a coxa usando as costas, não os braços.'),
 

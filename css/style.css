@@ -947,7 +947,7 @@ button.set__tap:active .set__check { transform: scale(.88); }
 .rest-overlay__next { margin: 0; font-size: 17px; font-weight: 800; text-align: center; opacity: .95; }
 .rest-overlay .rest-panel__ctrl { width: 100%; justify-content: center; gap: 14px; margin-top: 0; }
 .rest-overlay .round-btn { background: rgba(255, 255, 255, .15); color: #fff; border-color: #fff; }
-.rest-overlay__go { flex: 1; width: auto; max-width: 200px; background: #fff; color: var(--blue-text); border-color: #d6e4f2; }
+.btn.rest-overlay__go { flex: 1; width: auto; max-width: 200px; background: #fff; color: var(--blue-text); border-color: #d6e4f2; }
 @media (prefers-reduced-motion: reduce) { .rest-overlay { animation: none; } }
 
 /* Anel de progresso no círculo do treino em andamento */

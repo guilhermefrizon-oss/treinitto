@@ -1317,3 +1317,28 @@ html:has(.screen--week) { scroll-snap-type: y proximity; }
 .fix__set > span { width: 16px; color: var(--muted); }
 .fix__set input { width: 76px; min-height: 44px; text-align: center; border-radius: 12px; border: 2px solid var(--line); background: var(--card); color: var(--ink); font: inherit; font-size: 16px; font-weight: 800; }
 .fix__set small { width: 30px; color: var(--muted); }
+
+/* Retorno ao toque em tudo que é tocável (quem já "afunda" mantém o próprio efeito também) */
+:where(a, button, summary, label.create__check) { -webkit-tap-highlight-color: transparent; }
+button:active:not(:disabled), a:active, summary:active, label.create__check:active { opacity: .65; }
+
+/* Arrastar para voltar: o navegador cuida só da rolagem vertical */
+.screen:has(.topbar) { touch-action: pan-y pinch-zoom; }
+
+/* Cópia que sai de cena ao fechar janela ou descanso */
+.ghost { pointer-events: none; animation: none !important; }
+
+/* Carga da última vez */
+.last-time { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 0; padding: 10px 14px; border-radius: 14px; background: var(--card); border: 2px solid var(--line); font-weight: 800; }
+.last-time span { color: var(--muted); font-size: 14px; }
+.last-time b { margin-left: auto; font-size: 18px; }
+
+/* Resumo na tela final */
+.done__summary { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 18px; margin: 0; font-weight: 800; }
+.done__summary span { display: inline-flex; align-items: center; gap: 5px; }
+
+/* Ações raras do treino */
+.more { display: flex; flex-direction: column; }
+.more summary { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; list-style: none; cursor: pointer; color: var(--muted); font-weight: 800; font-size: 14px; }
+.more summary::-webkit-details-marker { display: none; }
+.more[open] summary svg { transform: rotate(180deg); }

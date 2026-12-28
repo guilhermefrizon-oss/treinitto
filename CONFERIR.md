@@ -32,6 +32,8 @@ O script não vê tudo. Tire prints (Playwright, `full_page=True`, 390 px) e **o
 - [ ] O descanso só começa ao tocar em "Descansar".
 - [ ] Arrastar → pula, ← troca; "Não tem na minha academia" troca e lembra nas próximas vezes.
 - [ ] Barrinhas de progresso: verde = feito (inclui ✓), meio verde = algumas séries, anel amarelo = atual, tracejado = pulado; tocar vai ao exercício.
+- [ ] Arrastar para a direita volta (exercício → lista → trilha; na lista, a partir da borda). Janelas e descanso saem animados.
+- [ ] Recordes e evolução só aparecem a partir do 2º treino do exercício.
 - [ ] Trocar no meio do exercício: séries feitas ficam no antigo, o novo entra com as que faltam. Busca e "Criar exercício" funcionam.
 - [ ] Exercício adicionado pode ser removido; do plano pode ser pulado.
 - [ ] Treinos → "Corrigir" muda carga/repetições, e a carga do próximo treino acompanha.

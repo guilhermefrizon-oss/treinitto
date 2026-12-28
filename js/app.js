@@ -456,8 +456,6 @@ const views = {
     <section class="screen">
       <div class="topbar">
         <a class="icon-btn" href="#/boas-vindas" aria-label="Voltar">${icon.back(24)}</a>
-        <div class="progress" role="progressbar" aria-label="Progresso do cadastro" aria-valuemin="0" aria-valuemax="4" aria-valuenow="2"><div class="progress__bar" style="width:50%"></div></div>
-        <span class="muted" style="font-weight:800;font-size:14px">2/4</span>
       </div>
       <div class="mascot-row">
         ${mascot(120)}
@@ -686,7 +684,7 @@ const views = {
         <div class="ex-head__text">
           <h1 class="display">${esc(ex.name)}</h1>
           <small>${item.sets} × ${fmtTarget(item, ex)}${item.rest ? ` · descanso ${item.rest} s` : ''}</small>
-          ${last ? `<small>Última vez: ${esc(last)}</small>` : `<span class="tag tag--new">${icon.flame2(14)}Novo</span>`}
+          ${last ? '' : `<span class="tag tag--new">${icon.flame2(14)}Novo</span>`}
         </div>
       </div>
       ${showMedia ? mediaBox(ex, video) : ''}
@@ -695,6 +693,7 @@ const views = {
         ${showTip ? `${item.note ? `<p class="ex-note">${esc(item.note)}</p>` : ''}<div class="mascot-row tip-row">${mascot(72)}<p class="bubble tip">${esc(ex.tip)}</p></div>` : ''}
         ${warmupBlock()}
       </div>
+      ${last ? `<p class="last-time">${icon.history(20)}<span>Última vez</span><b>${esc(last)}</b></p>` : ''}
       <div class="sets">
         ${newLoad ? '<p class="sets__hint">Ajuste a carga na série 1.</p>' : ''}
         <div class="sets__head"><span aria-label="Série">#</span><span>${loadHead}</span><span>${ex.unit === 's' ? 'segundos' : ex.unit === 'min' ? 'minutos' : 'reps'}</span><span></span></div>
@@ -721,6 +720,7 @@ const views = {
       ${lastResult.weekDone ? `<p class="done__cheer">Semana ${lastResult.weekDone} completa</p>` : ''}
       ${starsHtml(lastResult.stars ?? 3, 40, 'stars--big')}
       <p class="muted" style="font-weight:700">${esc(lastResult.title)} concluído${lastResult.skipped ? ` · ${lastResult.skipped} ${lastResult.skipped > 1 ? 'exercícios ficaram de fora' : 'exercício ficou de fora'}` : ''}</p>
+      <p class="done__summary">${lastResult.minutes ? `<span>${icon.timer(18)}${lastResult.minutes} min</span>` : ''}<span>${icon.layers(18)}${lastResult.sets} ${lastResult.sets === 1 ? 'série' : 'séries'}</span>${lastResult.volume ? `<span>${icon.weight(18)}${fmtNum(lastResult.volume)} kg</span>` : ''}</p>
       <div class="done__cards">
         <div class="done__card"><strong style="color:var(--gold-text)">+${lastResult.xp}</strong><span>XP</span></div>
         <div class="done__card"><strong style="color:#B4530F">+${lastResult.coins ?? 0}</strong><span>MOEDAS</span></div>
@@ -831,7 +831,7 @@ function detailSheet(i) {
   const video = ex.youtubeId
     ? ytBox(ex)
     : `<a class="video" href="https://www.youtube.com/results?search_query=${encodeURIComponent(ex.name + ' execução')}" target="_blank" rel="noopener" aria-label="Ver execução de ${esc(ex.name)} no YouTube"><span class="video__play">${icon.play()}</span><span class="video__label">Ver execução no YouTube</span></a>`;
-  const load = ex.increment ? `<span class="tag">${icon.weight(14)}${isNewLoad(item.id) ? '?' : fmtLoad(session.allSets[i][0].load, ex)}</span>` : '';
+  const load = ex.increment && !isNewLoad(item.id) ? `<span class="tag">${icon.weight(14)}${fmtLoad(session.allSets[i][0].load, ex)}</span>` : '';
   const go = state === 'done' ? '' : state === 'skipped'
     ? `<button type="button" class="btn btn--primary" data-action="go-exercise" data-i="${i}">${icon.playLine(22)} Voltar e fazer</button>`
     : `<button type="button" class="btn btn--primary" data-action="go-exercise" data-i="${i}">${icon.playLine(22)} ${session.started ? 'Fazer agora' : 'Começar por este'}</button>`;
@@ -1197,9 +1197,11 @@ function workoutList() {
   } else {
     const canGoOn = (s.status[s.exIndex] === 'pending' && !allSetsDone(s.exIndex)) || nextPending(s.exIndex) !== -1;
     footer = `${canGoOn ? `<button type="button" class="btn btn--primary" data-action="back-to-workout">${icon.playLine(22)} Continuar</button>` : ''}
-      ${pending ? `<button type="button" class="btn btn--ghost" data-action="mark-all-done">${icon.check(20)} Já fiz o treino todo</button>` : ''}
       ${anySetDone() ? `<button type="button" class="btn ${canGoOn ? 'btn--ghost' : 'btn--primary'}" data-action="finish-now">${icon.flag(20)} ${canGoOn ? 'Finalizar agora' : 'Finalizar treino'}</button>` : ''}
-      <button type="button" class="btn btn--ghost btn--danger" data-action="quit">${icon.close(18)} Descartar</button>`;
+      <details class="more"><summary>Mais opções ${icon.down(16)}</summary>
+        ${pending ? `<button type="button" class="btn btn--ghost" data-action="mark-all-done">${icon.check(20)} Já fiz o treino todo</button>` : ''}
+        <button type="button" class="btn btn--ghost btn--danger" data-action="quit">${icon.close(18)} Descartar treino</button>
+      </details>`;
   }
 
   return `
@@ -1237,7 +1239,8 @@ function helpSheet() {
       <li><b>Trilha:</b> toque no treino e escolha o nível. Pode fazer fora de ordem.</li>
       <li><b>✓ na lista:</b> já fez o exercício? Toque no ✓, sem precisar começar. Toque na linha para ver o exercício.</li>
       <li><b>Trocar ou pular:</b> no próprio exercício, a qualquer momento.</li>
-      <li><b>Arrastar para a direita:</b> pula o exercício. <b>Para a esquerda:</b> troca por um parecido.</li>
+      <li><b>Voltar:</b> arraste a tela para a direita (na lista de exercícios, a partir da borda).</li>
+      <li><b>Arrastar a linha para a direita:</b> pula o exercício. <b>Para a esquerda:</b> troca por um parecido.</li>
       <li><b>Descansar:</b> toque no botão de descanso, ou ligue o descanso automático em Ajustes.</li>
       <li><b>Fechar a semana:</b> não vai fazer todos os treinos? Feche a semana e a próxima abre.</li>
       <li><b>Não tem na academia?</b> Na troca, toque em "Não tem na minha academia" e escolha o substituto.</li>
@@ -1393,7 +1396,7 @@ function lineChart(pts, label) {
 }
 function recordsBlock(list) {
   const series = loadSeries(list);
-  const ids = Object.keys(series).sort((a, b) => (exercises[a].name).localeCompare(exercises[b].name, 'pt-BR'));
+  const ids = Object.keys(series).filter((id) => series[id].length > 1).sort((a, b) => (exercises[a].name).localeCompare(exercises[b].name, 'pt-BR'));
   if (!ids.length) return '';
   return `<h2 class="section-title">${icon.medal(20)} Recordes</h2>
   <ul class="hist-list">${ids.map((id) => {
@@ -1402,6 +1405,10 @@ function recordsBlock(list) {
     return `<li><details class="hist"><summary><span class="hist__text"><span class="hist__title">${esc(ex.name)}</span><span class="tags" style="margin-top:4px"><span class="tag">${icon.medal(14)}${fmtLoad(best.load, ex)}</span><span class="tag">${fmtDate(best.date)}</span></span></span><span class="hist__chev" aria-hidden="true">${icon.back(18)}</span></summary><div style="padding:8px 4px">${lineChart(pts, ex.name)}</div></details></li>`;
   }).join('')}</ul>`;
 }
+// Quilos levantados (peso × repetições). Tempo e aparelho assistido não entram.
+const liftedKg = (results) => Math.round(results.reduce((t, r) => { const ex = exercises[r.exerciseId]; return t + (r.sets || []).reduce((a, x) => a + x.load * (ex?.unit || ex?.assisted ? 0 : x.reps) * (ex?.perSide ? 2 : 1), 0); }, 0));
+const setCount = (results) => results.reduce((t, r) => t + r.sets.length, 0);
+
 // Volume e minutos desta semana, comparados com a anterior.
 function weekTotals(list) {
   const ws = weekStart();
@@ -1489,7 +1496,7 @@ function treinosView() {
     if (first[r.exerciseId] === undefined && r.sets?.length) first[r.exerciseId] = r.sets[0].load;
   }));
   const evo = Object.keys(first)
-    .filter((id) => exercises[id]?.increment)
+    .filter((id) => exercises[id]?.increment && list.filter((w) => w.results?.some((r) => r.exerciseId === id)).length > 1)
     .map((id) => ({ id, from: first[id], to: profile.loads[id] ?? first[id] }))
     .sort((a, b) => gain(b.from, b.to, exercises[b.id]) - gain(a.from, a.to, exercises[a.id]));
 
@@ -2082,15 +2089,40 @@ function showInTrail() {
 
 // Troca de tela: o conteúdo novo aparece subindo de leve; a barra de baixo fica parada.
 let shownScreen = null;
+let goingBack = false;
 function enterScreen() {
   // Dentro do treino o endereço não muda, mas lista e cada exercício são telas diferentes.
   const inside = parseRoute().name === 'treino' && session ? `${session.view}:${session.view === 'exercise' ? session.exIndex : ''}` : '';
   const screen = location.hash + inside;
   if (screen === shownScreen) return;   // redesenho da mesma tela não anima
   shownScreen = screen;
+  const from = goingBack ? '-32px 0' : '0 10px';
+  goingBack = false;
   if (reducedMotion()) return;
   for (const el of $app.querySelectorAll('.screen > :not(.bottom-nav, .resume-bar, .rest-overlay, .sheet, .sheet-backdrop)')) {
-    el.animate?.([{ opacity: 0, translate: '0 10px' }, { opacity: 1, translate: '0 0' }], { duration: 180, easing: 'ease-out' });
+    el.animate?.([{ opacity: 0, translate: from }, { opacity: 1, translate: '0 0' }], { duration: 180, easing: 'ease-out' });
+  }
+}
+
+// Janela ou descanso que vai fechar: uma cópia sem ações sai de cena por cima da tela já atualizada.
+function leaveGhosts(html) {
+  if (reducedMotion()) return;
+  const parts = [['.sheet', 'class="sheet ', 'class="sheet"'], ['.sheet-backdrop', 'class="sheet-backdrop"'], ['.rest-overlay', 'class="rest-overlay"']];
+  for (const [selector, ...marks] of parts) {
+    const old = $app.querySelector(selector);
+    if (!old || marks.some((m) => html.includes(m))) continue;
+    const ghost = old.cloneNode(true);
+    ghost.querySelectorAll('iframe').forEach((el) => el.remove());
+    [ghost, ...ghost.querySelectorAll('*')].forEach((el) => { el.removeAttribute('id'); el.removeAttribute('data-action'); });
+    ghost.classList.add('ghost');
+    ghost.setAttribute('aria-hidden', 'true');
+    ghost.inert = true;
+    document.body.appendChild(ghost);
+    ghost.scrollTop = old.scrollTop;
+    const to = selector === '.sheet' ? { translate: '0 100%' } : selector === '.rest-overlay' ? { opacity: 0, translate: '0 40px' } : { opacity: 0 };
+    const anim = ghost.animate?.([{ opacity: 1, translate: '0 0' }, to], { duration: 200, easing: 'ease-in', fill: 'forwards' });
+    if (anim) anim.onfinish = () => ghost.remove();
+    setTimeout(() => ghost.remove(), 400);
   }
 }
 
@@ -2098,7 +2130,9 @@ function render() {
   const { name } = parseRoute();
   if (needsLogin() && name !== 'entrar') { go('entrar'); return; }
   const ask = name === 'trilha' && !helpOpen && !picker ? popupSheet() : '';
-  $app.innerHTML = (views[name] || views.trilha)() + (helpOpen ? helpSheet() : ask);
+  const html = (views[name] || views.trilha)() + (helpOpen ? helpSheet() : ask);
+  leaveGhosts(html);
+  $app.innerHTML = html;
   enterScreen();
   if (session) session.popSet = null;       // animação da série roda uma vez só
   persistSession();
@@ -2721,6 +2755,8 @@ async function finishMissing({ auto = false } = {}) {
     ? { ...old, extras: [...(old.extras || []), s.startedAt], results, missing, skipped: missing.length, xp: (old.xp || 0) + earned, minutes: old.minutes ? old.minutes + minutes : old.minutes }
     : { lessonId: s.lesson.id, workout: s.lesson.workout, title: lessonTitle(s.lesson), level: s.level.id, date, minutes: minutes || null, xp: earned, skipped: missing.length, missing, results };
 
+  Object.assign(lastResult, { minutes: minutes || null, sets: setCount(added), volume: liftedKg(added) });
+
   session = null;
   data.clearSession();
   if (old) await data.updateWorkout(entry); else await data.logWorkout(entry);
@@ -2792,6 +2828,7 @@ async function finishLesson({ auto = false } = {}) {
     lessonId: s.lesson.id, workout: s.lesson.workout, title: lessonTitle(s.lesson),
     level: s.level.id, date, minutes: s.staleDate ? null : minutes, xp: earned, skipped, results: s.results, missing
   };
+  Object.assign(lastResult, { minutes: entry.minutes, sets: setCount(s.results), volume: liftedKg(s.results) });
   await data.logWorkout(entry);
   history = [entry, ...prevHistory];
 
@@ -2813,12 +2850,61 @@ async function finishLesson({ auto = false } = {}) {
   setTimeout(() => confetti(lastResult.levelUp ? 90 : 50), 150);
 }
 
+// Arrastar para a direita volta, como nos apps de celular. Faz o mesmo que o botão "voltar" do topo.
+// Na lista de exercícios, arrastar a linha continua pulando: ali o voltar começa na borda esquerda.
+const EDGE = 32;
+const backButton = () => ($app.querySelector('.sheet, .rest-overlay') ? null
+  : $app.querySelector('.topbar a.icon-btn, .topbar [data-action="open-list"], .topbar [data-action="leave"]'));
+let back = null;
+const backParts = () => $app.querySelectorAll('.screen > :not(.bottom-nav, .resume-bar)');
+const moveBack = (dx) => backParts().forEach((el) => { el.style.translate = dx ? `${dx}px 0` : ''; });
+$app.addEventListener('pointerdown', (e) => {
+  back = null;
+  if (!e.isPrimary || !backButton()) return;
+  if (e.clientX > EDGE && e.target.closest('.wl__row, input, select, textarea, .media, .yt')) return;
+  back = { x: e.clientX, y: e.clientY, dx: 0, on: false, id: e.pointerId };
+});
+$app.addEventListener('pointermove', (e) => {
+  if (!back || e.pointerId !== back.id) return;
+  const dx = e.clientX - back.x, dy = e.clientY - back.y;
+  if (!back.on) {
+    if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) back = null;
+    else if (dx < -12) back = null;
+    else if (dx > 14 && dx > Math.abs(dy) * 1.5) back.on = true;
+    else return;
+    if (!back) return;
+    try { $app.setPointerCapture(e.pointerId); } catch {}
+  }
+  back.dx = Math.max(0, dx);
+  moveBack(back.dx * 0.6);
+});
+const endBack = (e) => {
+  if (!back || e.pointerId !== back.id) return;
+  const { dx, on } = back;
+  back = null;
+  if (!on) return;
+  justDragged = true;
+  setTimeout(() => { justDragged = false; }, 300);
+  const go = e.type === 'pointerup' && dx > 80 && backButton();
+  if (!go) {
+    backParts().forEach((el) => el.animate?.([{ translate: el.style.translate || '0 0' }, { translate: '0 0' }], { duration: 160, easing: 'ease-out' }));
+    moveBack(0);
+    return;
+  }
+  goingBack = true;
+  justDragged = false;
+  go.click();
+  justDragged = true;
+};
+$app.addEventListener('pointerup', endBack);
+$app.addEventListener('pointercancel', endBack);
+
 // Arrastar o exercício na lista: → pula (ou inclui de volta), ← troca.
 let drag = null;
 let justDragged = false;
 $app.addEventListener('pointerdown', (e) => {
   const row = e.target.closest('.wl__row');
-  if (!row || row.dataset.swipe === 'none' || e.target.closest('.ex-row__check')) return;
+  if (!row || row.dataset.swipe === 'none' || e.target.closest('.ex-row__check') || e.clientX <= EDGE) return;
   drag = { row, card: row.querySelector('.wl__item'), x: e.clientX, y: e.clientY, dx: 0, on: false, id: e.pointerId };
 });
 $app.addEventListener('pointermove', (e) => {
@@ -2945,6 +3031,9 @@ document.addEventListener('keydown', (e) => {
   else if (e.key === 'Escape' && session?.detailFor != null) actions['close-detail']();
   else if (e.key === 'Escape' && session?.swapFor !== null && session?.swapFor !== undefined) actions['close-swap']();
 });
+
+// iPhone só mostra o efeito de toque (:active) se existir um ouvinte de toque.
+document.addEventListener('touchstart', () => {}, { passive: true });
 
 // ---------- Início ----------
 

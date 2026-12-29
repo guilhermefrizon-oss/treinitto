@@ -1203,6 +1203,7 @@ button.set__tap:active .set__check { transform: scale(.88); }
 .coins-pill, .menu-row__badge { display: inline-flex; align-items: center; gap: 4px; }
 .shop-tab span { display: grid; place-items: center; height: 22px; }
 @media (prefers-reduced-motion: reduce) { .ex-row__check--on span { animation: none; } }
+.wl__bg--remove { background: #B42A1A; }
 
 /* ---------- Tela do exercício ---------- */
 .screen--ex { gap: 10px; }

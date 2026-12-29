@@ -1171,7 +1171,7 @@ function workoutList() {
     const status = state === 'skipped' ? 'pulado' : state === 'pending' && doneSets ? `${doneSets} de ${s.allSets[i].length} séries` : isCurrent ? 'agora' : '';
     const meta = [`${item.sets} × ${fmtTarget(item, ex)}`, loadTxt, item.swappedFrom ? 'trocado' : '', status].filter(Boolean).join(' · ');
     const canSwap = state === 'pending' && !allSetsDone(i);
-    const swipe = state === 'pending' ? (canSwap ? 'both' : 'skip') : state === 'skipped' ? 'skip' : 'none';
+    const swipe = state === 'pending' ? (canSwap ? 'both' : 'skip') : state === 'skipped' || item.added ? 'skip' : 'none';
     // Com o treino em andamento, a linha abre o exercício; antes de começar (ou já feito), abre os detalhes.
     const open = state === 'skipped' || (s.started && state !== 'done') ? 'go-exercise' : 'open-detail';
     const photo = ex.img ? `<img class="ex-row__photo" src="assets/ex/${ex.img}-0.webp" alt="" loading="lazy" width="56" height="56">` : `<span class="ex-row__photo">${muscle(wk.ico, 28)}</span>`;
@@ -1180,7 +1180,7 @@ function workoutList() {
       : state === 'pending' ? `<button type="button" class="ex-row__check" data-action="mark-ex-done" data-i="${i}" aria-label="Já fiz ${esc(ex.name)}: marcar como feito"><span>${icon.check(18)}</span></button>`
       : '<span class="ex-row__check"></span>';
     return `<li class="wl__row" data-swipe="${swipe}" data-i="${i}">
-      <span class="wl__bg wl__bg--skip" aria-hidden="true">${state === 'skipped' ? `${icon.undo(20)} Incluir` : `${icon.close(18)} Pular`}</span>
+      <span class="wl__bg wl__bg--skip ${item.added ? 'wl__bg--remove' : ''}" aria-hidden="true">${item.added ? `${icon.close(18)} Remover` : state === 'skipped' ? `${icon.undo(20)} Incluir` : `${icon.close(18)} Pular`}</span>
       <span class="wl__bg wl__bg--swap" aria-hidden="true">${icon.swap(20)} Trocar</span>
       <div class="wl__item ex-row ex-row--${state} ${isCurrent ? 'ex-row--current' : ''}">
         <button type="button" class="ex-row__main" data-action="${open}" data-i="${i}">${photo}<span class="ex-row__text"><b>${esc(ex.name)}</b><small>${meta}</small></span></button>
@@ -2986,7 +2986,7 @@ const endDrag = () => {
   card.style.transform = '';
   row.classList.remove('wl__row--right', 'wl__row--left', 'wl__row--ready');
   const i = Number(row.dataset.i);
-  if (dx > 80) actions['toggle-skip']({ dataset: { i } });
+  if (dx > 80) actions[session.items[i].added ? 'remove-ex' : 'toggle-skip']({ dataset: { i } });
   else if (dx < -80) actions['open-swap']({ dataset: { i } });
 };
 $app.addEventListener('pointerup', endDrag);

@@ -1695,7 +1695,7 @@ function shopView() {
 
 // Moldura das subtelas do Perfil (voltar + título).
 function perfilSub(route, title, body, back = '#/perfil') {
-  return `<section class="screen screen--nav">
+  return `<section class="screen screen--nav ${route === 'ajustes' ? 'screen--set' : ''}">
     <div class="topbar">
       <a class="icon-btn" href="#/perfil" aria-label="Voltar ao perfil">${icon.back(24)}</a>
       <h1 class="topbar__title">${title}</h1>
@@ -1726,55 +1726,94 @@ function conquistasBody() {
     <p class="muted" style="font-size:13px;text-align:center">${icon.coin(14)} +20 por conquista</p>`;
 }
 
+// Ajustes: cada linha mostra o valor atual; o que tem escolha abre numa única folha.
+let setSheet = null;   // 'plan' | 'goal' | 'days' | 'name' | 'weight' | 'home' | 'missing'
+const PLANS = [['auto', 'Montado pelo app', 'Divisão conforme os dias e o objetivo'], ['evo', 'Treino da academia', 'A, B, C e D como na sua ficha']];
+const HOMES = [['list', 'Lista'], ['trail', 'Trilha']];
+const planId = () => (profile.plan === 'evo' ? 'evo' : 'auto');
+const homeId = () => (profile.homeView === 'trail' ? 'trail' : 'list');
+const missingIds = () => Object.keys(profile.unavailable || {});
+const lastWeight = () => (profile.weights || []).at(-1);
+
+const setChev = () => `<span class="set-row__chev" aria-hidden="true">${icon.back(16)}</span>`;
+const setValue = (title, value) => `<span class="set-row__title">${title}</span>${value ? `<span class="set-row__value">${value}</span>` : ''}${setChev()}`;
+const openRow = (id, title, value) => `<li><button type="button" class="set-row" data-action="open-setting" data-id="${id}">${setValue(title, value)}</button></li>`;
+const switchRow = (action, title, on) => `<li><button type="button" class="set-row" role="switch" aria-checked="${on}" data-action="${action}">
+    <span class="set-row__title">${title}</span><span class="switch" aria-hidden="true"></span></button></li>`;
+const setGroup = (title, rows) => `<div class="set-block">${title ? `<h2 class="set-block__title">${title}</h2>` : ''}<ul class="set-group">${rows}</ul></div>`;
+
 function ajustesBody() {
-  const weights = profile.weights || [];
-  const lastW = weights[weights.length - 1];
-  const firstW = weights[0];
   const goal = goals.find((g) => g.id === profile.goal);
-  return `    <div class="settings">
-      ${accountCard()}
-      <label class="field"><span>Seu nome (aparece na liga)</span>
-        <input type="text" maxlength="24" value="${esc(profile.name === 'Você' ? '' : profile.name || '')}" placeholder="Você" data-change="name" autocomplete="nickname"></label>
+  const lastW = lastWeight();
+  const days = WEEKDAYS.filter((w) => trainingDays().includes(w.d)).map((w) => w.name.slice(0, 3).toLowerCase()).join(' ');
+  const missing = missingIds().length;
+  return `
+    ${setGroup('Treino', `
+      ${openRow('plan', 'Ficha', profile.plan === 'evo' ? 'Academia' : 'Do app')}
+      ${openRow('goal', 'Objetivo', goal ? esc(goal.short) : '')}
+      ${openRow('days', 'Dias de treino', days)}
+      <li><a class="set-row" href="#/perfil/semana">${setValue('Ordem dos treinos', '')}</a></li>
+      ${switchRow('toggle-autorest', 'Descanso automático', !!profile.autoRest)}
+      ${missing ? openRow('missing', 'Não tem na academia', String(missing)) : ''}`)}
+    ${setGroup('Você', `
+      ${openRow('name', 'Nome na liga', esc(profile.name || 'Você'))}
+      ${openRow('weight', 'Peso corporal', lastW ? `${fmtNum(lastW.kg)} kg` : 'Registrar')}`)}
+    <div class="set-block"><h2 class="set-block__title" id="pf-tema">Aparência</h2>
+      <div class="segmented" role="radiogroup" aria-labelledby="pf-tema">
+        ${[['auto', 'Automático'], ['light', 'Claro'], ['dark', 'Escuro']].map(([id, n]) => `<button type="button" role="radio" aria-checked="${(profile.theme || 'auto') === id}" data-action="set-theme" data-id="${id}">${n}</button>`).join('')}
+      </div>
+      <ul class="set-group">
+        ${switchRow('toggle-bigtext', 'Letras maiores', !!profile.bigText)}
+        ${openRow('home', 'Tela inicial', HOMES.find(([id]) => id === homeId())[1])}
+      </ul></div>
+    ${setGroup('Ajuda', `
+      <li><button type="button" class="set-row" data-action="open-help">${setValue('Como usar o app', '')}</button></li>
+      <li><button type="button" class="set-row" data-action="export-ics">${setValue('Lembrete no calendário', '30 min antes')}</button></li>`)}
+    ${accountCard()}
+    <p class="set-credits">Ícones de músculo: game-icons.net (CC BY 3.0) · Fotos dos exercícios: free-exercise-db (domínio público)</p>`;
+}
 
-      <div class="field"><span id="pf-dias">Dias de treino</span>
-        ${dayPicker(trainingDays(), 'pf-dias', 'profile')}
-        <small>${trainingDays().length} dias por semana · folga não quebra a sequência</small>
-        <span class="split-chip">${icon.layers(16)}<b>${SPLITS[desiredSplit()].name}</b><small>${SPLITS[desiredSplit()].desc}</small></span>
-        <a class="pill-btn" href="#/perfil/semana" style="align-self:flex-start;text-decoration:none">${icon.swap(16)} Editar ordem dos treinos</a></div>
-
-      <div class="field"><span id="pf-plano">Seu treino</span>
-        <div class="seg" role="radiogroup" aria-labelledby="pf-plano">
-          <button type="button" role="radio" aria-checked="${profile.plan !== 'evo'}" data-action="set-plan" data-id="auto">Montado pelo app</button>
-          <button type="button" role="radio" aria-checked="${profile.plan === 'evo'}" data-action="set-plan" data-id="evo">Treino da academia</button>
-        </div>
-        <small>${profile.plan === 'evo' ? 'A, B, C e D como na sua ficha da academia, com as observações.' : 'Divisão automática conforme os dias e o objetivo.'}</small></div>
-
-      <div class="field"><span id="pf-obj">Objetivo</span>
-        <div class="seg" role="radiogroup" aria-labelledby="pf-obj">
-          ${goals.map((g) => `<button type="button" role="radio" aria-checked="${profile.goal === g.id}" data-action="set-goal" data-id="${g.id}">${esc(g.short)}</button>`).join('')}
-        </div>
-        ${goal ? `<small>${esc(goal.desc)}</small>` : ''}</div>
-
-      <div class="field"><span>Peso corporal</span>
-        <div class="weight-row">
-          <input type="number" inputmode="decimal" step="0.1" min="30" max="300" placeholder="${lastW ? fmtNum(lastW.kg) : 'Ex.: 78,5'}" id="weight-input" aria-label="Peso em kg">
-          <button type="button" class="pill-btn" data-action="add-weight">${icon.plus(16)} Registrar</button>
-        </div>
-        ${lastW ? `<small>Último: <b>${fmtNum(lastW.kg)} kg</b> em ${fmtDate(lastW.date)}${firstW && weights.length > 1 ? ` · ${lastW.kg - firstW.kg > 0 ? '+' : ''}${fmtNum(Math.round((lastW.kg - firstW.kg) * 10) / 10)} kg desde ${fmtDate(firstW.date)}` : ''}</small>${weightChart(weights)}` : '<small>Registre de vez em quando para ver a evolução.</small>'}</div>
-      <div class="field"><span id="pf-tema">Aparência</span>
-        <div class="seg seg--3" role="radiogroup" aria-labelledby="pf-tema">
-          ${[['auto', 'Automático'], ['light', 'Claro'], ['dark', 'Escuro']].map(([id, n]) => `<button type="button" role="radio" aria-checked="${(profile.theme || 'auto') === id}" data-action="set-theme" data-id="${id}">${n}</button>`).join('')}
-        </div>
-        <button type="button" class="pill-btn" role="switch" aria-checked="${!!profile.bigText}" data-action="toggle-bigtext" style="align-self:flex-start">Letras maiores: ${profile.bigText ? 'ligado' : 'desligado'}</button></div>
-      <div class="field"><span>Treino</span>
-        <button type="button" class="pill-btn" role="switch" aria-checked="${!!profile.autoRest}" data-action="toggle-autorest" style="align-self:flex-start">Descanso automático: ${profile.autoRest ? 'ligado' : 'desligado'}</button></div>
-      <div class="field"><span>Ajuda e lembretes</span>
-        <div class="stack-btns"><button type="button" class="pill-btn" data-action="open-help">Como usar o app</button>
-        <button type="button" class="pill-btn" data-action="export-ics">${icon.calendar(16)} Lembrete no calendário</button></div>
-        <small>Avisa 30 min antes, nos seus dias de treino.</small></div>
-    ${Object.keys(profile.unavailable || {}).length ? `<div class="field"><span>Não tem na minha academia</span><ul class="plain-list">${Object.keys(profile.unavailable).map((id) => `<li class="row-between"><span>${esc(exercises[id]?.name || id)}</span><button type="button" class="pill-btn" data-action="unmark-unavailable" data-id="${id}">Voltar</button></li>`).join('')}</ul><small>Esses exercícios são trocados pela alternativa em todo treino.</small></div>` : ''}
-      <small class="muted" style="text-align:center">Ícones de músculo: game-icons.net (CC BY 3.0) · Fotos dos exercícios: free-exercise-db (domínio público)</small>
-    </div>`;
+function settingSheet() {
+  if (!setSheet) return '';
+  const choices = (action, current, list) => `<ul class="set-group" role="radiogroup">${list.map(([id, title, desc]) => `<li>
+      <button type="button" class="set-row" role="radio" aria-checked="${current === id}" data-action="${action}" data-id="${id}">
+        <span class="set-row__title">${esc(title)}${desc ? `<small>${esc(desc)}</small>` : ''}</span>
+        <span class="set-row__check" aria-hidden="true">${current === id ? icon.check(24) : ''}</span></button></li>`).join('')}</ul>`;
+  let title, body;
+  if (setSheet === 'plan') { title = 'Ficha'; body = choices('set-plan', planId(), PLANS); }
+  else if (setSheet === 'goal') { title = 'Objetivo'; body = choices('set-goal', profile.goal, goals.map((g) => [g.id, g.short, g.desc])); }
+  else if (setSheet === 'home') { title = 'Tela inicial'; body = choices('set-home', homeId(), HOMES); }
+  else if (setSheet === 'days') {
+    const split = SPLITS[desiredSplit()];
+    title = 'Dias de treino';
+    body = `<span class="sr-only" id="pf-dias">Dias de treino</span>${dayPicker(trainingDays(), 'pf-dias', 'profile')}
+      <p class="set-note">${trainingDays().length} por semana · folga não quebra a sequência</p>
+      <p class="set-note"><b>${esc(split.name)}</b><br>${esc(split.desc)}</p>`;
+  } else if (setSheet === 'name') {
+    title = 'Nome na liga';
+    body = `<input class="set-input" id="set-name" type="text" maxlength="24" value="${esc(profile.name === 'Você' ? '' : profile.name || '')}" placeholder="Você" autocomplete="nickname" aria-label="Seu nome">
+      <button type="button" class="btn btn--primary" data-action="close-setting">Salvar</button>`;
+  } else if (setSheet === 'weight') {
+    const weights = profile.weights || [];
+    const lastW = lastWeight();
+    const firstW = weights[0];
+    const diff = lastW && weights.length > 1 ? Math.round((lastW.kg - firstW.kg) * 10) / 10 : null;
+    title = 'Peso corporal';
+    body = `<input class="set-input" type="number" inputmode="decimal" step="0.1" min="30" max="300" id="weight-input" placeholder="${lastW ? fmtNum(lastW.kg) : 'Ex.: 78,5'}" aria-label="Peso em kg">
+      <button type="button" class="btn btn--primary" data-action="add-weight">Registrar</button>
+      ${lastW ? `<p class="set-note">Último: <b>${fmtNum(lastW.kg)} kg</b> em ${fmtDate(lastW.date)}${diff === null ? '' : ` · ${diff > 0 ? '+' : ''}${fmtNum(diff)} kg desde ${fmtDate(firstW.date)}`}</p>${weightChart(weights)}` : ''}`;
+  } else {
+    title = 'Não tem na academia';
+    body = missingIds().length ? `<ul class="set-group">${missingIds().map((id) => `<li><button type="button" class="set-row" data-action="unmark-unavailable" data-id="${id}">
+        <span class="set-row__title">${esc(exercises[id]?.name || id)}</span><span class="set-row__value set-row__value--go">Voltar a usar</span></button></li>`).join('')}</ul>
+      <p class="set-note">São trocados pela alternativa em todo treino.</p>` : '<p class="set-note">Nenhum exercício.</p>';
+  }
+  return `<div class="sheet-backdrop" data-action="close-setting"></div>
+  <div class="sheet sheet--set" role="dialog" aria-modal="true" aria-labelledby="set-title" tabindex="-1">
+    <div class="sheet__head"><h2 class="display sheet__title" id="set-title">${title}</h2>
+      <button type="button" class="icon-btn" data-action="close-setting" aria-label="Fechar">${icon.close(24)}</button></div>
+    ${body}
+  </div>`;
 }
 
 // Editar semana: a pessoa muda a ordem dos treinos na trilha (vale da semana atual em diante).
@@ -2130,7 +2169,8 @@ function render() {
   const { name } = parseRoute();
   if (needsLogin() && name !== 'entrar') { go('entrar'); return; }
   const ask = name === 'trilha' && !helpOpen && !picker ? popupSheet() : '';
-  const html = (views[name] || views.trilha)() + (helpOpen ? helpSheet() : ask);
+  const own = name === 'perfil' && parseRoute().param === 'ajustes' ? settingSheet() : '';
+  const html = (views[name] || views.trilha)() + (helpOpen ? helpSheet() : ask || own);
   leaveGhosts(html);
   $app.innerHTML = html;
   enterScreen();
@@ -2152,6 +2192,7 @@ async function onRoute() {
   picker = null;
   fixing = null;
   fixed = null;
+  if (name !== 'perfil' || param !== 'ajustes') setSheet = null;
   if (needsLogin() && name !== 'entrar') return go('entrar');
 
   if (name === 'treino') {
@@ -2384,11 +2425,22 @@ const actions = {
 
   'set-plan': async (el) => {
     profile.plan = el.dataset.id === 'evo' ? 'evo' : null;
+    setSheet = null;
     ensureSplit();
     render();
     await data.saveProfile(profile);
   },
-  'set-goal': async (el) => { profile.goal = el.dataset.id; render(); await data.saveProfile(profile); },
+  'set-goal': async (el) => { profile.goal = el.dataset.id; setSheet = null; render(); await data.saveProfile(profile); },
+  'open-setting': (el) => { setSheet = el.dataset.id; render(); },
+  // O nome é salvo ao fechar a folha, por qualquer caminho (Salvar, X, fundo ou Esc).
+  'close-setting': () => {
+    const input = document.getElementById('set-name');
+    const name = input ? input.value.trim() || 'Você' : null;
+    setSheet = null;
+    if (name !== null && name !== profile.name) { profile.name = name; data.saveProfile(profile); }
+    render();
+  },
+  'set-home': (el) => { profile.homeView = el.dataset.id; setSheet = null; data.saveProfile(profile); render(); },
   'add-weight': async () => {
     const input = document.getElementById('weight-input');
     const kg = Number(String(input.value).replace(',', '.'));
@@ -2945,7 +2997,7 @@ $app.addEventListener('click', (e) => {
 
 $app.addEventListener('click', (e) => {
   const el = e.target.closest('[data-action]');
-  if (el && !/^(close-|do-|mark-|undo-)/.test(el.dataset.action)) lastOpener = { a: el.dataset.action, id: el.dataset.id, i: el.dataset.i };
+  if (el && !el.closest('.sheet--set') && !/^(close-|do-|mark-|undo-)/.test(el.dataset.action)) lastOpener = { a: el.dataset.action, id: el.dataset.id, i: el.dataset.i };
   if (!el || !actions[el.dataset.action]) return;
   actions[el.dataset.action](el);
 });
@@ -3004,10 +3056,6 @@ $app.addEventListener('change', async (e) => {
     }
     return;
   }
-  if (e.target.dataset.change === 'name') {
-    profile.name = e.target.value.trim() || 'Você';
-    await data.saveProfile(profile);
-  }
 });
 
 document.addEventListener('keydown', (e) => {
@@ -3024,7 +3072,11 @@ document.addEventListener('keydown', (e) => {
       }
     }
   }
-  if (e.key === 'Escape' && picker) actions['close-picker']();
+  // preventDefault: o foco volta para a linha, e o mesmo Enter a abriria de novo
+  if (e.key === 'Enter' && e.target.id === 'set-name') { e.preventDefault(); actions['close-setting'](); }
+  else if (e.key === 'Enter' && e.target.id === 'weight-input') { e.preventDefault(); actions['add-weight'](); }
+  else if (e.key === 'Escape' && setSheet) actions['close-setting']();
+  else if (e.key === 'Escape' && picker) actions['close-picker']();
   else if (e.key === 'Escape' && helpOpen) actions['close-help']();
   else if (e.key === 'Escape' && parseRoute().name === 'trilha' && currentPopup()) actions['close-popup']();
   else if (e.key === 'Escape' && session?.adding) actions['close-add']();

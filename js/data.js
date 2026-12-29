@@ -4,6 +4,7 @@
 // ==========================================================
 
 import { firebaseConfig, DEFAULT_LEAGUE_ID } from './firebase-config.js';
+import { mergeFichas } from './fichas.js';
 
 const STORAGE_KEY = 'treinitto:profile';
 const HISTORY_KEY = 'treinitto:history';
@@ -130,8 +131,11 @@ export async function syncDown() {
     const cloudP = await fb.getProfile();
     const hasLocal = Boolean(localP && (localP.goal || localP.xp));
     if (cloudP && (!hasLocal || (cloudP.xp || 0) > (localP.xp || 0) || ((cloudP.xp || 0) === (localP.xp || 0) && (cloudP.updatedAt || 0) > (localP.updatedAt || 0)))) {
+      const merged = mergeFichas(cloudP, localP);
       try { localStorage.setItem(STORAGE_KEY, JSON.stringify(cloudP)); changed = true; } catch { /* modo privado */ }
+      if (merged) await pushProfile();
     } else if (hasLocal) {
+      if (mergeFichas(localP, cloudP)) { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(localP)); changed = true; } catch { /* modo privado */ } }
       await pushProfile();
     }
 

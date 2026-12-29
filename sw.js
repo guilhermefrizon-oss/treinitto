@@ -1,10 +1,10 @@
 // Service worker simples: guarda os arquivos do app para abrir offline.
 // Ao mudar arquivos, troque a versão para forçar atualização.
-const CACHE = 'treinitto-v81';
+const CACHE = 'treinitto-v82';
 const SDK_CACHE = 'treinitto-firebase-sdk';   // SDK do Firebase guardado para o login funcionar offline
 const FILES = [
   './', 'index.html', 'manifest.json', 'css/style.css',
-  'js/app.js', 'js/muscle-icons.js', 'js/line-icons.js', 'js/content.js', 'js/data.js', 'js/game.js', 'js/firebase-config.js',
+  'js/app.js', 'js/muscle-icons.js', 'js/line-icons.js', 'js/content.js', 'js/fichas.js', 'js/data.js', 'js/game.js', 'js/firebase-config.js',
   'assets/fonts/nunito-latin-600-normal.woff2', 'assets/fonts/nunito-latin-700-normal.woff2', 'assets/fonts/nunito-latin-800-normal.woff2',
   'assets/fonts/baloo-2-latin-700-normal.woff2', 'assets/fonts/baloo-2-latin-800-normal.woff2',
   'assets/treinitto.svg', 'assets/cidades/roma.webp', 'assets/cidades/milao.webp', 'assets/cidades/rio.webp', 'assets/cidades/salvador.webp', 'assets/cidades/curitiba.webp', 'assets/cidades/porto-rico.webp', 'assets/cidades/madrid.webp', 'assets/cidades/barcelona.webp', 'assets/cidades/londres.webp', 'assets/cidades/berlim.webp', 'assets/icon.svg', 'assets/icon-app.svg',

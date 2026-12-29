@@ -554,20 +554,23 @@ export const GOAL_RX = {
 // Monta o treino do dia já personalizado: séries, faixa de repetições e descanso de cada exercício.
 export function prescribe(plan, goalId = 'massa', levelId = 'normal') {
   const rx = GOAL_RX[goalId] || GOAL_RX.massa;
-  if (plan.some((it) => it.custom)) {
-    return plan.map((it) => ({ id: it.id, sets: it.sets, ...it.custom, custom: true }));
-  }
+  // "custom" = séries e repetições já definidas (ficha da academia). "own" = escolhido pela pessoa:
+  // as séries ficam como estão e o treino não é cortado nem ganha cardio.
+  const chosen = plan.some((it) => it.custom || it.own);
   let items = plan.map((it) => {
+    if (it.custom) return { id: it.id, sets: it.sets, ...it.custom, custom: true };
+    if (it.id === 'cardio') return { id: it.id, sets: 1, repMin: 15, repMax: 15, rest: 0 };
     const e = exercises[it.id];
     const r = rx[e.kind] || rx.isolation;
-    let sets = it.sets + (r.sets || 0);
-    if (r.maxSets) sets = Math.min(sets, r.maxSets);
-    if (r.minSets) sets = Math.max(sets, r.minSets);
+    let sets = it.sets + (it.own ? 0 : r.sets || 0);
+    if (r.maxSets && !it.own) sets = Math.min(sets, r.maxSets);
+    if (r.minSets && !it.own) sets = Math.max(sets, r.minSets);
     const timed = e.unit === 's';
     // Prancha/tempo: segundos fixos (mais 15 s no emagrecimento). Demais: faixa do objetivo.
-    const [repMin, repMax] = timed ? [it.fixed, it.fixed + (goalId === 'gordura' ? 15 : 0)] : r.reps;
+    const [repMin, repMax] = timed ? [it.fixed || 30, (it.fixed || 30) + (goalId === 'gordura' ? 15 : 0)] : r.reps;
     return { id: it.id, sets, repMin, repMax, rest: r.rest };
   });
+  if (chosen) return items;
   if (rx.maxExercises) items = items.slice(0, rx.maxExercises);
   if (rx.cardio) items.push({ id: 'cardio', sets: 1, repMin: rx.cardio[levelId], repMax: rx.cardio[levelId], rest: 0 });
   return items;
@@ -625,6 +628,7 @@ export function orderedSeq(split, order) {
 }
 
 const cache = new Map();
+export const clearUnits = () => cache.clear();
 export function unitAt(n, split = 'abcd', order = null) {
   const key = `${split}:${n}:${order ? order.join(',') : ''}`;
   if (cache.has(key)) return cache.get(key);

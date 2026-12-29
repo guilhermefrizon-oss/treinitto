@@ -1380,3 +1380,18 @@ button:active:not(:disabled), a:active, summary:active, label.create__check:acti
 .set-input { width: 100%; min-height: 56px; padding: 0 16px; border-radius: 16px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font: inherit; font-size: 1rem; font-weight: 800; }
 .set-input:focus { outline: 2px solid var(--green); outline-offset: -1px; }
 .set-note { margin: 0; font-size: .875rem; line-height: 1.25rem; font-weight: 600; color: var(--muted); }
+
+/* Fichas */
+.screen--set > .set-group + .set-group, .screen--set > .set-block + .set-block, .screen--set > .set-group + .btn, .screen--set > .btn + .set-group, .screen--set > .set-group + .set-note, .screen--set > .set-note + .set-group, .screen--set > .set-block + .btn, .screen--set > .set-group + .spacer { margin-top: 24px; }
+.screen--set > .btn { flex: none; }
+.set-row--add { color: var(--green-d); }
+.set-row--add > svg { flex: none; }
+.set-row--danger .set-row__title { color: var(--red-d); }
+.set-row__value--go { color: var(--green-d); font-weight: 800; }
+.set-row .ex-row__photo { flex: none; }
+.ficha-on { text-align: center; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.chip { min-height: 44px; padding: 0 16px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font: inherit; font-size: .875rem; font-weight: 800; cursor: pointer; }
+.chip[aria-checked="true"], .chip[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+.chips + .set-note { margin-top: 8px; }
+:root[data-theme="dark"] .set-row--danger .set-row__title { color: #FF8A7A; }

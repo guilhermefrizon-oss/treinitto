@@ -6,6 +6,8 @@
 import { MUSCLE_ICONS } from './muscle-icons.js';
 import { LINE_ICONS } from './line-icons.js';
 import { unitAt, lessonById, splitAt, orderAt, orderedSeq, splitForDays, SPLITS, exercises, workouts, levels, goals, rules, alternatives, prescribe, GOAL_RX } from './content.js';
+import { registerFichas, applyEdits, isEdited, editRemove, editSwap, editAdd, editName, resetEdit, createFicha, touch, newId,
+  liveFichas, activeFicha, liveTrainings, usableTrainings, splitOfFicha, workoutKey, buildTrainings, BUILD } from './fichas.js';
 import { levelInfo, mascotSvg, avatarSvg, stagePreset, STAGES, WEEKDAYS, defaultDays, missedDays, achievements, AVATAR_CATS, AVATAR_ITEMS, DEFAULT_AVATAR, itemOf, isFree } from './game.js';
 import * as data from './data.js';
 
@@ -208,11 +210,20 @@ function resumeBar() {
 
 // Unidade n com a divisão que vale para ela (muda se a pessoa trocar os dias de treino).
 const unitN = (n) => unitAt(n, splitAt(profile, n), orderAt(profile, n, splitAt(profile, n)));
-const findLesson = (id) => lessonById(id, (n) => splitAt(profile, n), (n, sp) => orderAt(profile, n, sp));
+// "x-TREINO" = treino avulso ("Treinar hoje"): conta no histórico, mas não anda a trilha.
+function findLesson(id) {
+  if (id?.startsWith('x-')) return workouts[id.slice(2)] ? { id, workout: id.slice(2), unit: currentUnitN(), free: true } : null;
+  const found = lessonById(id, (n) => splitAt(profile, n), (n, sp) => orderAt(profile, n, sp));
+  if (found) return found;
+  // Treino tirado da ficha, mas ainda em andamento.
+  const m = /^u(\d+)-(.+)$/.exec(id || '');
+  return m && workouts[`F-${m[2]}`] ? { id, workout: `F-${m[2]}`, unit: Number(m[1]) } : null;
+}
 
 // Divisão pelos dias: 2 → corpo todo A/B · 3 → A/B/C · 4 → superior/inferior · 5–6 → ABCD.
 // Ao mudar os dias, a divisão nova começa na unidade atual; as unidades já concluídas ficam como estão.
-const desiredSplit = () => (profile.plan === 'evo' ? 'evo' : splitForDays(trainingDays().length));
+const builtInSplit = (plan) => (plan === 'evo' ? 'evo' : splitForDays(trainingDays().length));
+const desiredSplit = () => (activeFicha(profile) && usableTrainings(activeFicha(profile)).length ? splitOfFicha(profile.ficha) : builtInSplit(profile.plan));
 function ensureSplit() {
   const desired = desiredSplit();
   if (!profile.splits?.length) {
@@ -231,7 +242,8 @@ function ensureSplit() {
 const passedSet = () => new Set([...(profile.completedLessons || []), ...(profile.skippedLessons || [])]);
 const currentUnitN = () => {
   const done = passedSet();
-  let n = 1;
+  // Semanas antes da última mudança de ficha já passaram: mudar os treinos não faz a trilha voltar.
+  let n = profile.splits?.at(-1)?.from || 1;
   while (n < 100000 && unitN(n).lessons.every((l) => done.has(l.id))) n += 1;
   return n;
 };
@@ -299,14 +311,16 @@ const deloadSuggested = () => !profile.deload && currentUnitN() - (profile.lastD
 const deloadLoad = (load, ex) => ex.assisted ? Math.max(load + ex.increment, Math.round((load * 1.15) / ex.increment) * ex.increment) : ex.increment && !timed(ex) ? Math.max(ex.increment, Math.round((load * 0.85) / ex.increment) * ex.increment) : load;
 
 const workoutOf = (lesson) => workouts[lesson.workout];
-const lessonTitle = (lesson) => workoutOf(lesson).name;
+const trainingName = (key) => profile.edits?.[key]?.name || workouts[key].name;
+const lessonTitle = (lesson) => trainingName(lesson.workout);
 // Duração estimada: cada série (execução + descanso do exercício) + minutos de cardio.
 const planStats = (plan) => {
   const sets = plan.filter((i) => i.id !== 'cardio').reduce((n, i) => n + i.sets, 0);
   const secs = plan.reduce((t, i) => t + (i.id === 'cardio' ? i.repMin * 60 : i.sets * (rules.secondsPerSet + (i.rest ?? 90))), 0);
   return { exercises: plan.length, sets, minutes: Math.max(10, Math.round(secs / 60 / 5) * 5) };
 };
-const planFor = (lesson, levelId) => prescribe(workoutOf(lesson)[levelId], profile.goal || 'massa', levelId);
+const planOf = (key, levelId) => applyEdits(prescribe(workouts[key][levelId], profile.goal || 'massa', levelId), profile.edits?.[key], profile.goal || 'massa', levelId);
+const planFor = (lesson, levelId) => planOf(lesson.workout, levelId);
 
 function newSession(lessonId, levelId) {
   const lesson = findLesson(lessonId);
@@ -434,6 +448,7 @@ function progressRing() {
 }
 
 const views = {
+  fichas: () => fichasView(),
   'boas-vindas': () => `
     <section class="screen">
       <div class="welcome__logo" aria-hidden="true">treinitto</div>
@@ -501,7 +516,7 @@ const views = {
       </div>`;
 
     // ----- Semana em lista (padrão). A trilha continua disponível pelo Perfil. -----
-    const progId = session?.started ? session.lesson.id : null;
+    const progId = session?.started && !session.lesson.free ? session.lesson.id : null;
     const lessonRow = (l, n) => {
       const wk = workoutOf(l);
       const title = lessonTitle(l);
@@ -511,7 +526,7 @@ const views = {
       let plan = [], st = null;
       if (!special) { try { plan = planFor(l, levels[1].id); st = planStats(plan); } catch { /* sem plano */ } }
       const img = plan.map((it) => exercises[it.id]?.img).find(Boolean);
-      const info = st ? `${st.exercises} exercícios · ${st.minutes} min` : '';
+      const info = st ? `${exCount(st.exercises)} · ${st.minutes} min` : '';
       const thumb = img ? `<img class="wk__photo" src="assets/ex/${img}-0.webp" alt="" width="62" height="62" loading="lazy">`
         : `<span class="wk__photo">${l.type === 'chest' ? icon.chest(30) : l.type === 'trophy' ? icon.trophy(28) : muscle(wk.ico, 30)}</span>`;
       if (isCurrent) {
@@ -567,7 +582,7 @@ const views = {
         const title = lessonTitle(l);
         const isDone = done.has(l.id);
         // O treino em andamento (mesmo fora de ordem) é o que fica em destaque.
-        const progId = session?.started ? session.lesson.id : null;
+        const progId = session?.started && !session.lesson.free ? session.lesson.id : null;
         const isCurrent = !isDone && (progId ? l.id === progId : !!cur && l.id === cur.id);
         const inProg = isCurrent && !!progId;
         const openIcon = l.type === 'chest' ? icon.chest(30) : l.type === 'trophy' ? icon.trophy(28) : `${muscle(wk.ico, 36)}`;
@@ -587,7 +602,7 @@ const views = {
       <div class="unit-zone">
         <div class="unit ${unit.n > curN ? 'unit--next' : ''}">
           <div class="unit__text">
-            <span class="unit__eyebrow">${unit.eyebrow} · ${SPLITS[unit.split].name.toUpperCase()}</span>
+            <span class="unit__eyebrow">${unit.eyebrow} · ${esc(SPLITS[unit.split].name.toUpperCase())}</span>
             <h${unit.n === curN ? 1 : 2} class="unit__title">${esc(unit.title)}</h${unit.n === curN ? 1 : 2}>
             <span class="unit__prog"><i style="width:${Math.round(unit.lessons.filter((l) => done.has(l.id)).length / unit.lessons.length * 100)}%"></i></span>
             <span class="unit__foot">
@@ -960,12 +975,13 @@ const plain = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerC
 
 const categoryOf = (id) => CATEGORIES.find(([, re]) => re.test(exercises[id].group))?.[0];
 const byName = (a, b) => exercises[a].name.localeCompare(exercises[b].name, 'pt-BR');
-const searchWords = () => plain(session.addQuery || '').split(' ');
+const pickQuery = () => (fsheet ? fsheet.query || '' : session?.addQuery || '');
+const searchWords = () => plain(pickQuery()).split(' ');
 
 // Grupos de exercícios com busca. "searchOnly" só aparece quando a pessoa digita.
 function pickList(groups, action, note) {
   const words = searchWords();
-  const typing = Boolean(plain(session.addQuery || ''));
+  const typing = Boolean(plain(pickQuery()));
   let shown = 0;
   const html = groups.map(([title, ids, searchOnly]) => {
     let visible = 0;
@@ -985,12 +1001,12 @@ function pickList(groups, action, note) {
   return `<div class="add-list">${html}<p class="add-none muted"${shown ? ' hidden' : ''}>Nenhum exercício encontrado.</p>
     <button type="button" class="btn btn--ghost add-create" data-action="open-create">${icon.plus(18)} Criar exercício</button></div>`;
 }
-const searchBox = () => `<input class="add-search" data-search type="search" enterkeyhint="search" autocomplete="off" placeholder="Buscar exercício" aria-label="Buscar exercício" value="${esc(session.addQuery || '')}">`;
+const searchBox = () => `<input class="add-search" data-search type="search" enterkeyhint="search" autocomplete="off" placeholder="Buscar exercício" aria-label="Buscar exercício" value="${esc(pickQuery())}">`;
 
 // Formulário do exercício próprio: fica dentro da mesma janela.
 function createForm(group, submit) {
   return `<form class="create" data-form="custom">
-    <label class="field"><span>Nome</span><input class="add-search" name="name" required maxlength="40" autocomplete="off" value="${esc((session.addQuery || '').trim())}"></label>
+    <label class="field"><span>Nome</span><input class="add-search" name="name" required maxlength="40" autocomplete="off" value="${esc(pickQuery().trim())}"></label>
     <label class="field"><span>Grupo</span><select class="add-search" name="group">${CATEGORIES.map(([name]) => {
       const value = name === 'Posterior e glúteos' ? 'Posterior de coxa' : name === 'Cardio' ? 'Condicionamento' : name;
       return `<option value="${value}"${name === group ? ' selected' : ''}>${name}</option>`;
@@ -1021,7 +1037,7 @@ function addSheet() {
 }
 // Filtra sem redesenhar a tela, para o teclado não fechar.
 function filterList(text) {
-  session.addQuery = text;
+  if (fsheet) fsheet.query = text; else session.addQuery = text;
   const words = searchWords();
   const typing = Boolean(plain(text));
   $app.querySelectorAll('.add-row').forEach((li) => { li.hidden = !words.every((w) => li.dataset.key.includes(w)); });
@@ -1037,6 +1053,7 @@ function createExercise(form) {
   profile.customExercises = { ...(profile.customExercises || {}), [id]: def };
   exercises[id] = def;
   data.saveProfile(profile);
+  if (fsheet) { fichaPick(id); return; }
   if (session.swapFor !== null) pickSwap(id); else addExercise(id);
   session.creating = false;
   render();
@@ -1048,6 +1065,7 @@ function registerCustom() {
   Object.entries(profile.customExercises || {}).forEach(([id, def]) => put(id, def));
   data.readWorkouts().forEach((w) => [...(w.results || []), ...(w.missing || [])].forEach((r) => put(r.exerciseId || r.id, r.def)));
   data.loadSession()?.items?.forEach((it) => put(it.id, it.def));
+  registerFichas(profile);
 }
 
 function addExercise(id) {
@@ -1356,6 +1374,266 @@ function levelSheet(lessonId) {
   </div>`;
 }
 
+// ---------- Fichas ----------
+// #/fichas · #/fichas/montar · #/fichas/<ficha> · #/fichas/<ficha>/<treino>   (ficha = "app", "evo" ou id próprio)
+let fsheet = null;   // uma folha por vez: { type, id?, query?, choice?, creating? }
+let buildForm = { days: 0, time: 45, level: 'iniciante', focus: 'nenhum', avoid: [] };
+
+const BUILT_IN = { app: 'Ficha do app', evo: 'Treino da academia' };
+const fichaInUse = () => (activeFicha(profile) && usableTrainings(activeFicha(profile)).length ? profile.ficha : profile.plan === 'evo' ? 'evo' : 'app');
+const fichaName = () => BUILT_IN[fichaInUse()] || activeFicha(profile).name;
+const ownFicha = (fid) => (profile.fichas?.[fid]?.deleted ? null : profile.fichas?.[fid] || null);
+// Treinos de uma ficha: [chave do treino, treino próprio ou null]
+const trainingsOf = (fid) => (BUILT_IN[fid]
+  ? [...new Set(SPLITS[builtInSplit(fid)].seq.map(([, key]) => key))].map((key) => [key, null])
+  : liveTrainings(ownFicha(fid)).map((t) => [workoutKey(t), t]));
+const exCount = (n) => `${n} exercício${n === 1 ? '' : 's'}`;
+const trainingCount = (n) => `${n} treino${n === 1 ? '' : 's'}`;
+
+const fichaRow = (inner, sub, end) => `<span class="set-row__title">${inner}${sub ? `<small>${sub}</small>` : ''}</span>${end}`;
+const addRow = (action, label) => `<li><button type="button" class="set-row set-row--add" data-action="${action}">${icon.plus(20)}<span class="set-row__title">${label}</span></button></li>`;
+const actRow = (action, label, cls = '') => `<li><button type="button" class="set-row ${cls}" data-action="${action}"><span class="set-row__title">${label}</span></button></li>`;
+const fichaScreen = (back, title, body) => `<section class="screen screen--set screen--nav">
+  <div class="topbar"><a class="icon-btn" href="${back}" aria-label="Voltar">${icon.back(24)}</a><h1 class="topbar__title">${title}</h1><span></span></div>
+  ${body}<div class="spacer"></div>${bottomNav('treinos')}</section>`;
+
+function fichasView() {
+  const { param, extra } = parseRoute();
+  if (param === 'montar') return buildView();
+  const fid = param && (BUILT_IN[param] || ownFicha(param)) ? param : null;
+  if (!fid) return fichaListView();
+  const training = extra ? trainingsOf(fid).find(([key]) => key === extra) : null;
+  return training ? trainingView(fid, ...training) : fichaDetailView(fid);
+}
+
+function fichaListView() {
+  const inUse = fichaInUse();
+  const row = (fid, name, n) => `<li><a class="set-row" href="#/fichas/${fid}">${fichaRow(esc(name), trainingCount(n), `${fid === inUse ? '<span class="set-row__value set-row__value--go">Em uso</span>' : ''}${setChev()}`)}</a></li>`;
+  return fichaScreen('#/treinos', 'Minhas fichas', `
+    <ul class="set-group">
+      ${Object.entries(BUILT_IN).map(([fid, name]) => row(fid, name, trainingsOf(fid).length)).join('')}
+      ${liveFichas(profile).map((f) => row(f.id, f.name, liveTrainings(f).length)).join('')}
+    </ul>
+    <ul class="set-group">
+      ${addRow('ficha-new', 'Nova ficha')}
+      <li><a class="set-row set-row--add" href="#/fichas/montar">${icon.bolt(20)}<span class="set-row__title">Montar para mim</span>${setChev()}</a></li>
+    </ul>`);
+}
+
+function fichaDetailView(fid) {
+  const own = ownFicha(fid);
+  const list = trainingsOf(fid);
+  const inUse = fichaInUse() === fid;
+  const canUse = !own || usableTrainings(own).length > 0;
+  const rows = list.map(([key]) => `<li><a class="set-row" href="#/fichas/${fid}/${key}">${fichaRow(esc(trainingName(key)), exCount(planOf(key, 'normal').length), setChev())}</a></li>`).join('');
+  return fichaScreen('#/fichas', esc(own ? own.name : BUILT_IN[fid]), `
+    ${list.length || own ? `<ul class="set-group">${rows}${own ? addRow('training-new', 'Adicionar treino') : ''}</ul>` : ''}
+    ${inUse ? '<p class="set-note ficha-on">Ficha em uso</p>' : `<button type="button" class="btn btn--primary" data-action="ficha-use"${canUse ? '' : ' disabled'}>Usar esta ficha</button>`}
+    ${own ? `<ul class="set-group">${actRow('ficha-rename', 'Renomear')}${actRow('ficha-delete', 'Excluir ficha', 'set-row--danger')}</ul>` : ''}`);
+}
+
+function trainingView(fid, key, own) {
+  const plan = planOf(key, 'normal');
+  const rows = plan.map((it) => {
+    const ex = exercises[it.id];
+    const photo = ex.img ? `<img class="ex-row__photo" src="assets/ex/${ex.img}-0.webp" alt="" width="56" height="56">` : `<span class="ex-row__photo">${icon.dumbbell(24)}</span>`;
+    return `<li><button type="button" class="set-row" data-action="ficha-ex" data-id="${it.id}">${photo}${fichaRow(esc(ex.name), `${it.sets} × ${fmtTarget(it, ex)}`, setChev())}</button></li>`;
+  }).join('');
+  const edited = !own && isEdited(profile.edits?.[key]);
+  return fichaScreen(`#/fichas/${fid}`, esc(trainingName(key)), `
+    <ul class="set-group">${rows}${addRow('ficha-add', 'Adicionar exercício')}</ul>
+    ${plan.length ? '<button type="button" class="btn btn--primary" data-action="training-today">Treinar hoje</button>' : ''}
+    <ul class="set-group">${actRow('training-rename', 'Renomear')}
+      ${edited ? actRow('training-reset', 'Voltar ao original') : ''}
+      ${own ? actRow('training-delete', 'Excluir treino', 'set-row--danger') : ''}</ul>`);
+}
+
+function buildView() {
+  buildForm.days ||= Math.min(5, Math.max(2, trainingDays().length));
+  const seg = (field, label) => `<div class="set-block"><h2 class="set-block__title" id="b-${field}">${label}</h2>
+    <div class="chips" role="radiogroup" aria-labelledby="b-${field}">${BUILD[field].map(([v, n]) => `<button type="button" class="chip" role="radio" aria-checked="${buildForm[field] === v}" data-action="build-set" data-i="${field}" data-id="${v}">${n}</button>`).join('')}</div></div>`;
+  return fichaScreen('#/fichas', 'Montar para mim', `
+    ${seg('days', 'Treinos por semana')}
+    ${seg('time', 'Tempo por treino')}
+    ${seg('level', 'Experiência')}
+    ${seg('focus', 'Foco')}
+    <div class="set-block"><h2 class="set-block__title" id="b-avoid">Poupar</h2>
+      <div class="chips" role="group" aria-labelledby="b-avoid">${BUILD.avoid.map(([v, n]) => `<button type="button" class="chip" aria-pressed="${buildForm.avoid.includes(v)}" data-action="build-avoid" data-id="${v}">${n}</button>`).join('')}</div>
+      ${buildForm.avoid.length ? '<p class="set-note">Se há dor ou lesão, confirme os exercícios com um profissional.</p>' : ''}</div>
+    <button type="button" class="btn btn--primary" data-action="build-go">Montar ficha</button>`);
+}
+
+function fichaSheet() {
+  if (!fsheet) return '';
+  const { param: fid, extra: key } = parseRoute();
+  const nameForm = (title, value, button, more = '') => sheetShell(title, `
+    <input class="set-input" id="ficha-name" type="text" maxlength="30" value="${esc(value)}" aria-label="Nome" autocomplete="off">
+    ${more}<button type="button" class="btn btn--primary" data-action="ficha-save-name">${button}</button>`);
+  if (fsheet.type === 'new') {
+    const options = [['', 'Em branco'], ...[...Object.entries(BUILT_IN), ...liveFichas(profile).map((f) => [f.id, f.name])].map(([id, n]) => [id, `Cópia de ${n}`])];
+    return nameForm('Nova ficha', fsheet.name ?? 'Meu treino', 'Criar ficha', `<h3 class="set-block__title">Começar com</h3>
+      <ul class="set-group" role="radiogroup">${options.map(([id, n]) => `<li><button type="button" class="set-row" role="radio" aria-checked="${(fsheet.choice || '') === id}" data-action="ficha-copy" data-id="${id}">
+        <span class="set-row__title">${esc(n)}</span><span class="set-row__check" aria-hidden="true">${(fsheet.choice || '') === id ? icon.check(24) : ''}</span></button></li>`).join('')}</ul>`);
+  }
+  if (fsheet.type === 'rename-ficha') return nameForm('Nome da ficha', ownFicha(fid).name, 'Salvar');
+  if (fsheet.type === 'new-training') return nameForm('Novo treino', `Treino ${String.fromCharCode(65 + liveTrainings(ownFicha(fid)).length)}`, 'Criar treino');
+  if (fsheet.type === 'rename-training') return nameForm('Nome do treino', trainingName(key), 'Salvar');
+  if (fsheet.type === 'ex') {
+    const ex = exercises[fsheet.id];
+    const only = planOf(key, 'normal').length <= 1;
+    return sheetShell(esc(ex.name), `<ul class="set-group">${actRow('ficha-swap', 'Trocar exercício')}${only ? '' : actRow('ficha-remove', 'Tirar da ficha', 'set-row--danger')}</ul>`);
+  }
+  // Escolher exercício (adicionar ou trocar)
+  const swapping = fsheet.type === 'swap';
+  const title = swapping ? 'Trocar exercício' : 'Adicionar exercício';
+  if (fsheet.creating) return sheetFrame('close-ficha-sheet', 'ficha-title', 'Criar exercício', '', createForm(swapping ? categoryOf(fsheet.id) : 'Peito', swapping ? 'Criar e trocar' : 'Criar e adicionar'));
+  const inList = new Set(planOf(key, 'normal').map((it) => it.id));
+  const similar = swapping ? (alternatives[fsheet.id] || []).filter((id) => exercises[id] && !inList.has(id)) : [];
+  const groups = [...(similar.length ? [['Parecidos', similar]] : []),
+    ...CATEGORIES.map(([name]) => [name, Object.keys(exercises).filter((id) => categoryOf(id) === name && !similar.includes(id)).sort(byName)])];
+  return sheetFrame('close-ficha-sheet', 'ficha-title', title, swapping ? esc(exercises[fsheet.id].name) : '',
+    searchBox() + pickList(groups, 'ficha-pick', (id) => ({ disabled: inList.has(id), meta: inList.has(id) ? 'já está no treino' : '' })));
+}
+const sheetShell = (title, body) => `
+  <div class="sheet-backdrop" data-action="close-ficha-sheet"></div>
+  <div class="sheet sheet--set" role="dialog" aria-modal="true" aria-labelledby="ficha-title" tabindex="-1">
+    <div class="sheet__head"><h2 class="display sheet__title" id="ficha-title">${title}</h2>
+      <button type="button" class="icon-btn" data-action="close-ficha-sheet" aria-label="Fechar">${icon.close(24)}</button></div>
+    ${body}</div>`;
+
+// Semana atual fica presa antes de mudar os treinos da ficha em uso, para a trilha não voltar atrás.
+function pinWeek() {
+  const cur = currentUnitN();
+  const last = profile.splits?.at(-1);
+  if (last && last.from < cur) profile.splits.push({ from: cur, split: last.split });
+}
+// Muda a ficha, atualiza o catálogo e a trilha, salva e redesenha.
+function changeFicha(fn) {
+  pinWeek();
+  fn();
+  registerFichas(profile);
+  ensureSplit();
+  fsheet = null;
+  data.saveProfile(profile);
+  render();
+}
+// A ficha em uso não pode ficar sem nenhum treino com exercício.
+const lastUsable = (fid, key) => fichaInUse() === fid && !BUILT_IN[fid]
+  && usableTrainings(ownFicha(fid)).every((t) => workoutKey(t) === key);
+
+// Itens de um treino de outra ficha, para copiar (mantém séries e, na ficha da academia, repetições e descanso).
+const copyItems = (key) => planOf(key, 'normal').map((it) => ({
+  id: it.id, sets: it.sets,
+  ...(it.custom ? { custom: { repMin: it.repMin, repMax: it.repMax, rest: it.rest, ...(it.perSet ? { perSet: it.perSet } : {}), ...(it.note ? { note: it.note } : {}) } } : {})
+}));
+
+function fichaPick(id) {
+  const { param: fid, extra: key } = parseRoute();
+  const swapping = fsheet.type === 'swap';
+  const from = fsheet.id;
+  changeFicha(() => {
+    if (BUILT_IN[fid]) { if (swapping) editSwap(profile, key, from, id); else editAdd(profile, key, id); return; }
+    const ficha = ownFicha(fid);
+    const t = ficha.trainings.find((x) => workoutKey(x) === key);
+    if (swapping) t.items = t.items.map((it) => (it.id === from ? { id, sets: it.sets, ...(it.custom && exercises[id].unit === exercises[from].unit ? { custom: { ...it.custom, note: undefined } } : {}) } : it));
+    else t.items.push({ id, sets: id === 'cardio' ? 1 : 3 });
+    // Exercício próprio viaja junto com o perfil.
+    touch(ficha);
+  });
+}
+
+const fichaActions = {
+  'close-ficha-sheet': () => { fsheet = null; render(); },
+  'ficha-new': () => { fsheet = { type: 'new' }; render(); },
+  'ficha-copy': (el) => { fsheet.name = document.getElementById('ficha-name').value; fsheet.choice = el.dataset.id; render(); },
+  'ficha-rename': () => { fsheet = { type: 'rename-ficha' }; render(); },
+  'training-new': () => { fsheet = { type: 'new-training' }; render(); },
+  'training-rename': () => { fsheet = { type: 'rename-training' }; render(); },
+  'ficha-save-name': () => {
+    const name = document.getElementById('ficha-name')?.value.trim();
+    if (!name || !fsheet) return;
+    const { param: fid, extra: key } = parseRoute();
+    const { type, choice } = fsheet;
+    if (type === 'new') {
+      const source = choice ? trainingsOf(choice).map(([k]) => ({ name: trainingName(k), items: copyItems(k) })) : [];
+      const ficha = createFicha(profile, name, source);
+      registerFichas(profile);
+      data.saveProfile(profile);
+      fsheet = null;
+      return go(`fichas/${ficha.id}`);
+    }
+    if (type === 'new-training') {
+      const t = { key: `k${newId()}`, name, items: [] };
+      changeFicha(() => { const f = ownFicha(fid); f.trainings.push(t); touch(f); });
+      return go(`fichas/${fid}/${workoutKey(t)}`);
+    }
+    changeFicha(() => {
+      if (type === 'rename-ficha') { const f = ownFicha(fid); f.name = name; touch(f); }
+      else if (BUILT_IN[fid]) editName(profile, key, name);
+      else { const f = ownFicha(fid); f.trainings.find((t) => workoutKey(t) === key).name = name; touch(f); }
+    });
+  },
+  'ficha-use': () => {
+    const { param: fid } = parseRoute();
+    if (BUILT_IN[fid]) { profile.ficha = null; profile.plan = fid === 'evo' ? 'evo' : null; } else profile.ficha = fid;
+    registerFichas(profile);
+    ensureSplit();
+    data.saveProfile(profile);
+    render();
+  },
+  'ficha-delete': () => {
+    const { param: fid } = parseRoute();
+    const f = ownFicha(fid);
+    if (!confirm(`Excluir a ficha "${f.name}"? O histórico dos treinos continua guardado.`)) return;
+    changeFicha(() => { f.deleted = true; touch(f); if (profile.ficha === fid) profile.ficha = null; });
+    go('fichas');
+  },
+  'ficha-ex': (el) => { fsheet = { type: 'ex', id: el.dataset.id }; render(); },
+  'ficha-swap': () => { fsheet = { type: 'swap', id: fsheet.id }; render(); },
+  'ficha-add': () => { fsheet = { type: 'add' }; render(); },
+  'ficha-pick': (el) => fichaPick(el.dataset.id),
+  'ficha-remove': () => {
+    const { param: fid, extra: key } = parseRoute();
+    const id = fsheet.id;
+    changeFicha(() => {
+      if (BUILT_IN[fid]) return editRemove(profile, key, id);
+      const f = ownFicha(fid);
+      const t = f.trainings.find((x) => workoutKey(x) === key);
+      t.items = t.items.filter((it) => it.id !== id);
+      touch(f);
+    });
+  },
+  'training-reset': () => {
+    if (!confirm('Desfazer suas mudanças neste treino?')) return;
+    changeFicha(() => resetEdit(profile, parseRoute().extra));
+  },
+  'training-delete': () => {
+    const { param: fid, extra: key } = parseRoute();
+    if (lastUsable(fid, key)) return alert('A ficha em uso precisa de pelo menos um treino.');
+    if (!confirm(`Excluir "${trainingName(key)}"? O histórico continua guardado.`)) return;
+    changeFicha(() => { const f = ownFicha(fid); f.trainings.find((t) => workoutKey(t) === key).removed = true; touch(f); });
+    go(`fichas/${fid}`);
+  },
+  'training-today': () => go(`treino/x-${parseRoute().extra}/normal`),
+  'build-set': (el) => {
+    const field = el.dataset.i;
+    buildForm[field] = BUILD[field].find(([v]) => String(v) === el.dataset.id)[0];
+    render();
+  },
+  'build-avoid': (el) => {
+    const v = el.dataset.id;
+    buildForm.avoid = buildForm.avoid.includes(v) ? buildForm.avoid.filter((x) => x !== v) : [...buildForm.avoid, v];
+    render();
+  },
+  'build-go': () => {
+    const n = liveFichas(profile).filter((f) => f.name.startsWith('Montada para mim')).length;
+    const ficha = createFicha(profile, `Montada para mim${n ? ` ${n + 1}` : ''}`, buildTrainings(buildForm, profile.unavailable || {}));
+    registerFichas(profile);
+    data.saveProfile(profile);
+    go(`fichas/${ficha.id}`);
+  }
+};
+
 // Tela Treinos: próximo treino, resumo da semana, histórico e evolução das cargas.
 
 // ---------- Recordes ----------
@@ -1546,6 +1824,8 @@ function treinosView() {
       <span class="next-card__go">${icon.arrow(20)}</span>
     </a>` : ''}
 
+    <ul class="set-group"><li><a class="set-row" href="#/fichas">${setValue('Minhas fichas', esc(fichaName()))}</a></li></ul>
+
     ${recordsBlock(list)}
 
     <h2 class="section-title">${icon.history(18)} Histórico</h2>
@@ -1728,9 +2008,7 @@ function conquistasBody() {
 
 // Ajustes: cada linha mostra o valor atual; o que tem escolha abre numa única folha.
 let setSheet = null;   // 'plan' | 'goal' | 'days' | 'name' | 'weight' | 'home' | 'missing'
-const PLANS = [['auto', 'Montado pelo app', 'Divisão conforme os dias e o objetivo'], ['evo', 'Treino da academia', 'A, B, C e D como na sua ficha']];
 const HOMES = [['list', 'Lista'], ['trail', 'Trilha']];
-const planId = () => (profile.plan === 'evo' ? 'evo' : 'auto');
 const homeId = () => (profile.homeView === 'trail' ? 'trail' : 'list');
 const missingIds = () => Object.keys(profile.unavailable || {});
 const lastWeight = () => (profile.weights || []).at(-1);
@@ -1749,7 +2027,7 @@ function ajustesBody() {
   const missing = missingIds().length;
   return `
     ${setGroup('Treino', `
-      ${openRow('plan', 'Ficha', profile.plan === 'evo' ? 'Academia' : 'Do app')}
+      <li><a class="set-row" href="#/fichas">${setValue('Ficha', esc(fichaName()))}</a></li>
       ${openRow('goal', 'Objetivo', goal ? esc(goal.short) : '')}
       ${openRow('days', 'Dias de treino', days)}
       <li><a class="set-row" href="#/perfil/semana">${setValue('Ordem dos treinos', '')}</a></li>
@@ -1780,8 +2058,7 @@ function settingSheet() {
         <span class="set-row__title">${esc(title)}${desc ? `<small>${esc(desc)}</small>` : ''}</span>
         <span class="set-row__check" aria-hidden="true">${current === id ? icon.check(24) : ''}</span></button></li>`).join('')}</ul>`;
   let title, body;
-  if (setSheet === 'plan') { title = 'Ficha'; body = choices('set-plan', planId(), PLANS); }
-  else if (setSheet === 'goal') { title = 'Objetivo'; body = choices('set-goal', profile.goal, goals.map((g) => [g.id, g.short, g.desc])); }
+  if (setSheet === 'goal') { title = 'Objetivo'; body = choices('set-goal', profile.goal, goals.map((g) => [g.id, g.short, g.desc])); }
   else if (setSheet === 'home') { title = 'Tela inicial'; body = choices('set-home', homeId(), HOMES); }
   else if (setSheet === 'days') {
     const split = SPLITS[desiredSplit()];
@@ -2169,7 +2446,7 @@ function render() {
   const { name } = parseRoute();
   if (needsLogin() && name !== 'entrar') { go('entrar'); return; }
   const ask = name === 'trilha' && !helpOpen && !picker ? popupSheet() : '';
-  const own = name === 'perfil' && parseRoute().param === 'ajustes' ? settingSheet() : '';
+  const own = name === 'perfil' && parseRoute().param === 'ajustes' ? settingSheet() : name === 'fichas' ? fichaSheet() : '';
   const html = (views[name] || views.trilha)() + (helpOpen ? helpSheet() : ask || own);
   leaveGhosts(html);
   $app.innerHTML = html;
@@ -2193,6 +2470,7 @@ async function onRoute() {
   fixing = null;
   fixed = null;
   if (name !== 'perfil' || param !== 'ajustes') setSheet = null;
+  fsheet = null;
   if (needsLogin() && name !== 'entrar') return go('entrar');
 
   if (name === 'treino') {
@@ -2423,13 +2701,6 @@ const actions = {
     render();
   },
 
-  'set-plan': async (el) => {
-    profile.plan = el.dataset.id === 'evo' ? 'evo' : null;
-    setSheet = null;
-    ensureSplit();
-    render();
-    await data.saveProfile(profile);
-  },
   'set-goal': async (el) => { profile.goal = el.dataset.id; setSheet = null; render(); await data.saveProfile(profile); },
   'open-setting': (el) => { setSheet = el.dataset.id; render(); },
   // O nome é salvo ao fechar a folha, por qualquer caminho (Salvar, X, fundo ou Esc).
@@ -2575,8 +2846,8 @@ const actions = {
   'close-swap': () => { closeSwap(); render(); },
   'open-add': () => { session.adding = true; session.creating = false; session.addQuery = ''; session.detailFor = null; render(); },
   'close-add': () => { session.adding = false; session.creating = false; render(); },
-  'open-create': () => { session.creating = true; render(); },
-  'close-create': () => { session.creating = false; render(); },
+  'open-create': () => { if (fsheet) fsheet.creating = true; else session.creating = true; render(); },
+  'close-create': () => { if (fsheet) fsheet.creating = false; else session.creating = false; render(); },
   'do-add': (el) => { addExercise(el.dataset.id); render(); },
   'do-swap': (el) => { pickSwap(el.dataset.id); render(); },
   // "Não tem na minha academia": a mesma lista passa a escolher o substituto fixo.
@@ -2849,9 +3120,11 @@ async function finishLesson({ auto = false } = {}) {
   const plannedSets = s.items.reduce((t, it) => t + (counted(it) ? it.sets : 0), 0);
   const doneSets = s.allSets.reduce((t, sets, i) => t + (counted(s.items[i]) ? Math.min(s.items[i].sets, sets.filter((x) => x.done).length) : 0), 0);
   const stars = ratingFor(doneSets, plannedSets);
-  profile.lessonStars = { ...(profile.lessonStars || {}), [s.lesson.id]: Math.max(stars, (profile.lessonStars || {})[s.lesson.id] || 0) };
   const weekBefore = currentUnitN();
-  if (!profile.completedLessons.includes(s.lesson.id)) profile.completedLessons.push(s.lesson.id);
+  if (!s.lesson.free) {
+    profile.lessonStars = { ...(profile.lessonStars || {}), [s.lesson.id]: Math.max(stars, (profile.lessonStars || {})[s.lesson.id] || 0) };
+    if (!profile.completedLessons.includes(s.lesson.id)) profile.completedLessons.push(s.lesson.id);
+  }
   if (profile.skippedLessons) profile.skippedLessons = profile.skippedLessons.filter((id) => id !== s.lesson.id);
   profile.xp += earned;
   if (date >= (profile.weekStart || '')) profile.weeklyXp += earned;
@@ -2995,6 +3268,8 @@ $app.addEventListener('click', (e) => {
   if (justDragged) { e.stopPropagation(); e.preventDefault(); return; }
 }, true);
 
+Object.assign(actions, fichaActions);
+
 $app.addEventListener('click', (e) => {
   const el = e.target.closest('[data-action]');
   if (el && !el.closest('.sheet--set') && !/^(close-|do-|mark-|undo-)/.test(el.dataset.action)) lastOpener = { a: el.dataset.action, id: el.dataset.id, i: el.dataset.i };
@@ -3025,7 +3300,7 @@ $app.addEventListener('focusin', (e) => {
   setTimeout(() => el.select(), 0);
 });
 $app.addEventListener('input', (e) => {
-  if (e.target.dataset.search !== undefined && session) return filterList(e.target.value);
+  if (e.target.dataset.search !== undefined && (session || fsheet)) return filterList(e.target.value);
   const v = e.target.dataset.kg && session ? parseKg(e.target.value) : null;
   if (v !== null) setTypedLoad(v);
 });
@@ -3076,6 +3351,8 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && e.target.id === 'set-name') { e.preventDefault(); actions['close-setting'](); }
   else if (e.key === 'Enter' && e.target.id === 'weight-input') { e.preventDefault(); actions['add-weight'](); }
   else if (e.key === 'Escape' && setSheet) actions['close-setting']();
+  else if (e.key === 'Enter' && e.target.id === 'ficha-name') { e.preventDefault(); actions['ficha-save-name'](); }
+  else if (e.key === 'Escape' && fsheet) actions['close-ficha-sheet']();
   else if (e.key === 'Escape' && picker) actions['close-picker']();
   else if (e.key === 'Escape' && helpOpen) actions['close-help']();
   else if (e.key === 'Escape' && parseRoute().name === 'trilha' && currentPopup()) actions['close-popup']();

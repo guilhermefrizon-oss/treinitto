@@ -153,7 +153,6 @@ const MOVES = {
   core: ['prancha', 'abdominal-supra', 'elevacao-pernas']
 };
 const BARBELL_FIRST = ['agachamento-livre', 'supino-reto', 'remada-curvada', 'rosca-direta', 'desenvolvimento-halteres', 'supino-reto-halteres', 'stiff-halteres'];
-const HARD = ['levantamento-terra', 'agachamento-frontal', 'barra-fixa', 'mergulho', 'desenvolvimento-barra', 'agachamento-livre', 'supino-reto', 'remada-curvada', 'rdl-smith', 'afundo-bulgaro', 'triceps-testa', 'elevacao-pernas'];
 const AVOID = {
   joelho: ['leg-press', 'agachamento-livre', 'agachamento-smith', 'hack-machine', 'agachamento-sumo', 'afundo-halteres', 'afundo-bulgaro', 'step-up', 'cadeira-extensora', 'agachamento-goblet', 'agachamento-frontal', 'passada'],
   lombar: ['agachamento-livre', 'agachamento-smith', 'agachamento-sumo', 'stiff-halteres', 'rdl-smith', 'remada-curvada', 'remada-curvada-cross', 'elevacao-pernas', 'rosca-direta', 'levantamento-terra', 'agachamento-frontal', 'remada-cavalinho', 'desenvolvimento-barra', 'encolhimento-barra', 'extensao-lombar', 'giro-russo'],
@@ -188,7 +187,7 @@ export function buildTrainings({ days, time, level, focus, avoid = [] }, unavail
   const blocked = new Set([...avoid.flatMap((a) => AVOID[a] || []), ...Object.keys(unavailable).filter((id) => unavailable[id])]);
   const options = (move) => {
     let list = MOVES[move].filter((id) => exercises[id] && !blocked.has(id));
-    if (level === 'iniciante') list = list.filter((id) => !HARD.includes(id));
+    if (level === 'iniciante') list = list.filter((id) => exercises[id].nivel < 3);
     if (level === 'avancado') list = [...list].sort((a, b) => BARBELL_FIRST.includes(b) - BARBELL_FIRST.includes(a));
     return list;
   };

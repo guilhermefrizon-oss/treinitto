@@ -5,7 +5,7 @@
 
 import { MUSCLE_ICONS } from './muscle-icons.js';
 import { LINE_ICONS } from './line-icons.js';
-import { unitAt, lessonById, splitAt, orderAt, orderedSeq, splitForDays, SPLITS, exercises, workouts, levels, goals, rules, alternatives, prescribe, GOAL_RX } from './content.js';
+import { unitAt, lessonById, splitAt, orderAt, orderedSeq, splitForDays, SPLITS, exercises, workouts, levels, goals, rules, alternatives, prescribe, GOAL_RX, LEVEL_NAMES } from './content.js';
 import { registerFichas, applyEdits, isEdited, editRemove, editSwap, editAdd, editName, resetEdit, createFicha, touch, newId,
   liveFichas, activeFicha, liveTrainings, usableTrainings, splitOfFicha, workoutKey, buildTrainings, BUILD } from './fichas.js';
 import { levelInfo, mascotSvg, avatarSvg, stagePreset, STAGES, WEEKDAYS, defaultDays, missedDays, achievements, AVATAR_CATS, AVATAR_ITEMS, DEFAULT_AVATAR, itemOf, isFree } from './game.js';
@@ -857,7 +857,7 @@ function detailSheet(i) {
       <div>
         <span class="eyebrow">${icon.target(14)} ${esc(ex.group).toUpperCase()}</span>
         <h2 class="display sheet__title" id="detail-title">${esc(ex.name)}</h2>
-        <span class="tags"><span class="tag">${icon.repeat(14)}${item.sets}×${fmtTarget(item, ex)}</span>${load}<span class="tag">${icon.timer(14)}${item.rest}s</span></span>
+        <span class="tags"><span class="tag">${icon.repeat(14)}${item.sets}×${fmtTarget(item, ex)}</span>${load}<span class="tag">${icon.timer(14)}${item.rest}s</span>${levelOf(item.id) ? `<span class="tag">${levelDot(item.id)}${levelOf(item.id)}</span>` : ''}</span>
         ${item.note ? `<p class="ex-note">${esc(item.note)}</p>` : ''}
       </div>
       <button type="button" class="icon-btn" data-action="close-detail" aria-label="Fechar">${icon.close(24)}</button>
@@ -975,6 +975,11 @@ const plain = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerC
 
 const categoryOf = (id) => CATEGORIES.find(([, re]) => re.test(exercises[id].group))?.[0];
 const byName = (a, b) => exercises[a].name.localeCompare(exercises[b].name, 'pt-BR');
+const levelOf = (id) => LEVEL_NAMES[exercises[id].nivel - 1] || '';   // exercício criado pela pessoa não tem
+const levelDot = (id) => (levelOf(id) ? `<span class="dif dif--${exercises[id].nivel}" role="img" aria-label="${levelOf(id)}"></span>` : '');
+// A bolinha anda junto com a última palavra, para não cair sozinha na linha de baixo.
+const nameDot = (id) => esc(exercises[id].name).replace(/\S+$/, (last) => `<span class="nowrap">${last}${levelDot(id)}</span>`);
+const byLevel = (a, b) => (exercises[a].nivel || 4) - (exercises[b].nivel || 4) || byName(a, b);
 const pickQuery = () => (fsheet ? fsheet.query || '' : session?.addQuery || '');
 const searchWords = () => plain(pickQuery()).split(' ');
 
@@ -987,12 +992,12 @@ function pickList(groups, action, note) {
     let visible = 0;
     const rows = ids.map((id) => {
       const ex = exercises[id];
-      const key = plain(`${ex.name} ${categoryOf(id) || ''} ${ex.group}`);
+      const key = plain(`${ex.name} ${categoryOf(id) || ''} ${ex.group} ${levelOf(id)}`);
       const hidden = !words.every((w) => key.includes(w));
       if (!hidden) visible += 1;
       const { disabled, meta } = note(id);
       const photo = ex.img ? `<img class="ex-row__photo" src="assets/ex/${ex.img}-0.webp" alt="" loading="lazy" width="56" height="56">` : `<span class="ex-row__photo">${icon.dumbbell(24)}</span>`;
-      return `<li class="add-row" data-key="${esc(key)}"${hidden ? ' hidden' : ''}><button type="button" class="ex-row__main" data-action="${action}" data-id="${id}"${disabled ? ' disabled' : ''}>${photo}<span class="ex-row__text"><b>${esc(ex.name)}</b>${meta ? `<small>${esc(meta)}</small>` : ''}</span>${action === 'do-add' && !disabled ? icon.plus(20) : ''}</button></li>`;
+      return `<li class="add-row" data-key="${esc(key)}"${hidden ? ' hidden' : ''}><button type="button" class="ex-row__main" data-action="${action}" data-id="${id}"${disabled ? ' disabled' : ''}>${photo}<span class="ex-row__text"><b>${nameDot(id)}</b>${meta ? `<small>${esc(meta)}</small>` : ''}</span>${action === 'do-add' && !disabled ? icon.plus(20) : ''}</button></li>`;
     }).join('');
     const off = (searchOnly && !typing) || !visible;
     if (!off) shown += visible;
@@ -1031,7 +1036,7 @@ function sheetFrame(close, titleId, title, sub, body) {
 function addSheet() {
   if (session.creating) return sheetFrame('close-add', 'add-title', 'Criar exercício', '', createForm('Peito', 'Criar e adicionar'));
   const inList = new Set(session.items.map((it) => it.id));
-  const groups = CATEGORIES.map(([name]) => [name, Object.keys(exercises).filter((id) => categoryOf(id) === name).sort(byName)]);
+  const groups = CATEGORIES.map(([name]) => [name, Object.keys(exercises).filter((id) => categoryOf(id) === name).sort(byLevel)]);
   return sheetFrame('close-add', 'add-title', 'Adicionar exercício', '',
     searchBox() + pickList(groups, 'do-add', (id) => ({ disabled: inList.has(id), meta: inList.has(id) ? 'já está no treino' : '' })));
 }
@@ -1092,7 +1097,7 @@ function swapSheet(i) {
   const inList = new Set(session.items.map((it) => it.id));
   const free = (id) => !inList.has(id) && !profile.unavailable?.[id];
   const similar = swapOptions(i).filter(free);
-  const rest = Object.keys(exercises).filter((id) => free(id) && !similar.includes(id)).sort(byName);
+  const rest = Object.keys(exercises).filter((id) => free(id) && !similar.includes(id)).sort(byLevel);
   const groups = [['Parecidos', similar], [category ? `Outros de ${category.toLowerCase()}` : 'Outros', rest.filter((id) => categoryOf(id) === category)],
     ['Outros grupos', rest.filter((id) => categoryOf(id) !== category), true]];
   const note = (id) => {
@@ -1437,7 +1442,7 @@ function trainingView(fid, key, own) {
   const rows = plan.map((it) => {
     const ex = exercises[it.id];
     const photo = ex.img ? `<img class="ex-row__photo" src="assets/ex/${ex.img}-0.webp" alt="" width="56" height="56">` : `<span class="ex-row__photo">${icon.dumbbell(24)}</span>`;
-    return `<li><button type="button" class="set-row" data-action="ficha-ex" data-id="${it.id}">${photo}${fichaRow(esc(ex.name), `${it.sets} × ${fmtTarget(it, ex)}`, setChev())}</button></li>`;
+    return `<li><button type="button" class="set-row" data-action="ficha-ex" data-id="${it.id}">${photo}${fichaRow(nameDot(it.id), `${it.sets} × ${fmtTarget(it, ex)}`, setChev())}</button></li>`;
   }).join('');
   const edited = !own && isEdited(profile.edits?.[key]);
   return fichaScreen(`#/fichas/${fid}`, esc(trainingName(key)), `
@@ -1490,7 +1495,7 @@ function fichaSheet() {
   const inList = new Set(planOf(key, 'normal').map((it) => it.id));
   const similar = swapping ? (alternatives[fsheet.id] || []).filter((id) => exercises[id] && !inList.has(id)) : [];
   const groups = [...(similar.length ? [['Parecidos', similar]] : []),
-    ...CATEGORIES.map(([name]) => [name, Object.keys(exercises).filter((id) => categoryOf(id) === name && !similar.includes(id)).sort(byName)])];
+    ...CATEGORIES.map(([name]) => [name, Object.keys(exercises).filter((id) => categoryOf(id) === name && !similar.includes(id)).sort(byLevel)])];
   return sheetFrame('close-ficha-sheet', 'ficha-title', title, swapping ? esc(exercises[fsheet.id].name) : '',
     searchBox() + pickList(groups, 'ficha-pick', (id) => ({ disabled: inList.has(id), meta: inList.has(id) ? 'já está no treino' : '' })));
 }

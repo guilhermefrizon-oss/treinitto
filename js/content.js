@@ -264,6 +264,19 @@ for (const [id, e] of Object.entries(exercises)) {
   e.kind = id === 'cardio' ? 'cardio' : COMPOUND.includes(id) ? 'compound' : CORE.includes(id) ? 'core' : 'isolation';
 }
 
+// Dificuldade para quem está aprendendo. Fácil: o aparelho guia o movimento (ou é bem simples).
+// Difícil: pede técnica (barra livre) ou bastante força com o próprio corpo. O resto é Médio.
+export const LEVEL_NAMES = ['Fácil', 'Médio', 'Difícil'];
+const EASY = ['leg-press', 'cadeira-extensora', 'mesa-flexora', 'cadeira-flexora', 'panturrilha-pe', 'panturrilha-sentado', 'cadeira-solear',
+  'panturrilha-leg-press', 'supino-maquina', 'supino-inclinado-maquina', 'crucifixo-maquina', 'triceps-polia', 'triceps-corda', 'triceps-maquina',
+  'puxada-frente', 'puxada-triangulo', 'puxada-supinada', 'puxada-aberta', 'remada-baixa', 'remada-maquina', 'rosca-polia', 'rosca-maquina',
+  'rosca-corda', 'rosca-alternada', 'rosca-martelo', 'desenvolvimento-maquina', 'crucifixo-inverso', 'abdominal-supra', 'abdominal-maquina',
+  'cardio', 'pelvica-maquina', 'cadeira-abdutora', 'cadeira-adutora', 'ponte-gluteo', 'coice-gluteo'];
+const HARD = ['agachamento-livre', 'agachamento-frontal', 'levantamento-terra', 'supino-reto', 'supino-declinado', 'supino-inclinado-barra',
+  'remada-curvada', 'remada-cavalinho', 'desenvolvimento-barra', 'mergulho', 'barra-fixa', 'afundo-bulgaro', 'rdl-smith', 'elevacao-pernas',
+  'triceps-testa', 'prancha-remada'];
+for (const [id, e] of Object.entries(exercises)) e.nivel = EASY.includes(id) ? 1 : HARD.includes(id) ? 3 : 2;
+
 // Vídeos de execução no YouTube (ID = o que vem depois de "v="). Para trocar um vídeo, mude só o ID.
 const videos = {
   'agachamento-livre': 'rM6SDUdl9fs',

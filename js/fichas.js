@@ -131,33 +131,33 @@ const MOVES = {
   quad: ['leg-press', 'hack-machine', 'agachamento-smith', 'agachamento-livre', 'agachamento-sumo'],
   extensao: ['cadeira-extensora'],
   unilateral: ['afundo-halteres', 'step-up', 'afundo-bulgaro'],
-  posterior: ['mesa-flexora', 'cadeira-flexora', 'stiff-halteres', 'rdl-smith'],
+  posterior: ['mesa-flexora', 'cadeira-flexora', 'stiff-halteres', 'rdl-smith', 'flexora-em-pe'],
   posterior2: ['cadeira-flexora', 'mesa-flexora', 'stiff-halteres', 'rdl-smith'],
   gluteo: ['pelvica-maquina', 'elevacao-pelvica', 'gluteo-cross', 'cadeira-abdutora'],
   gluteo2: ['cadeira-abdutora', 'gluteo-cross', 'elevacao-pelvica'],
-  panturrilha: ['panturrilha-sentado', 'panturrilha-pe'],
+  panturrilha: ['panturrilha-sentado', 'panturrilha-pe', 'panturrilha-leg-press'],
   peito: ['supino-maquina', 'supino-reto-halteres', 'supino-reto', 'flexao'],
-  inclinado: ['supino-inclinado-halteres', 'supino-reto-halteres'],
-  crucifixo: ['crucifixo-maquina', 'crossover'],
-  puxada: ['puxada-frente', 'barra-fixa-graviton', 'puxada-aberta'],
+  inclinado: ['supino-inclinado-halteres', 'supino-reto-halteres', 'supino-inclinado-maquina', 'supino-inclinado-smith'],
+  crucifixo: ['crucifixo-maquina', 'crossover', 'crucifixo-halteres'],
+  puxada: ['puxada-frente', 'barra-fixa-graviton', 'puxada-aberta', 'puxada-triangulo'],
   remada: ['remada-maquina', 'remada-baixa', 'remada-unilateral', 'remada-curvada'],
   remada2: ['remada-baixa', 'remada-unilateral', 'remada-apoio', 'remada-curvada'],
   ombro: ['desenvolvimento-maquina', 'desenvolvimento-halteres', 'desenvolvimento-arnold'],
   lateral: ['elevacao-lateral', 'elevacao-lateral-polia'],
-  posteriorOmbro: ['crucifixo-inverso', 'facepull'],
-  biceps: ['rosca-polia', 'rosca-alternada', 'rosca-direta'],
+  posteriorOmbro: ['crucifixo-inverso', 'facepull', 'crucifixo-inverso-halteres'],
+  biceps: ['rosca-polia', 'rosca-alternada', 'rosca-direta', 'rosca-maquina', 'rosca-scott'],
   biceps2: ['rosca-martelo', 'rosca-alternada', 'rosca-polia'],
-  triceps: ['triceps-polia', 'triceps-corda'],
+  triceps: ['triceps-polia', 'triceps-corda', 'triceps-maquina'],
   triceps2: ['triceps-corda', 'triceps-frances', 'triceps-testa'],
   abdomen: ['abdominal-maquina', 'abdominal-supra', 'prancha', 'abdominal-declinado'],
   core: ['prancha', 'abdominal-supra', 'elevacao-pernas']
 };
 const BARBELL_FIRST = ['agachamento-livre', 'supino-reto', 'remada-curvada', 'rosca-direta', 'desenvolvimento-halteres', 'supino-reto-halteres', 'stiff-halteres'];
-const HARD = ['agachamento-livre', 'supino-reto', 'remada-curvada', 'rdl-smith', 'afundo-bulgaro', 'triceps-testa', 'elevacao-pernas'];
+const HARD = ['levantamento-terra', 'agachamento-frontal', 'barra-fixa', 'mergulho', 'desenvolvimento-barra', 'agachamento-livre', 'supino-reto', 'remada-curvada', 'rdl-smith', 'afundo-bulgaro', 'triceps-testa', 'elevacao-pernas'];
 const AVOID = {
-  joelho: ['leg-press', 'agachamento-livre', 'agachamento-smith', 'hack-machine', 'agachamento-sumo', 'afundo-halteres', 'afundo-bulgaro', 'step-up', 'cadeira-extensora'],
-  lombar: ['agachamento-livre', 'agachamento-smith', 'agachamento-sumo', 'stiff-halteres', 'rdl-smith', 'remada-curvada', 'remada-curvada-cross', 'elevacao-pernas', 'rosca-direta'],
-  ombro: ['desenvolvimento-maquina', 'desenvolvimento-halteres', 'desenvolvimento-arnold', 'supino-reto', 'supino-inclinado-halteres', 'triceps-frances', 'triceps-testa', 'barra-fixa-graviton']
+  joelho: ['leg-press', 'agachamento-livre', 'agachamento-smith', 'hack-machine', 'agachamento-sumo', 'afundo-halteres', 'afundo-bulgaro', 'step-up', 'cadeira-extensora', 'agachamento-goblet', 'agachamento-frontal', 'passada'],
+  lombar: ['agachamento-livre', 'agachamento-smith', 'agachamento-sumo', 'stiff-halteres', 'rdl-smith', 'remada-curvada', 'remada-curvada-cross', 'elevacao-pernas', 'rosca-direta', 'levantamento-terra', 'agachamento-frontal', 'remada-cavalinho', 'desenvolvimento-barra', 'encolhimento-barra', 'extensao-lombar', 'giro-russo'],
+  ombro: ['desenvolvimento-maquina', 'desenvolvimento-halteres', 'desenvolvimento-arnold', 'supino-reto', 'supino-inclinado-halteres', 'triceps-frances', 'triceps-testa', 'barra-fixa-graviton', 'desenvolvimento-barra', 'supino-inclinado-barra', 'supino-inclinado-maquina', 'supino-inclinado-smith', 'supino-declinado', 'mergulho', 'mergulho-maquina', 'crucifixo-halteres', 'supino-fechado', 'barra-fixa']
 };
 
 const DAY = {

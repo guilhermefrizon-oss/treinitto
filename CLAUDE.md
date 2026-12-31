@@ -8,6 +8,7 @@ App pessoal de academia (PWA, "Duolingo da academia"). HTML/CSS/JS puro, rotas p
 - A cada mudança de arquivo, suba a versão do cache em `sw.js`.
 - Commit com usuário `Guilherme Frizon <guilhermefrizon-oss@users.noreply.github.com>`; push com `git -c push.negotiate=true push`. Termine a mensagem de commit com as linhas `Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>` e `Claude-Session: https://claude.ai/code/session_011ztym3wSPv8WaLG3vyRUVU`.
 - Fotos dos exercícios: free-exercise-db (domínio público), em `assets/ex/`.
+- Imagens dos equipamentos: Gym Guide (github.com/thegymguide), com autorização do autor, em `assets/maq/`. Só ligar a um exercício quando for mesmo o equipamento usado (`js/comofazer.js`).
 
 ## Regras de interface (dicas "tirar o aspecto de IA")
 1. Sem borda colorida só na lateral de cartões ou notas.

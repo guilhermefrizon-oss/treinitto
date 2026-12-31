@@ -1516,3 +1516,15 @@ body:has(.dlg) #app :is(.sheet, .sheet-backdrop) { visibility: hidden; }
 /* ---------- Peso e experiência (carga sugerida) ---------- */
 .medida label { display: flex; align-items: baseline; gap: 4px; font-weight: 800; }
 .medida input { width: 122px; padding: 0; border: 0; border-bottom: 2px dashed var(--locked-d); border-radius: 0; background: none; color: var(--ink); font: 700 60px/1.1 var(--num); text-align: center; }
+
+/* ---------- Como fazer: equipamento e passos ---------- */
+.maq { list-style: none; margin: 4px 0 0; padding: 0; overflow: hidden; border-radius: 18px; background: var(--card); box-shadow: 0 3px 12px rgba(30, 27, 24, .1); }
+.maq li { display: flex; align-items: center; gap: 14px; padding-right: 14px; }
+.maq li + li { border-top: 1px solid var(--line); }
+.maq img { flex: none; display: block; width: 112px; height: 112px; object-fit: cover; background: #4A4E57; }
+.maq span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.maq b { font-size: 16px; }
+.maq small { font-size: 14px; font-weight: 600; line-height: 1.35; color: var(--muted); }
+.passos { list-style: none; counter-reset: p; margin: 8px 0 6px; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.passos li { counter-increment: p; position: relative; min-height: 26px; padding: 2px 0 0 38px; font-size: 15px; font-weight: 600; line-height: 1.4; }
+.passos li::before { content: counter(p); position: absolute; left: 0; top: 0; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; background: var(--green-l); color: var(--green-d); font: 700 17px/1 var(--num); }

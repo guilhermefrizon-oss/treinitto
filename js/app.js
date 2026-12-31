@@ -14,6 +14,7 @@ import { arte, blobDe, ESTILOS, ALTURA } from './cartao.js';
 import * as fotos from './fotos.js';
 import { avatarSvg, sceneSvg, reactionSvg, reacao, duration, animate, phaseColor } from './treinitto.js';
 import * as data from './data.js';
+import { EQUIPAMENTOS, equipamentosDe, passosDe } from './comofazer.js';
 import { confirma, avisa, pergunta } from './dialogo.js';
 
 const $app = document.getElementById('app');
@@ -76,6 +77,13 @@ function cargaInicial(exId) {
   let carga = startLoad + Math.round((alvo - startLoad) / increment) * increment;
   while (carga <= 0) carga += increment;
   return carga;
+}
+// O que procurar na academia e os passos. Exercício criado pela pessoa só tem a dica, se houver.
+function comoFazer(id) {
+  const passos = passosDe(id), maq = equipamentosDe(id), { tip } = exercises[id];
+  if (!passos) return tip ? `<div class="mascot-row tip-row">${mascot(72)}<p class="bubble tip">${esc(tip)}</p></div>` : '';
+  return `${maq.length ? `<ul class="maq" aria-label="Equipamento">${maq.map((m) => `<li><img src="assets/maq/${m}.webp" alt="" width="112" height="112"><span><b>${EQUIPAMENTOS[m][0]}</b><small>${EQUIPAMENTOS[m][1]}</small></span></li>`).join('')}</ul>` : ''}
+    <ol class="passos">${passos.map((p) => `<li>${p}</li>`).join('')}</ol>`;
 }
 const levelBars = (levelId, size = 14) => {
   const n = levels.findIndex((l) => l.id === levelId) + 1;
@@ -756,7 +764,7 @@ const views = {
       ${showMedia ? mediaBox(ex, video) : ''}
       <div class="ex-folds">
         ${ex.tip || item.note ? `<button type="button" class="ex-fold" data-action="toggle-tip" aria-expanded="${showTip}">${icon.bulb(18)}<span>Como fazer</span>${showTip ? icon.up(18) : icon.down(18)}</button>` : ''}
-        ${showTip ? `${item.note ? `<p class="ex-note">${esc(item.note)}</p>` : ''}<div class="mascot-row tip-row">${mascot(72)}<p class="bubble tip">${esc(ex.tip)}</p></div>` : ''}
+        ${showTip ? `${item.note ? `<p class="ex-note">${esc(item.note)}</p>` : ''}${comoFazer(item.id)}` : ''}
         ${warmupBlock()}
       </div>
       ${last ? `<p class="last-time">${icon.history(20)}<span>Última vez</span><b>${esc(last)}</b></p>` : ''}
@@ -916,7 +924,7 @@ function detailSheet(i) {
       <button type="button" class="icon-btn" data-action="close-detail" aria-label="Fechar">${icon.close(24)}</button>
     </div>
     ${mediaBox(ex, video)}
-    ${ex.tip ? `<div class="mascot-row tip-row">${mascot(72)}<p class="bubble tip">${esc(ex.tip)}</p></div>` : ''}
+    ${comoFazer(item.id)}
     ${go}
     ${state === 'pending' && !allSetsDone(i) ? `<button type="button" class="btn btn--ghost" data-action="open-swap" data-i="${i}">${icon.swap(20)} Trocar exercício</button>` : ''}
     ${state === 'pending' && !item.added && !session.allSets[i].some((x) => x.done) ? `<button type="button" class="btn btn--ghost" data-action="skip-ex" data-i="${i}">${icon.close(18)} Pular hoje</button>` : ''}
@@ -2311,7 +2319,7 @@ function ajustesBody() {
       <li><button type="button" class="set-row" data-action="open-help">${setValue('Como usar o app', '')}</button></li>
       <li><button type="button" class="set-row" data-action="export-ics">${setValue('Lembrete no calendário', '30 min antes')}</button></li>`)}
     ${accountCard()}
-    <p class="set-credits">Ícones de músculo: game-icons.net (CC BY 3.0) · Fotos dos exercícios: free-exercise-db (domínio público)</p>`;
+    <p class="set-credits">Ícones de músculo: game-icons.net (CC BY 3.0) · Fotos dos exercícios: free-exercise-db (domínio público) · Imagens dos equipamentos: Gym Guide, com autorização</p>`;
 }
 
 function settingSheet() {

@@ -8,9 +8,9 @@ import { LINE_ICONS } from './line-icons.js';
 import { unitAt, lessonById, splitAt, orderAt, orderedSeq, splitForDays, SPLITS, exercises, workouts, levels, goals, rules, alternatives, prescribe, GOAL_RX } from './content.js';
 import { registerFichas, applyEdits, isEdited, editRemove, editSwap, editAdd, editName, resetEdit, createFicha, touch, newId,
   liveFichas, activeFicha, liveTrainings, usableTrainings, splitOfFicha, workoutKey, buildTrainings, BUILD } from './fichas.js';
-import { levelInfo, mascotSvg, avatarSvg, stagePreset, STAGES, WEEKDAYS, defaultDays, missedDays, AVATAR_CATS, AVATAR_ITEMS, DEFAULT_AVATAR, itemOf, isFree } from './game.js';
+import { levelInfo, stagePreset, STAGES, WEEKDAYS, defaultDays, missedDays, AVATAR_CATS, AVATAR_ITEMS, DEFAULT_AVATAR, itemOf, isFree } from './game.js';
 import { achievementGroups, achievements, BADGE_ART } from './conquistas.js';
-import { sceneSvg, phaseColor } from './cenas.js';
+import { avatarSvg, sceneSvg, reactionSvg, duration, animate, phaseColor } from './treinitto.js';
 import * as data from './data.js';
 
 const $app = document.getElementById('app');
@@ -147,6 +147,7 @@ const icon = {
   mustache: (s) => svg('<path d="M12 11c-2-3-5-2-6 0s-2 3-4 2c1 4 8 4 10 0 2 4 9 4 10 0-2 1-3 0-4-2s-4-3-6 0z"/>', s),
   cap: (s) => svg('<path d="M4 17v-3a8 8 0 0 1 16 0v3M4 17h18M12 6V4"/>', s),
   bow: (s) => svg('<path d="M12 12L4 7v10zM12 12l8-5v10z"/><circle cx="12" cy="12" r="2"/>', s),
+  shirt: (s) => svg('<path d="M8 3L3 6l2 5 2-1v11h10V10l2 1 2-5-5-3a4 4 0 0 1-8 0z"/>', s),
   dumbbell: (s) => svg('<path d="M6 7v10M3 9v6M18 7v10M21 9v6M6 12h12"/>', s),
   lock: (s) => svg('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>', s),
   chest: (s) => svg('<path d="M3 10a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4v9H3z"/><path d="M3 12h18M10 12v3h4v-3"/>', s),
@@ -162,11 +163,11 @@ const icon = {
   play: (s = 22) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="#fff"/></svg>`
 };
 
-// O Treinitto evolui com o nível (faixa, medalha, anilhas douradas, coroa).
+// O Treinitto evolui com o nível (faixa, medalha, roupa dourada, coroa).
 const stageNow = () => (profile ? levelInfo(profile.xp).stage : 1);
 // O Treinitto de cada pessoa: o avatar personalizado (ou o da fase, se ainda não personalizou).
 const myAvatar = () => (profile?.avatar ? profile.avatar : stagePreset(stageNow()));
-const mascot = (w, av = myAvatar()) => avatarSvg(av, w);
+const mascot = (w, av = myAvatar(), opts) => avatarSvg(av, w, opts);
 let shop = { cat: 'plates', preview: null };   // loja: categoria aberta e item sendo provado
 const trainingDays = () => (profile.trainingDays?.length ? profile.trainingDays : defaultDays(profile.daysPerWeek || 4));
 
@@ -454,7 +455,7 @@ const views = {
       <div class="welcome__logo" aria-hidden="true">treinitto</div>
       <div class="welcome__hero">
         <p class="bubble">Ciao! Sono Treinitto. Bora transformar treino em hábito?</p>
-        <img class="mascot" src="assets/treinitto.svg" width="280" height="140" alt="Treinitto, o haltere mascote">
+        ${mascot(220, myAvatar(), { anim: 'acena' })}
         <div class="welcome__shadow"></div>
       </div>
       <div class="welcome__text">
@@ -551,7 +552,7 @@ const views = {
       const lesson = unit.n === curN ? unit.lessons.find((l) => l.id === progId) || cur : null;
       const scene = !lesson ? 'hi' : profile.lastWorkoutDate === today() && !session?.started ? 'rest' : lesson.type === 'trophy' ? 'trophy' : workoutOf(lesson)?.ico || 'hi';
       return `<header class="cover ${top ? 'cover--first' : ''}" style="background-color:${phaseColor(unit.n)}">${top}
-        ${sceneSvg(scene, myAvatar(), 'cover__scene')}
+        ${sceneSvg(scene, myAvatar(), 'cover__scene', Boolean(top))}
         <div class="cover__text">
           <span class="cover__eyebrow">${unit.eyebrow}</span>
           <span class="cover__num" role="img" aria-label="${count} de ${unit.lessons.length} treinos feitos">${count}<i>/${unit.lessons.length}</i></span>
@@ -732,7 +733,7 @@ const views = {
     return `
     <section class="screen done">
       <div class="spacer"></div>
-      <div class="done__mascot">${mascot(220, face(lastResult.loads.some((l) => l.pr) ? 'estrela' : lastResult.weekDone ? 'feliz' : myAvatarBase().eyes))}</div>
+      <div class="done__mascot">${mascot(200, myAvatar(), { anim: lastResult.loads.some((l) => l.pr) ? 'recorde' : 'pronto', vez: true })}</div>
       <h1 class="display">Perfetto!</h1>
       ${lastResult.loads.some((l) => l.pr) ? `<p class="done__cheer">Recorde novo: ${esc(lastResult.loads.filter((l) => l.pr).map((l) => l.name).join(', '))}</p>` : ''}
       ${lastResult.weekDone ? `<p class="done__cheer">Semana ${lastResult.weekDone} completa</p>` : ''}
@@ -1330,13 +1331,12 @@ function popupSheet() {
 
 // ---------- Treinitto reage ----------
 let closedWeek = null;       // semana que acabou de ser fechada (some ao reabrir o app)
-const face = (eyes) => ({ ...myAvatarBase(), eyes });
 function moment() {
-  const say = (eyes, text) => `<div class="moment" role="status">${mascot(84, face(eyes))}<p class="bubble">${text}</p></div>`;
-  if (closedWeek) return say('feliz', `Semana ${closedWeek} fechada. A próxima já está aberta.`);
+  const say = (anim, text) => `<div class="moment" role="status">${mascot(84, myAvatar(), { anim })}<p class="bubble">${text}</p></div>`;
+  if (closedWeek) return say('acena', `Semana ${closedWeek} fechada. A próxima já está aberta.`);
   const last = profile.lastWorkoutDate;
   if (!last || session?.started || missedDays(last, today(), trainingDays()) < 2) return '';
-  return say('brilho', `Faz ${daysBetween(last, today())} dias desde o último treino. Bora voltar?`);
+  return say('sono', `Faz ${daysBetween(last, today())} dias desde o último treino. Bora voltar?`);
 }
 
 function levelSheet(lessonId) {
@@ -1909,7 +1909,7 @@ function perfilView() {
   const stages = STAGES.map((st, i) => {
     const unlocked = lv.stage >= i + 1;
     return `<li class="evo-stage ${unlocked ? '' : 'evo-stage--locked'} ${lv.stage === i + 1 ? 'evo-stage--now' : ''}">
-      ${mascotSvg(i + 1, 84, { locked: !unlocked, className: 'evo-stage__img' })}
+      ${avatarSvg(stagePreset(i + 1), 104, { locked: !unlocked, inteiro: true, className: 'evo-stage__img' })}
       <b>${unlocked ? esc(st.name) : '???'}</b>
       <small>${unlocked ? esc(st.desc) : `Nível ${st.level}`}</small>
     </li>`;
@@ -1925,7 +1925,7 @@ function perfilView() {
   return `<section class="screen screen--nav">
     <div class="hero">
       <span class="coins-pill" aria-label="${profile.coins || 0} moedas">${icon.coin(18)}${fmtNum(profile.coins || 0)}</span>
-      <a class="hero__mascot" href="#/perfil/visual" aria-label="Personalizar o Treinitto">${mascot(200)}<span class="hero__edit" aria-hidden="true">${icon.palette(18)}</span></a>
+      <a class="hero__mascot" href="#/perfil/visual" aria-label="Personalizar o Treinitto">${mascot(200, myAvatar(), { anim: 'parado' })}<span class="hero__edit" aria-hidden="true">${icon.palette(18)}</span></a>
       <span class="eyebrow">${esc(STAGES[lv.stage - 1].name.toUpperCase())}</span>
       <h1 class="display hero__name">${esc(profile.name || 'Você')}</h1>
       <p class="hero__facts">${list.length} ${list.length === 1 ? 'treino' : 'treinos'} · melhor sequência: ${best} ${best === 1 ? 'dia' : 'dias'}</p>
@@ -1985,7 +1985,7 @@ function shopView() {
       : `<span class="shop-item__tag ${coins >= it.price ? 'shop-item__tag--buy' : ''}">${icon.coin(14)} ${it.price}</span>`;
     return `<li><button type="button" class="shop-item ${worn ? 'shop-item--worn' : ''} ${trying ? 'shop-item--try' : ''} ${owned ? '' : 'shop-item--locked'}"
         data-action="shop-item" data-cat="${cat}" data-id="${it.id}" aria-label="${esc(it.name)}${worn ? ', vestindo' : owned ? '' : it.level ? `, libera no nível ${it.level}` : `, ${it.price} moedas`}">
-        ${avatarSvg({ ...base, [cat]: it.id }, 96, { className: 'shop-item__img' })}
+        ${avatarSvg({ ...base, [cat]: it.id }, 96, { inteiro: cat === 'plates' || cat === 'neck', className: 'shop-item__img' })}
         <b>${esc(it.name)}</b>${status}
       </button></li>`;
   }).join('');
@@ -2006,7 +2006,7 @@ function shopView() {
       <h1 class="topbar__title">Personalizar</h1>
       <span class="coins-pill coins-pill--inline" aria-label="${coins} moedas">${icon.coin(18)}${fmtNum(coins)}</span>
     </div>
-    <div class="shop-stage ${prev ? 'shop-stage--try' : ''}">${avatarSvg(shown, 230, { className: 'mascot shop-stage__img' })}</div>
+    <div class="shop-stage ${prev ? 'shop-stage--try' : ''}">${avatarSvg(shown, 200, { anim: 'parado' })}</div>
     <div class="shop-tabs" role="tablist" aria-label="Partes do Treinitto">${tabs}</div>
     <ul class="shop-grid">${items}</ul>
     ${bar ? `<div class="shop-bar">${bar}</div>` : ''}
@@ -2390,6 +2390,22 @@ function celebrateExercise() {
   setTimeout(() => el.remove(), 2200);
 }
 
+// O Treinitto aparece no canto, comemora e some. Não recebe toque e não atrasa a próxima série.
+function react(anim) {
+  document.querySelector('.reacao')?.remove();
+  if (reducedMotion()) return;
+  const el = document.createElement('div');
+  el.className = 'reacao';
+  el.dataset.anim = anim;
+  el.setAttribute('aria-hidden', 'true');
+  el.innerHTML = reactionSvg(anim, myAvatar());
+  document.body.appendChild(el);
+  animate();
+  const ms = Math.min(duration(anim), 2600);
+  setTimeout(() => el.classList.add('reacao--fim'), ms - 200);
+  setTimeout(() => el.remove(), ms);
+}
+
 function applyTheme() {
   const t = profile.theme || 'auto';
   const dark = t === 'dark' || (t === 'auto' && window.matchMedia?.('(prefers-color-scheme: dark)').matches);
@@ -2526,6 +2542,7 @@ function render() {
   const html = (views[name] || views.trilha)() + (helpOpen ? helpSheet() : ask || own);
   leaveGhosts(html);
   $app.innerHTML = html;
+  animate();
   enterScreen();
   if (session) session.popSet = null;       // animação da série roda uma vez só
   persistSession();
@@ -2861,6 +2878,11 @@ const actions = {
     session.popSet = session.sets.indexOf(set);
     const finished = session.sets.every((x) => x.done);
     if (navigator.vibrate) navigator.vibrate(finished ? [60, 40, 120] : 30);
+    if (!finished) react('serie');
+    else {
+      const result = { exerciseId: session.items[session.exIndex].id, sets: session.sets.map(({ load, reps }) => ({ load, reps })) };
+      data.getWorkouts().then((list) => react(isNewRecord(result, list) ? 'recorde' : 'pronto'));
+    }
     if (!finished) beep(990, 0.07);
     else setTimeout(() => celebrateExercise(), 250);
     stopRest();   // por padrão o descanso só começa no botão; com "automático" ligado, começa aqui

@@ -1,6 +1,6 @@
 # Treinitto
 
-O "Duolingo da academia": trilhas curtas de treino, sequência de dias, XP e liga semanal, com o Treinitto, o haltere italiano, como mascote.
+O "Duolingo da academia": trilhas curtas de treino, sequência de dias, XP e liga semanal, com o Treinitto, o personal trainer italiano, como mascote.
 
 App de página única em HTML, CSS e JavaScript puro (ES modules), pronto para PWA e com a camada de dados preparada para Firebase.
 
@@ -62,7 +62,7 @@ Na primeira vez de um exercício com carga, o app pergunta *"Com quanto você fa
 ## Gamificação (js/game.js)
 
 - **Níveis:** 10 níveis pelo XP total, de *Bambino* a *Leggenda*. Um treino Normal dá ~110 XP.
-- **Evolução do Treinitto:** 5 fases que mudam o mascote no app todo: faixa tricolor (nível 3), medalha (5), anilhas douradas (7) e coroa (9).
+- **Evolução do Treinitto:** 5 fases que mudam o mascote no app todo: faixa tricolor (nível 3), medalha (5), roupa dourada (7) e coroa (9).
 - **Conquistas** (`js/conquistas.js`): séries com vários níveis (treinos, sequência, cargas, volume, músculos…), calculadas pelo histórico e gravadas em `profile.badges` quando ganhas. Arte própria: ver `assets/badges/LEIA.md`.
 - **Dias de treino:** a pessoa escolhe os dias da semana. Folga não quebra a sequência; cada dia marcado perdido gasta 1 congelamento (ganha 1 por semana, máx. 2).
 - **Animações:** série concluída (check, faísca e +5 XP), exercício concluído (Treinitto pulando, confete e som) e fim do treino (confete, nível novo e conquistas).
@@ -72,7 +72,7 @@ Na primeira vez de um exercício com carga, o app pergunta *"Com quanto você fa
 - **XP** vale para nível e liga. **Moedas 🪙** são separadas e servem só para a loja de visuais.
 - Ganho de moedas: 1 por série, +10 por treino, +30 ao subir de nível, +20 por conquista. Quem já tinha XP recebe 50 de boas-vindas + XP/4.
 - **Personalizar** (Perfil → 🎨): anilhas, rosto, olhos, bigode, cabeça e pescoço. Itens grátis, comprados com moedas ou liberados por nível (faixa no 3, medalha no 5, anilhas douradas no 7, coroa no 9). Ao evoluir de fase, o Treinitto já veste o item novo.
-- Catálogo e desenho em `js/game.js` (`AVATAR_ITEMS` e `avatarSvg`). Para criar um item, acrescente na lista e desenhe a camada correspondente.
+- Catálogo em `js/game.js` (`AVATAR_ITEMS`); desenho, cenas e animações em `js/treinitto.js`. Para criar um item, acrescente na lista e desenhe a camada correspondente.
 
 ## Divisão pelos dias de treino (js/content.js → SPLITS)
 
@@ -174,4 +174,6 @@ Os ícones de músculo da trilha (bíceps, perna, barra, ombros, costas, corpo t
 
 ## Visual anterior (cidades)
 
-Até o cache v89, o topo do Início mostrava a foto de uma cidade por semana, e os números eram menores. Essa versão completa está no commit `f0005e3`, e as fotos continuam em `assets/cidades/`. Para voltar: `git revert` do commit "Números grandes e o Treinitto nas cenas" e subir a versão do cache em `sw.js`.
+Até o cache v89, o topo do Início mostrava a foto de uma cidade por semana, e os números eram menores. Essa versão completa está no commit `f0005e3`, e as fotos continuam em `assets/cidades/`. Para voltar, recupere os arquivos desse commit e suba a versão do cache em `sw.js`.
+
+O Treinitto em forma de halter (até o cache v90) está no commit `01ca397`: `js/cenas.js`, o desenho em `js/game.js` e `assets/treinitto.svg`. Os itens da loja têm os mesmos ids nas duas versões, então o visual salvo de cada pessoa funciona em ambas.

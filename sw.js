@@ -1,14 +1,14 @@
 // Service worker simples: guarda os arquivos do app para abrir offline.
 // Ao mudar arquivos, troque a versão para forçar atualização.
-const CACHE = 'treinitto-v90';
+const CACHE = 'treinitto-v91';
 const SDK_CACHE = 'treinitto-firebase-sdk';   // SDK do Firebase guardado para o login funcionar offline
 const FILES = [
   './', 'index.html', 'manifest.json', 'css/style.css',
-  'js/app.js', 'js/muscle-icons.js', 'js/line-icons.js', 'js/content.js', 'js/fichas.js', 'js/data.js', 'js/game.js', 'js/conquistas.js', 'js/cenas.js', 'js/firebase-config.js',
+  'js/app.js', 'js/muscle-icons.js', 'js/line-icons.js', 'js/content.js', 'js/fichas.js', 'js/data.js', 'js/game.js', 'js/conquistas.js', 'js/treinitto.js', 'js/firebase-config.js',
   'assets/fonts/nunito-latin-600-normal.woff2', 'assets/fonts/nunito-latin-700-normal.woff2', 'assets/fonts/nunito-latin-800-normal.woff2',
   'assets/fonts/baloo-2-latin-700-normal.woff2', 'assets/fonts/baloo-2-latin-800-normal.woff2',
   'assets/fonts/barlow-condensed-latin-700-normal.woff2',
-  'assets/treinitto.svg', 'assets/icon.svg', 'assets/icon-app.svg',
+  'assets/icon.svg', 'assets/icon-app.svg',
   'assets/icons/apple-touch-icon.png', 'assets/icons/icon-192.png', 'assets/icons/icon-512.png'
 ];
 

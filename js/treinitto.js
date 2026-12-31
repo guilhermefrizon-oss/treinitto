@@ -249,7 +249,7 @@ function boneco(p, t, c, at) {
   const capa = R.capa ? wrap(part(`M330 172C296 260 268 350 ${n(252 - p.st * 2)} 440Q330 466 408 456Q488 466 ${n(564 - p.st * 2)} 440C548 350 522 260 488 172Z`, R.capa)) : '';
   const haltere = p.anilha ? `<g>${[-1, 1].map((s) => `<rect x="${n(p.x + s * 106 - 9)}" y="${n(p.lhy - 25)}" width="18" height="50" rx="7" fill="#24324A"/><rect x="${n(p.x + s * 89 - 11)}" y="${n(p.lhy - 38)}" width="22" height="76" rx="9" fill="#384A6E"/>`).join('')}<path d="M${n(p.x - 90)} ${n(p.lhy)}H${n(p.x + 90)}" stroke="#7F8B99" stroke-width="9"/></g>` : '';
   const maos = p.halter ? pesinho(p.lhx, p.lhy) + pesinho(p.rhx, p.rhy) : p.anilha ? [p.lhx, p.rhx].map((x) => `<circle cx="${n(x)}" cy="${n(p.lhy)}" r="${c.hand}" fill="${A.skin}"/>`).join('') : '';
-  return `${p.atras ? haltere : ''}${capa}${l.leg}${r.leg}${p.cross ? ombroB(-1) + ombroB(1) : l.back + r.back}${wrap(peito + part(P.shorts, A.navy) + part(P.shirt, A.shirt) + estampa + (PESCOCO[A.neck] || PESCOCO.nada)())}${p.trofeu ? trofeu(p.x, (p.lhy + p.rhy) / 2) : ''}${pernas}${p.atras ? '' : haltere}${p.cross ? cruzados() : l.front + r.front}${maos}${objetos(p)}${wrap(`<g transform="rotate(${n(p.head)} 415 180)">${rosto(p, t)}</g>`)}`;
+  return `${p.atras ? haltere : ''}${capa}${l.leg}${r.leg}${p.cross ? ombroB(-1) + ombroB(1) : l.back + r.back}${wrap(peito + part(P.shorts, A.navy) + part(P.shirt, A.shirt) + estampa + (PESCOCO[A.neck] || PESCOCO.nada)())}${p.trofeu ? trofeu(p.x, (p.lhy + p.rhy) / 2) : ''}${pernas}${p.atras ? '' : haltere}${p.cross ? cruzados() : l.front + r.front}${maos}${p.garrafa ? '' : objetos(p)}${wrap(`<g transform="rotate(${n(p.head)} 415 180)">${rosto(p, t)}</g>`)}${p.garrafa ? objetos(p) : ''}`;
 }
 
 // ---------- Animações ----------
@@ -316,8 +316,9 @@ const ANIMS = {
     p.lhx = p.x - 42; p.rhx = p.x + 42; p.lhy = p.y - 8 + s * 17; p.rhy = p.y - 8 - s * 17; p.le = [-76, 4 + s * 8]; p.re = [76, 4 - s * 8]; p.r = s * 2; p.head = -s * 2; p.st = s * 5; p.mouth = .3; p.esteira = t; p.suor = 1; p.blink = blinkAt(t); return p; } },
   boxe: { fn(t, c) {
     const p = base(c), u = (t % 1.6) / 1.6, soco = (q) => { const k = (u - q + 1) % 1; return k < .1 ? ease(k / .1) : k < .3 ? 1 - ease((k - .1) / .2) : 0; }, a = soco(.1), b = soco(.6), s = Math.sin(t * 7.8);
-    p.x = 100 + (a + b) * 7; p.lfx -= 38; p.rfx -= 22; p.y += Math.abs(s) * 3; p.r = (a + b) * 5; p.luvas = 1; p.len = .95;
-    p.rhx = lerp(p.x + 50, 182, a); p.rhy = lerp(p.y - 24, p.y - 34, a); p.lhx = lerp(p.x - 14, 180, b); p.lhy = lerp(p.y - 10, p.y - 18, b); p.re = [lerp(80, 66, a), lerp(12, -28, a)]; p.le = [lerp(-64, 14, b), lerp(16, -2, b)]; p.saco = Math.max(a, b) * 7 + Math.sin(t * 7.8) * 1.5;
+    p.x = 104 + (a + b) * 12; p.lfx -= 38; p.rfx -= 22; p.y += Math.abs(s) * 3; p.r = (a + b) * 5; p.luvas = 1; p.len = .95;
+    const g = Math.max(a, b); p.rhx = lerp(p.x + 50, 194, g); p.rhy = lerp(p.y - 24, p.y - 34 + b * 22, g); p.re = [lerp(80, 66, g), lerp(12, -26 + b * 14, g)];
+    p.lhx = p.x - 14; p.lhy = p.y - 10; p.le = [-64, 16]; p.saco = g * 5 + Math.sin(t * 7.8) * 1.2;
     p.eyes = a + b > .3 ? 'force' : 'open'; p.brow = -2; p.look = 3; p.st = -(a + b) * 6; p.suor = 1; return p; } },
   alonga: { fn(t, c) {
     const p = base(c), s = Math.sin(t * 1.3), k = Math.sign(s) * ease(Math.abs(s)), g = k * 15 * PI / 180; p.r = k * 15; p.x += k * 5; const cx = p.x + Math.sin(g) * 116, cy = p.y - Math.cos(g) * 116;

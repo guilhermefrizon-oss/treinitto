@@ -499,6 +499,8 @@ const views = {
     </section>`,
 
   trilha: () => {
+    const aberto = parseRoute().param && workoutByKey(decodeKey(parseRoute().param));
+    if (aberto) return workoutPage(aberto, '#/trilha') + (picker ? levelSheet(picker) : '');
     const curN = currentUnitN();
     const cur = currentLesson();
     const offsets = [0, -50, 50, 10, -50, 20];
@@ -597,7 +599,7 @@ const views = {
         const openIcon = l.type === 'chest' ? icon.chest(30) : l.type === 'trophy' ? icon.trophy(28) : `${muscle(wk.ico, 36)}`;
         let node;
         const stars = (profile.lessonStars || {})[l.id] ?? 3;
-        if (isDone) node = `<button type="button" class="node node--done" data-action="open-lesson" data-id="${l.id}" aria-label="${esc(title)}, concluído com ${stars} estrelas. Refazer">${openIcon}</button>${starsHtml(stars, 22, 'stars--node')}`;
+        if (isDone) node = `<button type="button" class="node node--done" data-action="open-lesson" data-id="${l.id}" aria-label="${esc(title)}, concluído com ${stars} estrelas. Ver o treino">${openIcon}</button>${starsHtml(stars, 22, 'stars--node')}`;
         else if (skipped.has(l.id) && !isCurrent) node = `<button type="button" class="node node--skipped" data-action="open-lesson" data-id="${l.id}" aria-label="${esc(title)}, pulado. Fazer agora">${openIcon}</button>`;
         else if (isCurrent) node = `<span class="start-tip ${inProg ? 'start-tip--ring' : ''}" aria-hidden="true">${inProg ? 'CONTINUAR' : 'COMEÇAR'}</span><span class="node-wrap">${inProg ? progressRing() : ''}<button type="button" class="node node--current" data-action="open-lesson" data-id="${l.id}" aria-label="${esc(title)}, começar">${l.type === 'chest' ? icon.chest(36) : l.type === 'trophy' ? icon.trophy(36) : `${muscle(wk.ico, 44)}`}</button></span>`;
         // Qualquer treino pode ser feito: a pessoa escolhe. O "da vez" só fica em destaque.
@@ -1311,6 +1313,7 @@ function workoutPage(w, back) {
   const key = data.entryKey(w), at = String(key), i = history.indexOf(w), v = Math.round(liftedKg(w.results || [])), n = setCount(w.results || []);
   const nums = [w.minutes && [w.minutes, w.minutes === 1 ? 'minuto' : 'minutos'], n && [n, n === 1 ? 'série' : 'séries'], v && [fmtNum(v), 'kg']].filter(Boolean);
   const level = levels.find((l) => l.id === w.level)?.name;
+  const falta = (w.missing || []).filter((it) => exercises[it.id] && !(w.results || []).some((r) => r.exerciseId === it.id)).map((it) => esc(exercises[it.id].name)).join(' · ');
   const dia = new Date(`${w.date}T12:00:00`).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
   return `<section class="screen screen--nav">
     <div class="topbar">
@@ -1322,14 +1325,16 @@ function workoutPage(w, back) {
     ${fixing === at ? fixForm(w, i) : `${fotoBox(key)}
     ${nums.length ? `<div class="wk__nums">${nums.map(([a, b]) => `<p><b>${a}</b><span>${b}</span></p>`).join('')}</div>` : ''}
     <ul class="hist__ex">${(w.results || []).map((r) => { const ex = exercises[r.exerciseId]; return `<li><span>${esc(ex?.name || r.exerciseId)}</span><span>${esc(fmtSets(r.sets, ex))}${r.up ? ' ↑' : ''}</span></li>`; }).join('') || '<li><span>Sem séries registradas</span></li>'}</ul>
+    ${falta ? `<p class="missing">Não feito: ${falta}</p>` : ''}
     <button type="button" class="btn btn--primary" data-action="open-share" data-key="${esc(at)}">${icon.camera(20)} Compartilhar treino</button>
     <div class="hist__actions">
+      ${back === '#/trilha' && findLesson(w.lessonId) ? `<button type="button" class="pill-btn" data-action="more-lesson" data-id="${esc(w.lessonId)}">Continuar ou refazer</button>` : ''}
       ${w.results?.length ? `<button type="button" class="pill-btn" data-action="fix-workout" data-at="${esc(at)}">Corrigir</button>` : ''}
       ${fotos.mini(key) ? `<button type="button" class="pill-btn" data-action="remove-foto" data-key="${esc(at)}">Tirar a foto</button>` : ''}
       <button type="button" class="pill-btn" data-action="delete-workout" data-i="${i}">Apagar este treino</button>
     </div>`}
     <div class="spacer"></div>
-    ${bottomNav(back.startsWith('#/perfil') ? 'perfil' : 'treinos')}
+    ${bottomNav(back.split('/')[1])}
   </section>${share ? shareSheet() : ''}`;
 }
 const comFoto = () => { const tem = new Set(fotos.lista()); return (history || []).filter((w) => tem.has(String(data.entryKey(w)))); };
@@ -2583,6 +2588,7 @@ async function keepAwake(on) {
   } catch { wakeLock = null; }
 }
 
+let voltaPara = null;        // treino feito aberto pela trilha: ao voltar, a trilha para nele
 let trailTarget = false;     // pediu para ver o treino em andamento na trilha
 function showInTrail() {
   trailTarget = false;
@@ -2633,7 +2639,7 @@ function leaveGhosts(html) {
 function render() {
   const { name } = parseRoute();
   if (needsLogin() && name !== 'entrar') { go('entrar'); return; }
-  const ask = name === 'trilha' && !helpOpen && !picker ? popupSheet() : '';
+  const ask = name === 'trilha' && !parseRoute().param && !helpOpen && !picker ? popupSheet() : '';
   const own = name === 'perfil' && parseRoute().param === 'ajustes' ? settingSheet() : name === 'fichas' ? fichaSheet() : '';
   const html = (views[name] || views.trilha)() + (helpOpen ? helpSheet() : ask || own);
   leaveGhosts(html);
@@ -2676,6 +2682,7 @@ async function onRoute() {
     if (!session) return go('trilha');
   }
   if (name === 'liga') { league = null; render(); league = await data.getLeague(profile); }
+  if (name === 'trilha' && param) history = await data.getWorkouts();
   if (name === 'treinos' || name === 'perfil') { if (!history) render(); history = await data.getWorkouts(); }
 
   render();
@@ -2684,7 +2691,10 @@ async function onRoute() {
   // Na trilha, centraliza o treino da vez (útil quando já há unidades concluídas acima).
   if (name === 'trilha') {
     const node = $app.querySelector('.node--current');
-    if (node && node.getBoundingClientRect().top > window.innerHeight * 0.6) node.scrollIntoView({ block: 'center' });
+    const visto = !param && voltaPara && $app.querySelector(`[data-action="open-lesson"][data-id="${voltaPara}"]`);
+    if (visto) { visto.scrollIntoView({ block: 'center' }); visto.focus({ preventScroll: true }); }
+    else if (node && node.getBoundingClientRect().top > window.innerHeight * 0.6) node.scrollIntoView({ block: 'center' });
+    if (!param) voltaPara = null;
     if (trailTarget && !$app.querySelector('.sheet')) showInTrail();
   }
 }
@@ -2927,8 +2937,12 @@ const actions = {
     if (session?.started && session.lesson.id === el.dataset.id) return go(`treino/${session.lesson.id}/${session.level.id}`);
     const lesson = findLesson(el.dataset.id);
     if (lesson && workoutOf(lesson).fixed && !lastEntry(lesson.id)) return go(`treino/${lesson.id}/normal`);
+    // Treino feito: abre as informações dele. Fazer o que faltou, adicionar ou refazer fica num botão de lá.
+    const feito = lastEntry(el.dataset.id);
+    if (feito) { voltaPara = el.dataset.id; return go(`trilha/${encodeURIComponent(data.entryKey(feito))}`); }
     picker = el.dataset.id; render();
   },
+  'more-lesson': (el) => { picker = el.dataset.id; render(); },
   'close-picker': () => { picker = null; render(); },
   reopen: (el) => {
     if (session?.started && !confirm(`Você tem um treino em andamento (${lessonTitle(session.lesson)}). Descartar e começar este?`)) return;
@@ -3618,7 +3632,7 @@ document.addEventListener('keydown', (e) => {
   else if (e.key === 'Escape' && picker) actions['close-picker']();
   else if (e.key === 'Escape' && share) actions['close-share']();
   else if (e.key === 'Escape' && helpOpen) actions['close-help']();
-  else if (e.key === 'Escape' && parseRoute().name === 'trilha' && currentPopup()) actions['close-popup']();
+  else if (e.key === 'Escape' && parseRoute().name === 'trilha' && !parseRoute().param && currentPopup()) actions['close-popup']();
   else if (e.key === 'Escape' && session?.adding) actions['close-add']();
   else if (e.key === 'Escape' && session?.detailFor != null) actions['close-detail']();
   else if (e.key === 'Escape' && session?.swapFor !== null && session?.swapFor !== undefined) actions['close-swap']();

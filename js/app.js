@@ -2407,12 +2407,16 @@ function react(anim) {
   setTimeout(() => el.remove(), ms);
 }
 
+let corDoTopo = '#FFF8EE';
+// A abertura (js/abertura.js) avisa quando sai: a barra do alto volta à cor do app.
+window.addEventListener('treinitto-abriu', () => document.querySelector('meta[name=theme-color]')?.setAttribute('content', corDoTopo));
 function applyTheme() {
   const t = profile.theme || 'auto';
   const dark = t === 'dark' || (t === 'auto' && window.matchMedia?.('(prefers-color-scheme: dark)').matches);
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
   document.documentElement.style.fontSize = profile.bigText ? '112.5%' : '';
-  document.querySelector('meta[name=theme-color]')?.setAttribute('content', dark ? '#1A1714' : '#FFF8EE');
+  corDoTopo = dark ? '#1A1714' : '#FFF8EE';
+  if (!document.getElementById('abertura')) document.querySelector('meta[name=theme-color]')?.setAttribute('content', corDoTopo);
 }
 // Lembrete no calendário: um evento semanal em cada dia de treino (arquivo .ics).
 function downloadIcs() {
@@ -3537,7 +3541,7 @@ async function boot() {
   } else await saveExpired();
 }
 
-boot().catch((err) => {
+boot().finally(() => { window.appPronto = true; window.dispatchEvent(new Event('treinitto-pronto')); }).catch((err) => {
   console.error(err);
   $app.innerHTML = '<p class="loading">Não foi possível abrir o Treinitto. Recarregue a página.</p>';
 });

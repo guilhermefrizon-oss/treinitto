@@ -47,7 +47,7 @@ Rotas: `#/boas-vindas`, `#/objetivo`, `#/trilha`, `#/treino/<id-da-lição>/<ní
 
 ## Instalar no celular
 
-- **iPhone (Safari):** compartilhar → *Adicionar à Tela de Início*. Usa o ícone `assets/icons/apple-touch-icon.png` e as telas de abertura em `assets/splash/`.
+- **iPhone (Safari):** compartilhar → *Adicionar à Tela de Início*. Usa o ícone `assets/icons/apple-touch-icon.png` e as telas de abertura em `assets/splash/`. Ícone e telas de abertura são gerados do desenho do Treinitto com `python3 tools/arte.py`; a animação de abertura fica em `js/abertura.js`.
 - **Android (Chrome):** menu → *Instalar app*. Usa os ícones do `manifest.json` (inclui versão *maskable*).
 - O app instalado e o navegador guardam os dados **separados** no iPhone. Use sempre o mesmo.
 

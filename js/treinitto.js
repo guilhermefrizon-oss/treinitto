@@ -213,6 +213,7 @@ const trofeu = (x, y) => `<g transform="translate(${n(x)} ${n(y)})"><path d="M-1
 function objetos(p) {
   const mao = (x, y) => `<circle cx="${n(x)}" cy="${n(y)}" r="${C.hand}" fill="${A.skin}"/>`;
   if (p.kettle) { const x = (p.lhx + p.rhx) / 2, y = p.lhy; return `<path d="M${n(x - 15)} ${n(y + 22)}C${n(x - 24)} ${n(y - 10)} ${n(x + 24)} ${n(y - 10)} ${n(x + 15)} ${n(y + 22)}" fill="none" stroke="#24324A" stroke-width="8"/><circle cx="${n(x)}" cy="${n(y + 32)}" r="20" fill="#384A6E"/><circle cx="${n(x)}" cy="${n(y + 32)}" r="8" fill="#F2B705"/>${mao(p.lhx, y)}${mao(p.rhx, y)}`; }
+  if (p.bolsa !== undefined) return `<g transform="translate(${n(p.lhx)} ${n(p.lhy)}) rotate(${n(p.bolsa)})"><path d="M-13 24C-13 -4 13 -4 13 24" fill="none" stroke="#24324A" stroke-width="5"/><rect x="-29" y="20" width="58" height="32" rx="12" fill="#1F6FD1"/><path d="M-13 20V52M13 20V52" stroke="#fff" stroke-width="5"/></g>${mao(p.lhx, p.lhy)}`;
   if (p.garrafa) return `<g transform="translate(${n(p.rhx)} ${n(p.rhy)}) rotate(${n(p.garrafa)})"><rect x="-9" y="-19" width="18" height="38" rx="6" fill="#4FB3E8"/><rect x="-6" y="-28" width="12" height="10" rx="3" fill="#24324A"/><path d="M-9 -5H9V5H-9Z" fill="#fff"/></g>${mao(p.rhx + 5, p.rhy + 6)}`;
   if (p.dedao) return `<g transform="translate(${n(p.rhx)} ${n(p.rhy)}) scale(${n(p.dedao * 100) / 100})"><path d="M-8 -6C-9 -14 -6 -19 -6 -27" stroke="${A.skin}" stroke-width="10.5" stroke-linecap="round" fill="none"/><rect x="-14" y="-12" width="28" height="26" rx="10" fill="${A.skin}"/><path d="M-2 -5H13M-1 1.5H14M-2 8H12" stroke="#000" stroke-opacity=".24" stroke-width="2.4" stroke-linecap="round"/><path d="M-11 13Q0 19 11 13" ${SOMBRA}/></g>`;
   if (p.celular) return `<g transform="translate(${n(p.rhx)} ${n(p.rhy - 12)}) rotate(14)"><rect x="-11" y="-20" width="22" height="38" rx="5" fill="#24324A"/><circle cx="-4" cy="-13" r="3" fill="#8FB7DE"/></g>${mao(p.rhx, p.rhy)}${p.flash > .02 ? `<circle cx="${n(p.rhx - 4)}" cy="${n(p.rhy - 26)}" r="${n(34 * p.flash)}" fill="#fff" opacity=".85"/>` : ''}<path d="M${n(p.lhx - 3)} ${n(p.lhy - 6)}l-6 -16M${n(p.lhx + 3)} ${n(p.lhy - 6)}l6 -16" stroke="${A.skin}" stroke-width="7" stroke-linecap="round"/>`;
@@ -308,6 +309,12 @@ const ANIMS = {
     const p = base(c), b = Math.sin(t * 5); p.y += 4 + b * 2; hands(p, c, 'l', -.2, .86 + b * .02); hands(p, c, 'r', -.2, .86 + b * .02); p.trofeu = 1; p.eyes = 'happy'; p.mouth = .8; p.r = Math.sin(t * 2.5) * 2; p.st = b * 3; return p; } },
   acena: { fn(t, c) {
     const p = base(c), b = Math.sin(t * 2.4), w = Math.sin(t * 9); p.y += b * 1.6; p.lhy += b * 1.5; hands(p, c, 'r', .42 + w * .1, .62); p.eyes = 'happy'; p.mouth = .5; p.head = 4; return p; } },
+  // Abertura do app: com a bolsa na mão, agacha e pula feliz porque vai treinar.
+  abre: { dur: 1.6, fn(t, c) {
+    const p = base(c), u = t % 2.2, a = ease((u - .08) / .2) - ease((u - .28) / .1), j = u > .3 && u < .98 ? Math.sin((u - .3) / .68 * PI) : 0, l = u > .98 && u < 1.26 ? Math.sin((u - .98) / .28 * PI) : 0, e = ease((u - .24) / .16) * (1 - ease((u - 1.5) / .3));
+    p.y += a * 15 - j * 52 + l * 11; p.sq = a * .1 - j * .05 + l * .08; p.lfy -= j * 47; p.rfy -= j * 47; p.lfx -= j * 11; p.rfx += j * 11;
+    p.lhx = p.x - 62 - j * 14; p.lhy = p.y + 26 - j * 26; p.le = [-80, 2 - j * 14]; p.bolsa = 6 + j * 26 - l * 14 + Math.sin(u * 6) * 2 * e; hands(p, c, 'r', .22, .84, e);
+    p.eyes = e > .25 ? 'happy' : 'open'; p.mouth = Math.max(.35, e); p.st = -j * 9 + Math.sin(u * 18) * 3 * e; p.head = -4 * e; return p; } },
   corda: { fn(t, c) {
     const p = base(c), w = t * 2 * PI / .8, h = Math.max(0, Math.cos(w)); p.y -= h * 15; p.lfy -= h * 15; p.rfy -= h * 15; p.sq = (1 - h) * .03; hands(p, c, 'l', .46 + Math.sin(w) * .04, -.34 + Math.cos(w) * .04); hands(p, c, 'r', .46 + Math.sin(w) * .04, -.34 + Math.cos(w) * .04);
     p.corda = Math.cos(w) || .01; p.cordaFrente = Math.sin(w) < 0; p.eyes = 'happy'; p.mouth = .4; p.st = Math.sin(w) * 4; p.suor = 1; return p; } },
@@ -404,6 +411,9 @@ export function sceneSvg(ico, av, cls = '', vivo = false) {
 export function reactionSvg(nome, av) {
   return `<svg viewBox="0 -14 260 286" width="130" height="143" aria-hidden="true" ${attr(av, nome, 'cena', true)}></svg>`;
 }
+// Abertura (js/abertura.js) e rosto do ícone (tools/arte.py).
+export const aberturaSvg = (av, vivo = true) => `<svg viewBox="0 -40 260 316" width="260" height="316" aria-hidden="true" ${vivo ? attr(av, 'abre', 'cena', '') + ' data-desde="1"' : ''}>${quadro(ANIMS.abre.fn(0, C), 0, av)}</svg>`;
+export const rostoSvg = () => quadro({ ...ANIMS.parado.fn(0, C), eyes: 'happy', mouth: .75 }, 0, DEFAULT_AVATAR, { limpo: true });
 export const duration = (nome) => (ANIMS[nome]?.dur || 0) * 1000;
 
 // Fundos claros do topo, um por semana; a regata aparece bem em todos.
@@ -423,10 +433,10 @@ function passo(agora) {
     const r = el.getBoundingClientRect();
     if (r.bottom < 0 || r.top > innerHeight) continue;
     let nome = el.dataset.anim, t = agora / 1000;
-    if (el.dataset.vez) {
+    if (el.dataset.vez || el.dataset.desde) {
       if (!inicio.has(el)) inicio.set(el, agora);
       t = (agora - inicio.get(el)) / 1000;
-      if (t > ANIMS[nome].dur) nome = 'parado';
+      if (el.dataset.vez && t > ANIMS[nome].dur) nome = 'parado';
     }
     let av; try { av = JSON.parse(decodeURIComponent(el.dataset.av)); } catch { av = DEFAULT_AVATAR; }
     const p = ANIMS[nome].fn(t, C);

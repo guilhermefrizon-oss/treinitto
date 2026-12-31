@@ -95,6 +95,10 @@ a { color: var(--green-d); }
 
 .screen--nav { padding-bottom: 0; }
 .spacer { flex: 1; }
+.abertura { position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column; align-items: center; justify-content: center; background: #A9DCF5; color: #1E1B18; transition: opacity .22s; }
+.abertura--fim { opacity: 0; pointer-events: none; }
+.abertura__fig svg, .abertura__fig img { display: block; width: min(76vw, 300px); height: auto; aspect-ratio: 260 / 316; }
+.abertura b { margin-top: 12px; font: 800 44px/1 'Baloo 2', sans-serif; }
 .loading { margin: auto; color: var(--muted); font-weight: 700; }
 
 h1, h2 { margin: 0; }

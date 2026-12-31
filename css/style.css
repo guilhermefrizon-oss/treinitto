@@ -592,14 +592,15 @@ button.node { padding: 0; }
 
 .hist-list, .evo { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .hist { border-radius: var(--radius); background: var(--card); border: 2px solid var(--line); }
-.hist summary { display: flex; align-items: center; gap: 12px; padding: 12px 14px; cursor: pointer; list-style: none; }
+a.hist, .hist summary { display: flex; align-items: center; gap: 12px; padding: 12px 14px; color: var(--ink); text-decoration: none; cursor: pointer; list-style: none; }
 .hist summary::-webkit-details-marker { display: none; }
 .hist__date { flex: none; width: 48px; display: flex; flex-direction: column; align-items: center; padding: 6px 0; border-radius: 12px; background: var(--green-l); color: var(--green-d); }
 .hist__date small { font-size: 12px; font-weight: 700; text-transform: capitalize; }
 .hist__text { flex: 1; min-width: 0; }
 .hist__title { font-weight: 800; }
-.hist__chev { transform: rotate(-90deg); color: var(--muted); transition: transform .15s; }
-.hist[open] .hist__chev { transform: rotate(90deg); }
+.hist__chev { transform: rotate(180deg); color: var(--muted); display: grid; transition: transform .15s; }
+details.hist .hist__chev { transform: rotate(-90deg); }
+details.hist[open] .hist__chev { transform: rotate(90deg); }
 .hist__ex, .evo { list-style: none; }
 .hist__ex { margin: 0; padding: 0 14px 12px; display: flex; flex-direction: column; gap: 6px; border-top: 2px solid var(--line); padding-top: 10px; }
 .hist__ex li, .evo li { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; font-weight: 600; }
@@ -884,7 +885,6 @@ button.set__tap:active .set__check { transform: scale(.88); }
 .shop-stage--try { background: rgba(242, 183, 5, .14); }
 .shop-tabs { position: relative; display: flex; gap: 4px; overflow-x: auto; padding: 6px var(--pad); scrollbar-width: none; overscroll-behavior-x: contain; }
 .shop-tabs::-webkit-scrollbar { display: none; }
-.card-img { display: block; width: auto; height: auto; max-width: 100%; max-height: 58dvh; aspect-ratio: 1080 / 1350; margin: 0 auto; border-radius: 16px; }
 .shop-tab {
   flex: 0 0 calc((100% - 20px) / 5.4); display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 0; border-radius: 14px;
   background: transparent; border: 2px solid transparent; font: inherit; cursor: pointer; color: var(--muted);
@@ -1255,9 +1255,9 @@ button.set__tap:active .set__check { transform: scale(.88); }
 .hist-list, .evo, .menu { gap: 0; }
 .hist, .evo li, .menu, .lvl { background: none; border: 0; border-radius: 0; }
 .hist, .evo li { border-bottom: 1px solid var(--line); }
-.hist:last-child, li:last-child > .hist, .evo li:last-child { border-bottom: 0; }
+.evo li:last-child, li:last-child > .hist { border-bottom: 0; }
 .hist-list > li:not(:last-child) .hist { border-bottom: 1px solid var(--line); }
-.hist summary, .evo li { padding-left: 0; padding-right: 0; }
+a.hist, .hist summary, .evo li { padding-left: 0; padding-right: 0; }
 .hist__ex { padding: 8px 0 12px; border-top: 0; }
 .menu li + li { border-top: 1px solid var(--line); }
 .menu-row { padding: 0; }
@@ -1462,3 +1462,31 @@ button:active:not(:disabled), a:active, summary:active, label.create__check:acti
 .reacao svg > circle:first-child { fill: #A9DCF5; opacity: 1; }
 .reacao--fim { opacity: 0; transform: scale(.7); }
 @keyframes reacao { from { opacity: 0; transform: scale(.4); } }
+
+/* ---------- Foto do treino, Galeria e Compartilhar ---------- */
+.hist__foto { width: 48px; height: 48px; flex: none; border-radius: 10px; object-fit: cover; object-position: 50% 40%; background: var(--locked); }
+.foto-in { position: relative; cursor: pointer; }
+.foto-in input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 16px; }
+.foto-in:focus-within { outline: 3px solid var(--blue); outline-offset: 3px; }
+.foto-vaga { width: 100%; min-height: 108px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; border: 2px dashed var(--locked-d); border-radius: var(--radius); color: var(--green-d); font-weight: 800; }
+.foto { position: relative; width: 100%; }
+.foto > img { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; object-position: 50% 40%; border-radius: var(--radius); background: var(--locked); }
+.foto__troca { position: absolute; right: 10px; bottom: 10px; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border-radius: 14px; background: rgba(0, 0, 0, .66); color: #fff; font-weight: 800; }
+.foto__troca.foto-in { position: absolute; }
+.wk__dia { margin: -8px 0 0; font-weight: 700; color: var(--muted); }
+.wk__nums { display: flex; gap: 28px; }
+.wk__nums p { margin: 0; display: flex; flex-direction: column; font-weight: 800; }
+.wk__nums b { font: 700 44px/1 var(--num); }
+.gal { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+.gal a { display: block; }
+.gal img { display: block; width: 100%; height: auto; aspect-ratio: 1; object-fit: cover; object-position: 50% 40%; border-radius: 8px; background: var(--locked); }
+.sheet--share { max-height: 96dvh; }
+.share__img { height: min(46dvh, 440px); flex: none; display: grid; place-items: center; }
+.share__img img { display: block; width: auto; height: auto; max-width: 100%; max-height: min(46dvh, 440px); border-radius: 14px; }
+.share__fmt { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 14px; background: var(--locked); }
+.share__fmt button { min-height: 44px; border: 0; border-radius: 11px; background: none; font-weight: 800; }
+.share__fmt [aria-pressed="true"] { background: var(--card); color: var(--green-d); }
+.share__est { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; max-width: 320px; margin: 0 auto; }
+.share__est button { padding: 3px; border: 3px solid transparent; border-radius: 12px; background: none; font-size: 13px; font-weight: 800; }
+.share__est [aria-pressed="true"] { border-color: var(--green); }
+.share__est img { display: block; width: 100%; height: auto; aspect-ratio: 4 / 5; border-radius: 7px; margin-bottom: 3px; }

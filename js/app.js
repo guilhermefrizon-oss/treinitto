@@ -10,7 +10,8 @@ import { registerFichas, applyEdits, isEdited, editRemove, editSwap, editAdd, ed
   liveFichas, activeFicha, liveTrainings, usableTrainings, splitOfFicha, workoutKey, buildTrainings, BUILD } from './fichas.js';
 import { levelInfo, stagePreset, STAGES, WEEKDAYS, defaultDays, missedDays, AVATAR_CATS, AVATAR_ITEMS, DEFAULT_AVATAR, itemOf, arruma, isFree } from './game.js';
 import { achievementGroups, achievements, BADGE_ART } from './conquistas.js';
-import { cartao } from './cartao.js';
+import { arte, blobDe, ESTILOS, ALTURA } from './cartao.js';
+import * as fotos from './fotos.js';
 import { avatarSvg, sceneSvg, reactionSvg, reacao, duration, animate, phaseColor } from './treinitto.js';
 import * as data from './data.js';
 
@@ -20,7 +21,7 @@ let profile = null;
 let draft = { goal: 'massa', trainingDays: [1, 2, 4, 5] };   // escolhas do onboarding
 let session = null;                         // treino em andamento
 let lastResult = null;                      // dados da tela de conclusão
-let card = null;                            // cartão do treino aberto: { file, url }
+let share = null;                           // Compartilhar treino aberto: { key, dados, foto, formato, estilo, file, url }
 let league = null;
 let restInterval = null;
 let picker = null;                          // lição com a escolha de nível aberta
@@ -131,6 +132,7 @@ const icon = {
   calendar: (s) => svg('<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>', s),
   trend: (s) => svg('<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>', s),
   external: (s) => svg('<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>', s),
+  image: (s) => svg('<rect x="4" y="5" width="16" height="14" rx="2"/><path d="M4 16l5-5 4 4 3-3 4 4M15.5 9h.01"/>', s),
   camera: (s) => svg('<path d="M4 8h4l2-3h4l2 3h4v11H4z"/><circle cx="12" cy="13" r="3.5"/>', s),
   download: (s) => svg('<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>', s),
   upload: (s) => svg('<path d="M12 15V4M7 9l5-5 5 5M5 20h14"/>', s),
@@ -736,7 +738,7 @@ const views = {
     return `
     <section class="screen done">
       <div class="spacer"></div>
-      <div class="done__mascot">${mascot(200, myAvatar(), { anim: lastResult.loads.some((l) => l.pr) ? 'recorde' : 'pronto', vez: true })}</div>
+      ${lastResult.key && fotos.mini(lastResult.key) ? '' : `<div class="done__mascot">${mascot(200, myAvatar(), { anim: lastResult.loads.some((l) => l.pr) ? 'recorde' : 'pronto', vez: true })}</div>`}
       <h1 class="display">Perfetto!</h1>
       ${lastResult.loads.some((l) => l.pr) ? `<p class="done__cheer">Recorde novo: ${esc(lastResult.loads.filter((l) => l.pr).map((l) => l.name).join(', '))}</p>` : ''}
       ${lastResult.weekDone ? `<p class="done__cheer">Semana ${lastResult.weekDone} completa</p>` : ''}
@@ -748,6 +750,7 @@ const views = {
         <div class="done__card"><strong style="color:#B4530F">+${lastResult.coins ?? 0}</strong><span>MOEDAS</span></div>
         <div class="done__card"><strong style="color:var(--orange-text)">${lastResult.streak}</strong><span>NA SEQUÊNCIA</span></div>
       </div>
+      ${lastResult.key ? fotoBox(lastResult.key) : ''}
       ${lastResult.levelUp ? `<div class="levelup" role="status">
         <span class="levelup__badge">${lastResult.levelUp.level}</span>
         <span><b>Subiu para o nível ${lastResult.levelUp.level}!</b><small>Agora você é ${esc(lastResult.levelUp.title)}${lastResult.levelUp.evolved ? ` · o Treinitto evoluiu para <b>${esc(lastResult.levelUp.stageName)}</b>` : ''}</small></span>
@@ -762,8 +765,8 @@ const views = {
       </div>` : ''}
       <div class="spacer"></div>
       <a class="btn btn--primary" href="#/trilha">Continuar ${icon.arrow(22)}</a>
-      <button type="button" class="btn btn--ghost" data-action="open-card">${icon.camera(20)} Cartão do treino</button>
-    </section>${card ? cardSheet() : ''}`;
+      ${lastResult.key ? `<button type="button" class="btn btn--ghost" data-action="open-share" data-key="${esc(lastResult.key)}">${icon.camera(20)} Compartilhar treino</button>` : ''}
+    </section>${share ? shareSheet() : ''}`;
   },
 
   liga: () => {
@@ -1256,18 +1259,91 @@ function workoutList() {
 let helpOpen = false;
 let lastOpener = null;       // botão que abriu a janela: o foco volta para ele ao fechar
 let sheetWasOpen = false;
-// Cartão do treino: uma imagem para guardar ou mandar para alguém.
-const podeEnviar = () => { try { return Boolean(navigator.canShare?.({ files: [card.file] })); } catch { return false; } };
-function cardSheet() {
-  return `<div class="sheet-backdrop" data-action="close-card"></div>
-  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="card-title" tabindex="-1">
-    <div class="sheet__head"><h2 class="display sheet__title" id="card-title">Cartão do treino</h2>
-      <button type="button" class="icon-btn" data-action="close-card" aria-label="Fechar">${icon.close(24)}</button></div>
-    <img class="card-img" src="${card.url}" width="1080" height="1350" alt="${esc(card.alt)}">
-    <button type="button" class="btn btn--primary" data-action="share-card">${icon.download(20)} ${podeEnviar() ? 'Salvar ou enviar' : 'Baixar imagem'}</button>
+// Compartilhar treino: a foto do treino (ou só o Treinitto) com os números por cima.
+const podeEnviar = () => { try { return Boolean(navigator.canShare?.({ files: [new File([new Blob(['x'])], 'a.jpg', { type: 'image/jpeg' })] })); } catch { return false; } };
+function shareSheet() {
+  const s = share, estilo = s.foto ? s.estilo : 'so';
+  return `<div class="sheet-backdrop" data-action="close-share"></div>
+  <div class="sheet sheet--share" role="dialog" aria-modal="true" aria-labelledby="share-title" tabindex="-1">
+    <div class="sheet__head"><h2 class="display sheet__title" id="share-title">Compartilhar treino</h2>
+      <button type="button" class="icon-btn" data-action="close-share" aria-label="Fechar">${icon.close(24)}</button></div>
+    <div class="share__img"><img src="${s.url}" width="1080" height="${ALTURA[s.formato]}" alt="${esc(s.alt)}"></div>
+    <div class="share__fmt" role="group" aria-label="Formato">${[['post', 'Post'], ['story', 'Story']].map(([id, n]) => `<button type="button" data-action="share-set" data-formato="${id}" aria-pressed="${id === s.formato}">${n}</button>`).join('')}</div>
+    ${s.foto ? `<div class="share__est" role="group" aria-label="Estilo">${ESTILOS.map(([id, n]) => `<button type="button" data-action="share-set" data-estilo="${id}" aria-pressed="${id === estilo}"><img src="${s.minis[id]}" width="216" height="270" alt="">${n}</button>`).join('')}</div>`
+      : fotos.disponivel() ? fotoInput(s.key, 'Adicionar foto ao treino', 'btn btn--ghost') : ''}
+    <button type="button" class="btn btn--primary" data-action="send-share">${icon.download(20)} ${podeEnviar() ? 'Baixar ou enviar' : 'Baixar imagem'}</button>
   </div>`;
 }
-function closeCard() { if (card) URL.revokeObjectURL(card.url); card = null; }
+function closeShare() { if (share) URL.revokeObjectURL(share.url); share = null; }
+async function shareArt(s) {
+  const canvas = await arte(s.dados, { estilo: s.foto ? s.estilo : 'so', formato: s.formato, foto: s.foto });
+  const file = new File([await blobDe(canvas)], `treinitto-${s.dados.date}-${s.formato}.jpg`, { type: 'image/jpeg' });
+  return { file, url: URL.createObjectURL(file) };
+}
+async function openShare(w, formato = 'post') {
+  const tela = location.hash, key = data.entryKey(w), older = (history || []).slice((history || []).indexOf(w) + 1);
+  const records = (w.results || []).filter((r) => isNewRecord(r, older)).map((r) => ({ name: exercises[r.exerciseId].name, load: fmtLoad(bestLoadOf(r), exercises[r.exerciseId]) }));
+  const dados = { avatar: myAvatar(), title: w.title || 'Treino', date: w.date, minutes: w.minutes, sets: setCount(w.results || []), streak: (history || [])[0] === w && w.date === profile.lastWorkoutDate ? profile.streak : 0, records };
+  const src = await fotos.abre(key).catch(() => null), foto = src ? await fotos.carrega(src).catch(() => null) : null;
+  const s = { key, dados, foto, formato, estilo: 'baixo', minis: {}, alt: `${dados.title}: ${dados.sets} ${dados.sets === 1 ? 'série' : 'séries'}${dados.minutes ? `, ${dados.minutes} min` : ''}` };
+  if (foto) for (const [id] of ESTILOS) s.minis[id] = (await arte(dados, { estilo: id, foto, escala: .2 })).toDataURL('image/jpeg', .8);
+  Object.assign(s, await shareArt(s));
+  if (location.hash !== tela) { URL.revokeObjectURL(s.url); return; }   // mudou de tela enquanto preparava
+  closeShare();
+  share = s;
+  render();
+}
+
+// Foto do treino: espaço para adicionar ou a foto com o botão de trocar.
+const decodeKey = (x) => { try { return decodeURIComponent(x); } catch { return x; } };
+const workoutByKey = (key) => (history || []).find((w) => String(data.entryKey(w)) === String(key));
+const fotoInput = (key, texto, cls) => `<label class="${cls} foto-in">${icon.camera(cls === 'foto-vaga' ? 28 : 20)}<span>${texto}</span><input type="file" accept="image/*" data-change="foto" data-key="${esc(key)}" aria-label="${texto}"></label>`;
+function fotoBox(key) {
+  if (!fotos.disponivel()) return '';
+  const mini = fotos.mini(key);
+  return mini ? `<div class="foto"><img src="${mini}" data-foto="${esc(key)}" width="800" height="600" alt="Foto do treino">${fotoInput(key, 'Trocar', 'foto__troca')}</div>` : fotoInput(key, 'Adicionar foto', 'foto-vaga');
+}
+// Abre com a miniatura e troca pela foto grande assim que ela sai do aparelho.
+function fillFotos() {
+  $app.querySelectorAll('img[data-foto]').forEach((el) => fotos.abre(el.dataset.foto).then((src) => { if (src && el.isConnected) el.src = src; }).catch(() => {}));
+}
+function workoutPage(w, back) {
+  const key = data.entryKey(w), at = String(key), i = history.indexOf(w), v = Math.round(liftedKg(w.results || [])), n = setCount(w.results || []);
+  const nums = [w.minutes && [w.minutes, w.minutes === 1 ? 'minuto' : 'minutos'], n && [n, n === 1 ? 'série' : 'séries'], v && [fmtNum(v), 'kg']].filter(Boolean);
+  const level = levels.find((l) => l.id === w.level)?.name;
+  const dia = new Date(`${w.date}T12:00:00`).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
+  return `<section class="screen screen--nav">
+    <div class="topbar">
+      <a class="icon-btn" href="${back}" aria-label="Voltar">${icon.back(24)}</a>
+      <h1 class="topbar__title">${esc(w.title || 'Treino')}</h1>
+      <span style="width:44px"></span>
+    </div>
+    <p class="wk__dia">${dia[0].toUpperCase()}${dia.slice(1)}${level ? ` · ${esc(level)}` : ''}</p>
+    ${fixing === at ? fixForm(w, i) : `${fotoBox(key)}
+    ${nums.length ? `<div class="wk__nums">${nums.map(([a, b]) => `<p><b>${a}</b><span>${b}</span></p>`).join('')}</div>` : ''}
+    <ul class="hist__ex">${(w.results || []).map((r) => { const ex = exercises[r.exerciseId]; return `<li><span>${esc(ex?.name || r.exerciseId)}</span><span>${esc(fmtSets(r.sets, ex))}${r.up ? ' ↑' : ''}</span></li>`; }).join('') || '<li><span>Sem séries registradas</span></li>'}</ul>
+    <button type="button" class="btn btn--primary" data-action="open-share" data-key="${esc(at)}">${icon.camera(20)} Compartilhar treino</button>
+    <div class="hist__actions">
+      ${w.results?.length ? `<button type="button" class="pill-btn" data-action="fix-workout" data-at="${esc(at)}">Corrigir</button>` : ''}
+      ${fotos.mini(key) ? `<button type="button" class="pill-btn" data-action="remove-foto" data-key="${esc(at)}">Tirar a foto</button>` : ''}
+      <button type="button" class="pill-btn" data-action="delete-workout" data-i="${i}">Apagar este treino</button>
+    </div>`}
+    <div class="spacer"></div>
+    ${bottomNav(back.startsWith('#/perfil') ? 'perfil' : 'treinos')}
+  </section>${share ? shareSheet() : ''}`;
+}
+const comFoto = () => { const tem = new Set(fotos.lista()); return (history || []).filter((w) => tem.has(String(data.entryKey(w)))); };
+function galeriaBody() {
+  const list = comFoto();
+  if (!list.length) return `<div class="mascot-row">${mascot(84)}<p class="bubble">Nenhuma foto ainda. Abra um treino, mesmo antigo, e adicione a primeira!</p></div><a class="btn btn--primary" href="#/treinos/historico">Ver meus treinos</a>`;
+  const ano = today().slice(0, 4), meses = {};
+  list.forEach((w) => (meses[w.date.slice(0, 7)] = meses[w.date.slice(0, 7)] || []).push(w));
+  return Object.keys(meses).sort().reverse().map((m) => {
+    const nome = new Date(`${m}-15T12:00:00`).toLocaleDateString('pt-BR', { month: 'long' });
+    return `<h2 class="section-title">${nome[0].toUpperCase()}${nome.slice(1)}${m.startsWith(ano) ? '' : ` de ${m.slice(0, 4)}`}</h2>
+    <ul class="gal">${meses[m].map((w) => `<li><a href="#/perfil/galeria/${encodeURIComponent(data.entryKey(w))}" aria-label="${esc(w.title || 'Treino')}, ${fmtDate(w.date)}"><img src="${fotos.mini(data.entryKey(w))}" width="320" height="320" alt=""></a></li>`).join('')}</ul>`;
+  }).join('');
+}
 function helpSheet() {
   return `<div class="sheet-backdrop" data-action="close-help"></div>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="help-title" tabindex="-1">
@@ -1732,7 +1808,6 @@ function weekTotals(list) {
 
 // Correção de um treino salvo: carga e repetições de cada série, no próprio cartão.
 let fixing = null;   // treino em correção
-let fixed = null;    // recém-salvo: continua aberto
 function fixForm(w, i) {
   const rows = (w.results || []).map((r, k) => {
     const ex = exercises[r.exerciseId];
@@ -1771,7 +1846,6 @@ async function saveFix(i) {
     }
     return { ...r, sets, nextLoad };
   });
-  fixed = fixing;
   fixing = null;
   if (changed) {
     await data.updateWorkout({ ...w, results });
@@ -1825,16 +1899,13 @@ function treinosView() {
   });
   const evoList = Object.values(evoGroups).sort((a, b) => a.title.localeCompare(b.title, 'pt-BR'));
 
+  const aberto = sub === 'historico' && parseRoute().extra && workoutByKey(decodeKey(parseRoute().extra));
+  if (aberto) return workoutPage(aberto, '#/treinos/historico');
+
   const items = list.map((w) => {
     const v = volume(w);
-    const exRows = (w.results || []).map((r) => {
-      const ex = exercises[r.exerciseId];
-      return `<li><span>${esc(ex?.name || r.exerciseId)}</span><span>${esc(fmtSets(r.sets, ex))}${r.up ? ' ↑' : ''}</span></li>`;
-    }).join('');
-    const at = String(w.at || list.indexOf(w));
-    const editing = fixing === at;
-    return `<li><details class="hist" data-at="${at}"${editing || fixed === at ? ' open' : ''}>
-      <summary>
+    const key = data.entryKey(w), mini = fotos.mini(key);
+    return `<li><a class="hist" href="#/treinos/historico/${encodeURIComponent(key)}">
         <span class="hist__date"><b>${fmtDate(w.date)}</b><small>${esc(weekday(w.date))}</small></span>
         <span class="hist__text">
           <span class="hist__title">${esc(w.title || 'Treino')}</span>
@@ -1844,14 +1915,9 @@ function treinosView() {
             ${v ? `<span class="tag">${icon.weight(13)}${fmtNum(Math.round(v))} kg</span>` : ''}
           </span>
         </span>
+        ${mini ? `<img class="hist__foto" src="${mini}" width="48" height="48" alt="">` : ''}
         <span class="hist__chev" aria-hidden="true">${icon.back(18)}</span>
-      </summary>
-      ${editing ? fixForm(w, list.indexOf(w)) : `<ul class="hist__ex">${exRows || '<li><span>Sem séries registradas</span></li>'}${w.xp ? `<li><span>${w.xp} XP</span></li>` : ''}</ul>
-      <div class="hist__actions">
-        ${w.results?.length ? `<button type="button" class="pill-btn" data-action="fix-workout" data-at="${at}">Corrigir</button>` : ''}
-        <button type="button" class="pill-btn" data-action="delete-workout" data-at="${w.at || ''}" data-i="${list.indexOf(w)}">Apagar este treino</button>
-      </div>`}
-    </details></li>`;
+    </a></li>`;
   }).join('');
 
   if (TREINOS_SUBS[sub]) {
@@ -1911,6 +1977,10 @@ function perfilView() {
     return one ? perfilSub('conquistas', one.name, serieBody(one), '#/perfil/conquistas') : perfilSub('conquistas', 'Conquistas', conquistasBody(groups));
   }
   if (sub === 'ajustes') return perfilSub('ajustes', 'Ajustes', ajustesBody());
+  if (sub === 'galeria') {
+    const w = parseRoute().extra && workoutByKey(decodeKey(parseRoute().extra));
+    return w ? workoutPage(w, '#/perfil/galeria') : perfilSub('galeria', 'Galeria', galeriaBody());
+  }
   if (sub === 'backup') return perfilSub('backup', 'Backup', backupBody());
   if (sub === 'semana') return perfilSub('semana', 'Editar semana', semanaBody(), '#/perfil/ajustes');
 
@@ -1956,6 +2026,7 @@ function perfilView() {
     </div>
 
     <ul class="menu">
+      ${fotos.disponivel() ? row('galeria', icon.image(22), 'Galeria', comFoto().length || '') : ''}
       ${row('visual', icon.palette(22), 'Personalizar', `${icon.coin(15)} ${fmtNum(profile.coins || 0)}`)}
       ${row('conquistas', icon.trophy(22), 'Conquistas', `${got}/${badges.length}`)}
       ${row('ajustes', icon.settings(22), 'Ajustes')}
@@ -2568,6 +2639,7 @@ function render() {
   leaveGhosts(html);
   const tabsAt = $app.querySelector('.shop-tabs')?.scrollLeft;
   $app.innerHTML = html;
+  fillFotos();
   if (tabsAt) $app.querySelector('.shop-tabs')?.scrollTo(tabsAt, 0);
   animate();
   enterScreen();
@@ -2586,10 +2658,9 @@ function render() {
 
 async function onRoute() {
   const { name, param, extra } = parseRoute();
-  closeCard();
+  closeShare();
   picker = null;
   fixing = null;
-  fixed = null;
   if (name !== 'perfil' || param !== 'ajustes') setSheet = null;
   fsheet = null;
   if (needsLogin() && name !== 'entrar') return go('entrar');
@@ -2870,37 +2941,53 @@ const actions = {
     go(`treino/${session.lesson.id}/${session.level.id}`);
   },
   'open-help': () => { helpOpen = true; render(); },
-  'open-card': async (el) => {
+  'open-share': async (el) => {
+    const w = workoutByKey(el.dataset.key);
+    if (!w) return;
     el.disabled = true;
-    const r = lastResult, title = r.title.replace(/ \([^()]*\)$/, '');
-    const records = r.loads.filter((l) => l.pr).map((l) => ({ name: l.name, load: fmtLoad(l.best, l.ex) }));
-    try {
-      const blob = await cartao({ avatar: myAvatar(), title, date: r.date || today(), minutes: r.minutes, sets: r.sets, streak: r.streak, records });
-      if (parseRoute().name !== 'concluido') return;
-      closeCard();
-      const file = new File([blob], `treinitto-${r.date || today()}.png`, { type: 'image/png' });
-      card = { file, url: URL.createObjectURL(blob), alt: `${title}: ${r.sets} séries${r.minutes ? `, ${r.minutes} min` : ''}${records.length ? `, recorde em ${records.map((x) => x.name).join(', ')}` : ''}` };
-      render();
-    } catch (err) { console.error(err); alert('Não deu para criar o cartão.'); el.disabled = false; }
+    try { await openShare(w); } catch (err) { console.error(err); alert('Não deu para criar a imagem.'); }
+    el.disabled = false;
   },
-  'close-card': () => { closeCard(); render(); },
-  'share-card': async () => {
-    if (!card) return;
+  'close-share': () => { closeShare(); render(); },
+  'share-set': async (el) => {
+    const s = share, { formato, estilo } = el.dataset;
+    if (!s) return;
+    if (formato) s.formato = formato;
+    if (estilo) s.estilo = estilo;
+    const vez = s.vez = (s.vez || 0) + 1;
     try {
-      if (podeEnviar()) { await navigator.share({ files: [card.file] }); return; }
-      const a = document.createElement('a'); a.href = card.url; a.download = card.file.name; document.body.appendChild(a); a.click(); a.remove();
+      const novo = await shareArt(s);
+      if (share !== s || s.vez !== vez) { URL.revokeObjectURL(novo.url); return; }   // fechou ou tocou em outro
+      URL.revokeObjectURL(s.url);
+      Object.assign(s, novo);
+      const top = $app.querySelector('.sheet')?.scrollTop;
+      render();
+      $app.querySelector('.sheet')?.scrollTo(0, top || 0);
+    } catch (err) { console.error(err); alert('Não deu para criar a imagem.'); }
+  },
+  'send-share': async () => {
+    if (!share) return;
+    try {
+      if (podeEnviar()) { await navigator.share({ files: [share.file] }); return; }
+      const a = document.createElement('a'); a.href = share.url; a.download = share.file.name; document.body.appendChild(a); a.click(); a.remove();
     } catch (err) { if (err?.name !== 'AbortError') alert('Não deu para enviar. Segure o dedo na imagem para salvar.'); }
+  },
+  'remove-foto': async (el) => {
+    if (!confirm('Tirar a foto deste treino?')) return;
+    try { await fotos.tira(el.dataset.key); } catch (err) { console.error(err); alert('Não deu para tirar a foto.'); }
+    render();
   },
   'close-help': () => { helpOpen = false; if (!profile.seenHelp) { profile.seenHelp = true; data.saveProfile(profile); } render(); },
   'delete-workout': async (el) => {
-    const w = (history || [])[Number(el.dataset.i)];
-    if (!w || !confirm('Apagar este treino do histórico? Isso não desfaz XP nem cargas já aplicadas.')) return;
+    const w = (history || [])[Number(el.dataset.i)], back = $app.querySelector('.topbar a')?.getAttribute('href');
+    if (!w || !confirm(`Apagar este treino do histórico${fotos.mini(data.entryKey(w)) ? ', com a foto' : ''}? Isso não desfaz XP nem cargas já aplicadas.`)) return;
+    await fotos.tira(data.entryKey(w)).catch((err) => console.warn(err));
     await data.deleteWorkout(w);
     history = await data.getWorkouts();
-    render();
+    if (back) location.hash = back; else render();
   },
   'fix-workout': (el) => { fixing = el.dataset.at; render(); },
-  'cancel-fix': () => { fixed = fixing; fixing = null; render(); },
+  'cancel-fix': () => { fixing = null; render(); },
   'save-fix': (el) => saveFix(Number(el.dataset.i)),
   'set-theme': (el) => { profile.theme = el.dataset.id; applyTheme(); data.saveProfile(profile); render(); },
   'toggle-bigtext': () => { profile.bigText = !profile.bigText; applyTheme(); data.saveProfile(profile); render(); },
@@ -3233,18 +3320,19 @@ async function finishMissing({ auto = false } = {}) {
   lastResult = {
     stars, weekDone: null, title: `${lessonTitle(s.lesson)} (${s.level.name})`, xp: earned, skipped: missing.length, streak: profile.streak,
     loads: added.filter((r) => exercises[r.exerciseId].increment)
-      .map((r) => ({ name: exercises[r.exerciseId].name, load: r.nextLoad, up: r.up, down: r.down, ex: exercises[r.exerciseId], pr: isNewRecord(r, prevHistory), best: bestLoadOf(r) }))
+      .map((r) => ({ name: exercises[r.exerciseId].name, load: r.nextLoad, up: r.up, down: r.down, ex: exercises[r.exerciseId], pr: isNewRecord(r, prevHistory) }))
   };
   const minutes = s.startedAt && !s.staleDate ? Math.max(1, Math.round((Date.now() - s.startedAt) / 60000)) : 0;
   const entry = old
     ? { ...old, extras: [...(old.extras || []), s.startedAt], results, missing, skipped: missing.length, xp: (old.xp || 0) + earned, minutes: old.minutes ? old.minutes + minutes : old.minutes }
     : { lessonId: s.lesson.id, workout: s.lesson.workout, title: lessonTitle(s.lesson), level: s.level.id, date, minutes: minutes || null, xp: earned, skipped: missing.length, missing, results };
 
-  Object.assign(lastResult, { date, minutes: minutes || null, sets: setCount(added), volume: liftedKg(added) });
+  Object.assign(lastResult, { minutes: minutes || null, sets: setCount(added), volume: liftedKg(added) });
 
   session = null;
   data.clearSession();
   if (old) await data.updateWorkout(entry); else await data.logWorkout(entry);
+  lastResult.key = data.entryKey(entry);
   history = await data.getWorkouts();
 
   const lvAfter = levelInfo(profile.xp);
@@ -3304,7 +3392,7 @@ async function finishLesson({ auto = false } = {}) {
     streak: profile.streak,
     loads: s.results
       .filter((r) => exercises[r.exerciseId].increment)
-      .map((r) => ({ name: exercises[r.exerciseId].name, load: r.nextLoad, up: r.up, down: r.down, ex: exercises[r.exerciseId], pr: isNewRecord(r, prevHistory), best: bestLoadOf(r) }))
+      .map((r) => ({ name: exercises[r.exerciseId].name, load: r.nextLoad, up: r.up, down: r.down, ex: exercises[r.exerciseId], pr: isNewRecord(r, prevHistory) }))
   };
 
   session = null;
@@ -3315,8 +3403,9 @@ async function finishLesson({ auto = false } = {}) {
     lessonId: s.lesson.id, workout: s.lesson.workout, title: lessonTitle(s.lesson),
     level: s.level.id, date, minutes: s.staleDate ? null : minutes, xp: earned, skipped, results: s.results, missing
   };
-  Object.assign(lastResult, { date, minutes: entry.minutes, sets: setCount(s.results), volume: liftedKg(s.results) });
+  Object.assign(lastResult, { minutes: entry.minutes, sets: setCount(s.results), volume: liftedKg(s.results) });
   await data.logWorkout(entry);
+  lastResult.key = data.entryKey(entry);
   history = [entry, ...prevHistory];
 
   const lvAfter = levelInfo(profile.xp);
@@ -3476,6 +3565,17 @@ $app.addEventListener('focusout', (e) => {
 $app.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.dataset.kg) e.target.blur(); });
 
 $app.addEventListener('change', async (e) => {
+  if (e.target.dataset.change === 'foto') {
+    const f = e.target.files?.[0], { key } = e.target.dataset, tela = location.hash, caixa = e.target.closest('label');
+    if (!f) return;
+    e.target.disabled = true;
+    caixa.querySelector('span').textContent = 'Preparando…';
+    try { await fotos.poe(key, f); } catch (err) { console.error(err); alert('Não deu para usar essa foto. Tente outra.'); }
+    if (location.hash !== tela) return;
+    const w = share && workoutByKey(key);
+    if (w && fotos.mini(key)) await openShare(w, share.formato).catch(() => render()); else render();
+    return;
+  }
   if (e.target.dataset.change === 'import') {
     const f = e.target.files?.[0];
     e.target.value = '';
@@ -3516,7 +3616,7 @@ document.addEventListener('keydown', (e) => {
   else if (e.key === 'Enter' && e.target.id === 'ficha-name') { e.preventDefault(); actions['ficha-save-name'](); }
   else if (e.key === 'Escape' && fsheet) actions['close-ficha-sheet']();
   else if (e.key === 'Escape' && picker) actions['close-picker']();
-  else if (e.key === 'Escape' && card) actions['close-card']();
+  else if (e.key === 'Escape' && share) actions['close-share']();
   else if (e.key === 'Escape' && helpOpen) actions['close-help']();
   else if (e.key === 'Escape' && parseRoute().name === 'trilha' && currentPopup()) actions['close-popup']();
   else if (e.key === 'Escape' && session?.adding) actions['close-add']();
@@ -3552,6 +3652,11 @@ async function boot() {
     const onWorkout = parseRoute().name === 'treino';
     await adoptCloud();
     if (!onWorkout) onRoute();
+  });
+  // Chegou foto de outro aparelho: atualiza só as telas que mostram fotos.
+  window.addEventListener('treinitto-fotos', () => {
+    const { name, param } = parseRoute();
+    if (!share && fixing === null && ((name === 'perfil' && (!param || param === 'galeria')) || (name === 'treinos' && param === 'historico'))) render();
   });
   restoreSession();
   window.addEventListener('hashchange', onRoute);

@@ -5,6 +5,7 @@
 
 import { firebaseConfig, DEFAULT_LEAGUE_ID } from './firebase-config.js';
 import { mergeFichas } from './fichas.js';
+import * as fotos from './fotos.js';
 
 const STORAGE_KEY = 'treinitto:profile';
 const HISTORY_KEY = 'treinitto:history';
@@ -45,6 +46,7 @@ export const DEFAULT_PROFILE = {
 };
 
 export async function init() {
+  await fotos.init(() => (canCloud() ? fb : null));
   if (!useFirebase) return;
   try {
     fb = await import('./firebase.js');
@@ -107,7 +109,7 @@ if (typeof window !== 'undefined') {
 const canCloud = () => Boolean(fb && fb.user());
 
 const readLocal = (key) => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
-const entryKey = (e) => e.at || `${e.date}|${e.lessonId}|${e.level}|${e.xp}|${e.minutes ?? ''}`;
+export const entryKey = (e) => e.at || `${e.date}|${e.lessonId}|${e.level}|${e.xp}|${e.minutes ?? ''}`;
 
 async function pushProfile() {
   const p = readLocal(STORAGE_KEY);
@@ -173,6 +175,7 @@ export async function syncDown() {
     }
     cloudState = 'synced';
     lastSyncAt = Date.now();
+    fotos.sync();   // à parte: foto lenta não segura os treinos
   } catch (err) {
     console.warn('[Treinitto] Sincronização falhou.', err);
     cloudState = 'error';
@@ -190,8 +193,12 @@ export async function signUp(email, password) { await fb.signUp(email, password)
 export async function signOutUser() {
   await flush();
   if (cloudState === 'error' && !confirm('Há dados que ainda não foram enviados para a nuvem. Sair mesmo assim e perdê-los?')) return false;
+  if (fotos.pendentes()) await fotos.sync();
+  const n = fotos.pendentes();
+  if (n && !confirm(`${n === 1 ? 'Uma mudança nas fotos ainda não foi enviada' : `${n} mudanças nas fotos ainda não foram enviadas`} para a nuvem. Sair mesmo assim e perder?`)) return false;
   await fb.signOutUser();
   cloudState = 'idle';
+  await fotos.limpa();
   try { [STORAGE_KEY, HISTORY_KEY, SESSION_KEY].forEach((k) => localStorage.removeItem(k)); } catch { /* modo privado */ }
   return true;
 }

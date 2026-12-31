@@ -7,6 +7,8 @@
 //   users/{uid}                       → { json: perfil, updatedAt }
 //   users/{uid}/logs/{chave}          → { json: treino, at }
 //   users/{uid}/state/session         → { json: treino em andamento, savedAt }
+//   users/{uid}/state/foto_{treino}   → { img: JPEG em texto, at }
+//   users/{uid}/state/fotos           → { json: { treino: { at, gone } } } (lista das fotos)
 //   leagues/{leagueId}/members/{uid}  → { name, weeklyXp } (ranking)
 // ==========================================================
 
@@ -98,3 +100,11 @@ export async function getLeague(leagueId) {
 export async function deleteWorkout(key) {
   await deleteDoc(ref('logs', safeKey(key)));
 }
+
+// ---------- Fotos dos treinos (js/fotos.js) ----------
+const fotoRef = (key) => ref('state', `foto_${safeKey(key)}`);
+export async function getFotoLista() { return parse(await getDoc(ref('state', 'fotos'))); }
+export async function salvaFotoLista(lista) { await setDoc(ref('state', 'fotos'), { json: JSON.stringify(lista), at: Date.now() }); }
+export async function getFoto(key) { const d = await getDoc(fotoRef(key)); return d.exists() ? d.data().img : null; }
+export async function mandaFoto(key, img, at) { await setDoc(fotoRef(key), { img, at }); }
+export async function apagaFoto(key) { await deleteDoc(fotoRef(key)); }

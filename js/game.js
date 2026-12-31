@@ -46,6 +46,8 @@ export const AVATAR_CATS = [
   { id: 'face', name: 'Pele', ico: 'smile' },
   { id: 'eyes', name: 'Olhos', ico: 'eye' },
   { id: 'stache', name: 'Bigode', ico: 'mustache' },
+  { id: 'hair', name: 'Cor', ico: 'palette' },
+  { id: 'band', name: 'Faixa', ico: 'flag' },
   { id: 'head', name: 'Cabeça', ico: 'cap' },
   { id: 'neck', name: 'Pescoço', ico: 'bow' }
 ];
@@ -59,6 +61,24 @@ export const AVATAR_ITEMS = {
     { id: 'roxo', name: 'Roxo', price: 60, colors: ['#6B3FB5', '#A57BE0'] },
     { id: 'noite', name: 'Noite', price: 80, colors: ['#3A3530', '#8A8178'] },
     { id: 'neon', name: 'Neon', price: 120, colors: ['#2EE07A', '#FF3DA6'] },
+    { id: 'vermelha', name: 'Vermelha', price: 40, colors: ['#D3242C', '#F2F0EA'] },
+    { id: 'laranja', name: 'Laranja', price: 40, colors: ['#F07A1F', '#24408E'] },
+    { id: 'turquesa', name: 'Turquesa', price: 40, colors: ['#17A79B', '#FFB52E'] },
+    { id: 'vinho', name: 'Vinho', price: 40, colors: ['#8A1F3D', '#F0B7A0'] },
+    { id: 'branca', name: 'Branca', price: 40, colors: ['#EFEBE2', '#D3242C'] },
+    { id: 'marujo', name: 'Listrada', price: 80, colors: ['#F2F0EA', '#24408E'], estampa: 'listras' },
+    { id: 'camuflada', name: 'Camuflada', price: 80, colors: ['#75854E', '#3E4B2A'], estampa: 'camuflada', short: '#3E4B2A' },
+    { id: 'treino', name: 'Camiseta', price: 60, colors: ['#3A8FD9', '#24324A'], manga: .4 },
+    { id: 'camisa10', name: 'Camisa 10', price: 100, colors: ['#FFD21F', '#1B7A43'], manga: .4, estampa: 'camisa10', short: '#24408E' },
+    { id: 'xadrez', name: 'Xadrez', price: 100, colors: ['#D3242C', '#3A1518'], manga: .4, estampa: 'xadrez' },
+    { id: 'havaiana', name: 'Havaiana', price: 120, colors: ['#1C9AC4', '#FFD21F'], manga: .4, estampa: 'havaiana', short: '#F3E7CF' },
+    { id: 'moletom', name: 'Moletom', price: 120, colors: ['#8C97A6', '#D3242C'], manga: .9, estampa: 'moletom', calca: '#4B5563' },
+    { id: 'kimono', name: 'Quimono', price: 150, colors: ['#F2F0EA', '#1F1F24'], manga: .72, estampa: 'kimono', calca: '#E8E5DB' },
+    { id: 'natal', name: 'Natal', price: 150, colors: ['#C8202A', '#1F9D55'], manga: .9, estampa: 'natal' },
+    { id: 'esqueleto', name: 'Esqueleto', price: 150, colors: ['#24242B', '#F2F0EA'], manga: .9, estampa: 'esqueleto', calca: '#24242B' },
+    { id: 'heroi', name: 'Super-herói', price: 250, colors: ['#1F5FB8', '#D3242C'], manga: .9, estampa: 'heroi', capa: '#D3242C', calca: '#1F5FB8', short: '#D3242C' },
+    { id: 'gladiador', name: 'Gladiador', price: 250, colors: ['#A2652F', '#E9AE1F'], estampa: 'gladiador', capa: '#B01D25', short: '#7A4A22' },
+    { id: 'smoking', name: 'Smoking', price: 300, colors: ['#24242B', '#D3242C'], manga: .9, estampa: 'smoking', calca: '#24242B' },
     { id: 'oro', name: 'Ouro', level: 7, colors: ['#F2B705', '#F2B705'], sparkle: true }
   ],
   face: [
@@ -66,14 +86,20 @@ export const AVATAR_ITEMS = {
     { id: 'areia', name: 'Areia', price: 30, color: '#F6CFA6' },
     { id: 'caramelo', name: 'Caramelo', price: 30, color: '#CC8A52' },
     { id: 'cacau', name: 'Cacau', price: 30, color: '#8D5A3B' },
+    { id: 'clara', name: 'Clara', price: 30, color: '#FFD9C2' },
+    { id: 'ebano', name: 'Ébano', price: 30, color: '#6B4230' },
     { id: 'menta', name: 'Menta', price: 60, color: '#A9DDBD' },
-    { id: 'lilas', name: 'Lilás', price: 60, color: '#CDB6EC' }
+    { id: 'lilas', name: 'Lilás', price: 60, color: '#CDB6EC' },
+    { id: 'azul', name: 'Azul', price: 60, color: '#9CC9F0' }
   ],
   eyes: [
     { id: 'normal', name: 'Normal' },
     { id: 'feliz', name: 'Feliz', price: 40 },
     { id: 'piscada', name: 'Piscadinha', price: 50 },
     { id: 'brilho', name: 'Brilhantes', price: 80 },
+    { id: 'grau', name: 'Óculos', price: 60 },
+    { id: 'tapa', name: 'Tapa-olho', price: 90 },
+    { id: 'coracao', name: 'Apaixonado', price: 120 },
     { id: 'oculos', name: 'Óculos escuros', price: 120 },
     { id: 'estrela', name: 'Estrelas', price: 150 }
   ],
@@ -82,33 +108,98 @@ export const AVATAR_ITEMS = {
     { id: 'nenhum', name: 'Sem bigode' },
     { id: 'fino', name: 'Fino', price: 30 },
     { id: 'chevron', name: 'Cheio', price: 60 },
-    { id: 'imperial', name: 'Imperial', price: 100 }
+    { id: 'cavanhaque', name: 'Cavanhaque', price: 60 },
+    { id: 'ferradura', name: 'Ferradura', price: 80 },
+    { id: 'morsa', name: 'Morsa', price: 80 },
+    { id: 'barba', name: 'Barba', price: 100 },
+    { id: 'imperial', name: 'Imperial', price: 100 },
+    { id: 'dali', name: 'Artista', price: 120 },
+    { id: 'viking', name: 'Barba viking', price: 150 }
+  ],
+  // cor do bigode, da barba, das sobrancelhas e do cabelo
+  hair: [
+    { id: 'preto', name: 'Preto', color: '#1A1A1A' },
+    { id: 'castanho', name: 'Castanho', price: 30, color: '#6B3F22' },
+    { id: 'ruivo', name: 'Ruivo', price: 30, color: '#C4511C' },
+    { id: 'loiro', name: 'Loiro', price: 30, color: '#D9A02B' },
+    { id: 'grisalho', name: 'Grisalho', price: 30, color: '#8E949C' },
+    { id: 'branco', name: 'Branco', price: 40, color: '#F4F1EA' },
+    { id: 'azul', name: 'Azul', price: 60, color: '#1F6FD1' },
+    { id: 'rosa', name: 'Rosa', price: 60, color: '#E0459B' },
+    { id: 'verde', name: 'Verde', price: 60, color: '#1F9D55' }
+  ],
+  band: [
+    { id: 'combina', name: 'Cor da roupa', grupo: 'Cores' },
+    { id: 'vermelha', name: 'Vermelha', price: 20, colors: ['#DB2B2B'] },
+    { id: 'azul', name: 'Azul', price: 20, colors: ['#1F6FD1'] },
+    { id: 'preta', name: 'Preta', price: 20, colors: ['#1F1F24'] },
+    { id: 'branca', name: 'Branca', price: 20, colors: ['#F7F5EF'] },
+    { id: 'amarela', name: 'Amarela', price: 20, colors: ['#FFC61E'] },
+    { id: 'laranja', name: 'Laranja', price: 20, colors: ['#F07A1F'] },
+    { id: 'verde', name: 'Verde', price: 20, colors: ['#1F9D55'] },
+    { id: 'roxa', name: 'Roxa', price: 20, colors: ['#7A3FC4'] },
+    { id: 'rosa', name: 'Rosa', price: 20, colors: ['#F2559B'] },
+    { id: 'retro', name: 'Retrô', price: 30, colors: ['#F7F5EF', '#F7F5EF'], fio: '#DB2B2B' },
+    { id: 'neon', name: 'Neon', price: 30, colors: ['#C8F000', '#FF3DA6'], fio: '#FF3DA6' },
+    { id: 'italia', name: 'Itália', level: 3, colors: ['#1F9D55', '#E03230'], flag: 'italia', grupo: 'Países' },
+    { id: 'brasil', name: 'Brasil', price: 30, colors: ['#1F9D55', '#FFD21F'], flag: 'brasil' },
+    { id: 'argentina', name: 'Argentina', price: 30, colors: ['#74B9E8', '#fff'], flag: 'argentina' },
+    { id: 'uruguai', name: 'Uruguai', price: 30, colors: ['#3F7FCB', '#fff'], flag: 'uruguai' },
+    { id: 'colombia', name: 'Colômbia', price: 30, colors: ['#FFD21F', '#24408E'], flag: 'colombia' },
+    { id: 'mexico', name: 'México', price: 30, colors: ['#157A41', '#D3242C'], flag: 'mexico' },
+    { id: 'eua', name: 'EUA', price: 30, colors: ['#C8202A', '#24408E'], flag: 'eua' },
+    { id: 'canada', name: 'Canadá', price: 30, colors: ['#DB2B2B', '#fff'], flag: 'canada' },
+    { id: 'jamaica', name: 'Jamaica', price: 30, colors: ['#1F9D55', '#FFD21F'], flag: 'jamaica' },
+    { id: 'portugal', name: 'Portugal', price: 30, colors: ['#1B7A43', '#DB2B2B'], flag: 'portugal' },
+    { id: 'espanha', name: 'Espanha', price: 30, colors: ['#C8202A', '#FFC61E'], flag: 'espanha' },
+    { id: 'franca', name: 'França', price: 30, colors: ['#2346A0', '#E03230'], flag: 'franca' },
+    { id: 'alemanha', name: 'Alemanha', price: 30, colors: ['#1A1A1A', '#FFC61E'], flag: 'alemanha' },
+    { id: 'inglaterra', name: 'Inglaterra', price: 30, colors: ['#fff', '#D3242C'], flag: 'inglaterra' },
+    { id: 'irlanda', name: 'Irlanda', price: 30, colors: ['#1F9D55', '#F58A2C'], flag: 'irlanda' },
+    { id: 'holanda', name: 'Holanda', price: 30, colors: ['#C8202A', '#2A4FA2'], flag: 'holanda' },
+    { id: 'suecia', name: 'Suécia', price: 30, colors: ['#1F6FB2', '#FFD21F'], flag: 'suecia' },
+    { id: 'japao', name: 'Japão', price: 30, colors: ['#fff', '#D3242C'], flag: 'japao' }
   ],
   head: [
-    { id: 'nada', name: 'Faixa' },
-    { id: 'faixa', name: 'Faixa tricolor', level: 3 },
+    { id: 'nada', name: 'Careca' },
+    { id: 'topete', name: 'Topete', price: 60 },
+    { id: 'coque', name: 'Coque', price: 60 },
+    { id: 'gorro', name: 'Gorro', price: 60 },
+    { id: 'moicano', name: 'Moicano', price: 80 },
     { id: 'bone', name: 'Boné', price: 80 },
     { id: 'fone', name: 'Fone', price: 120 },
     { id: 'chef', name: 'Chef', price: 150 },
+    { id: 'black', name: 'Black power', price: 100 },
+    { id: 'festa', name: 'Festa', price: 100 },
+    { id: 'natal', name: 'Noel', price: 120 },
+    { id: 'cowboy', name: 'Caubói', price: 150 },
+    { id: 'pirata', name: 'Pirata', price: 150 },
+    { id: 'viking', name: 'Viking', price: 200 },
+    { id: 'gladiador', name: 'Gladiador', price: 200 },
     { id: 'coroa', name: 'Coroa', level: 9 }
   ],
   neck: [
     { id: 'nada', name: 'Nada' },
+    { id: 'toalha', name: 'Toalha', price: 40 },
     { id: 'gravata', name: 'Gravata', price: 60 },
+    { id: 'cachecol', name: 'Cachecol', price: 70 },
+    { id: 'flores', name: 'Colar de flores', price: 90 },
     { id: 'apito', name: 'Apito', price: 70 },
     { id: 'medalha', name: 'Medalha', level: 5 },
     { id: 'corrente', name: 'Corrente', price: 200 }
   ]
 };
 
-export const DEFAULT_AVATAR = { plates: 'italia', face: 'creme', eyes: 'normal', stache: 'classico', head: 'nada', neck: 'nada' };
+export const DEFAULT_AVATAR = { plates: 'italia', face: 'creme', eyes: 'normal', stache: 'classico', hair: 'preto', band: 'combina', head: 'nada', neck: 'nada' };
 export const itemOf = (cat, id) => AVATAR_ITEMS[cat].find((i) => i.id === id) || AVATAR_ITEMS[cat][0];
+// A faixa tricolor já foi um item de Cabeça: quem a usava continua com ela, agora em Faixa.
+export const arruma = (a) => a.head === 'faixa' ? { ...a, head: 'nada', band: !a.band || a.band === 'combina' ? 'italia' : a.band } : a;
 export const isFree = (item) => !item.price && !item.level;
 
 // Visual de cada fase da evolução (o que é liberado no nível).
 export function stagePreset(stage) {
   const a = { ...DEFAULT_AVATAR };
-  if (stage >= 2) a.head = 'faixa';
+  if (stage >= 2) a.band = 'italia';
   if (stage >= 3) a.neck = 'medalha';
   if (stage >= 4) a.plates = 'oro';
   if (stage >= 5) a.head = 'coroa';

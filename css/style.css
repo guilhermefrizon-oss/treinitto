@@ -878,7 +878,8 @@ button.set__tap:active .set__check { transform: scale(.88); }
   background: radial-gradient(circle at 50% 40%, #FFFFFF 0%, var(--bg) 70%);
 }
 .shop-stage--try { background: radial-gradient(circle at 50% 40%, #FFF6DC 0%, var(--bg) 70%); }
-.shop-tabs { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
+.shop-grid__title { grid-column: 1 / -1; margin-top: 8px; font-weight: 800; }
+.shop-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
 .shop-tab {
   display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 0; border-radius: 14px;
   background: transparent; border: 2px solid transparent; font: inherit; cursor: pointer; color: var(--muted);

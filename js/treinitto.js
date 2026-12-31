@@ -3,7 +3,7 @@
 // Cada animação só diz onde ficam corpo, mãos, pés e rosto num dado instante; o resto se ajusta.
 // Quadro de 260 de largura; o chão fica em y = 262.
 // ==========================================================
-import { DEFAULT_AVATAR, itemOf } from './game.js';
+import { DEFAULT_AVATAR, itemOf, arruma } from './game.js';
 
 const GROUND = 262, PI = Math.PI, INK = '#1A1A1A', NAVY = '#24324A', STEEL = '#7F8B99', S = .43;
 const C = { root: 167.4, sh: [45, -29], hip: [22, 55], arm: 96, leg: 25, hand: 12.5, bar: 20, hang: 132, top: 102, foot: 26, hips: [50, 28] };
@@ -25,6 +25,7 @@ const P = {
  "shoe": "M284 482C281 462 300 460 313 451C317 438 337 438 343 448Q351 452 358 449C361 460 361 470 360 482Z",
  "sole": "M286 478H358Q361 478 361 484T356 490H288Q282 490 282 484T286 478Z"
 };
+const CORACAO = 'M0 20C-30 0 -24 -22 -10 -22C-3 -22 0 -16 0 -12C0 -16 3 -22 10 -22C24 -22 30 0 0 20Z';
 const STAR = 'M0 -10l3 7 7.5 .6 -5.7 4.9 1.8 7.3 -6.6 -4 -6.6 4 1.8 -7.3 -5.7 -4.9 7.5 -.6z';
 
 // Cotovelo/joelho: ponto do meio de dois ossos iguais. "dir" escolhe o lado da dobra.
@@ -56,23 +57,85 @@ const local = (s) => `<g transform="scale(${S}) translate(-405 -270)">${s}</g>`;
 
 // ---------- Visual ----------
 const mix = (h, k) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(h.slice(i, i + 2), 16) * k).toString(16).padStart(2, '0')).join('');
-let A = null;   // visual em uso no desenho atual
+let A = null, corte = 0;   // visual em uso no desenho atual; número do recorte da estampa
 function vestir(av, locked) {
-  const a = { ...DEFAULT_AVATAR, ...av }, roupa = itemOf('plates', a.plates);
+  const a = arruma({ ...DEFAULT_AVATAR, ...av }), roupa = itemOf('plates', a.plates);
   const [shirt, cor2] = locked ? ['#CFC6BB', '#BDB3A7'] : roupa.colors, skin = locked ? '#E8E1D8' : itemOf('face', a.face).color;
-  A = { ...a, shirt, cor2, skin, shade: mix(skin, .84), ink: locked ? '#A79D91' : INK, navy: locked ? '#A79D91' : NAVY, brilha: !locked && roupa.sparkle };
+  A = { ...a, shirt, cor2, skin, shade: mix(skin, .84), ink: locked ? '#A79D91' : INK, navy: locked ? '#A79D91' : roupa.calca || roupa.short || NAVY, pelo: locked ? '#A79D91' : itemOf('hair', a.hair).color, faixa: locked ? null : itemOf('band', a.band), roupa: locked ? {} : roupa, brilha: !locked && roupa.sparkle };
 }
 const BIGODE = {
-  classico: () => part(P.stache, A.ink),
+  classico: () => part(P.stache, A.pelo),
   nenhum: () => '',
-  fino: () => `<g transform="translate(423 150) scale(.86 .42) translate(-423 -150)">${part(P.stache, A.ink)}</g>`,
-  chevron: () => part('M423 128C398 112 352 120 334 166C330 180 344 186 360 182C384 176 404 178 423 172C442 178 462 176 486 182C502 186 516 180 512 166C494 120 448 112 423 128Z', A.ink),
-  imperial: () => part(P.stache, A.ink) + ink('M311 130C292 104 306 82 324 88C338 94 330 112 320 108M532 126C552 100 538 78 520 84C506 90 514 108 524 104', 9)
+  fino: () => `<g transform="translate(423 150) scale(.86 .42) translate(-423 -150)">${part(P.stache, A.pelo)}</g>`,
+  chevron: () => part('M423 128C398 112 352 120 334 166C330 180 344 186 360 182C384 176 404 178 423 172C442 178 462 176 486 182C502 186 516 180 512 166C494 120 448 112 423 128Z', A.pelo),
+  imperial: () => part(P.stache, A.pelo) + fio('M311 130C292 104 306 82 324 88C338 94 330 112 320 108M532 126C552 100 538 78 520 84C506 90 514 108 524 104', 9),
+  dali: () => fio('M423 142C394 126 356 152 326 142C302 134 296 110 312 94M423 142C452 126 490 152 520 142C544 134 550 110 534 94', 10) + part('M423 132C404 122 376 130 356 148C380 156 408 154 423 148C438 154 466 156 490 148C470 130 442 122 423 132Z', A.pelo),
+  morsa: () => part('M423 120C392 104 340 112 318 150C306 174 308 204 322 214C340 206 352 196 372 196C394 200 410 196 423 184C436 196 452 200 474 196C494 196 506 206 524 214C538 204 540 174 528 150C506 112 454 104 423 120Z', A.pelo),
+  ferradura: () => part('M423 124C396 112 352 118 344 146L336 212Q348 226 362 212L370 162C386 154 406 158 423 152C440 158 460 154 476 162L484 212Q498 226 510 212L502 146C494 118 450 112 423 124Z', A.pelo),
+  cavanhaque: () => `<g transform="translate(423 148) scale(.6 .6) translate(-423 -148)">${part(P.stache, A.pelo)}</g>`,
+  barba: () => `<g transform="translate(423 148) scale(.74 .8) translate(-423 -148)">${part(P.stache, A.pelo)}</g>`,
+  viking: () => `<g transform="translate(423 148) scale(.9 .9) translate(-423 -148)">${part(P.stache, A.pelo)}</g>`
+};
+// Parte do queixo: fica atrás da boca e desce junto quando ela abre.
+const QUEIXO = {
+  cavanhaque: (m) => `<g transform="translate(0 ${n(m * 26)})">${part('M396 184Q423 172 450 184L440 220Q423 236 406 220Z', A.pelo)}</g>`,
+  barba: (m) => part(`M328 136C326 196 346 ${n(244 + m * 10)} 410 ${n(248 + m * 10)}C474 ${n(244 + m * 10)} 496 196 491 136C478 168 452 158 423 158C394 158 342 168 328 136Z`, A.pelo),
+  viking: (m) => part(`M328 136C326 196 346 ${n(240 + m * 8)} 380 252L410 312L440 252C474 ${n(240 + m * 8)} 496 196 491 136C478 168 452 158 423 158C394 158 342 168 328 136Z`, A.pelo) + '<rect x="394" y="258" width="32" height="13" rx="5" fill="#F2B705"/>'
+};
+const fio = (d, w) => `<path d="${d}" fill="none" stroke="${A.pelo}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+
+// ---------- Faixas ----------
+// A faixa é uma tira curva: "t" vai da esquerda (0) à direita (1) e "f" de cima (0) a baixo (1).
+const CIMA = [[342, 73], [372, 52], [425, 42], [459, 59]], BAIXO = [[346, 95], [385, 71], [430, 64], [468, 80]];
+const naFaixa = (t, f) => { const u = 1 - t, z = (q, i) => u * u * u * q[0][i] + 3 * u * u * t * q[1][i] + 3 * u * t * t * q[2][i] + t * t * t * q[3][i]; return [0, 1].map((i) => n(lerp(z(CIMA, i), z(BAIXO, i), f))); };
+const retalho = (t0, t1, f0, f1, c) => { const N = 6, L = []; for (let i = 0; i <= N; i++) L.push(naFaixa(lerp(t0, t1, i / N), f0)); for (let i = N; i >= 0; i--) L.push(naFaixa(lerp(t0, t1, i / N), f1)); return part(`M${L.map((q) => q.join(' ')).join('L')}Z`, c); };
+const listrasV = (cs) => cs.map((c, i) => retalho(i / cs.length, (i + 1) / cs.length, 0, 1, c)).join('');
+const listrasH = (cs, w = cs.map(() => 1)) => { const tot = w.reduce((a, b) => a + b); let q = 0; return cs.map((c, i) => { const de = q; q += w[i] / tot; return retalho(0, 1, de, q, c); }).join(''); };
+const bola = (t, rr, c, f = .5) => { const [x, y] = naFaixa(t, f); return `<circle cx="${x}" cy="${y}" r="${rr}" fill="${c}"/>`; };
+const cruz = (t, fundo, c) => retalho(0, 1, 0, 1, fundo) + retalho(t - .045, t + .045, 0, 1, c) + retalho(0, 1, .36, .64, c);
+const forma = (t, d, c, g = -13) => { const [x, y] = naFaixa(t, .5); return `<path d="${d}" transform="translate(${x} ${y}) rotate(${g})" fill="${c}"/>`; };
+const BANDEIRA = {
+  italia: () => listrasV(['#1F9D55', '#fff', '#E03230']),
+  brasil: () => retalho(0, 1, 0, 1, '#1F9D55') + forma(.52, 'M0 -11L23 0L0 11L-23 0Z', '#FFD21F') + bola(.52, 6.5, '#1D3F94'),
+  argentina: () => listrasH(['#74B9E8', '#fff', '#74B9E8']) + bola(.52, 5, '#F2B010'),
+  portugal: () => retalho(0, .42, 0, 1, '#1B7A43') + retalho(.42, 1, 0, 1, '#DB2B2B') + bola(.42, 8, '#FFD21F') + bola(.42, 4, '#DB2B2B'),
+  espanha: () => listrasH(['#C8202A', '#FFC61E', '#C8202A'], [1, 2, 1]),
+  franca: () => listrasV(['#2346A0', '#fff', '#E03230']),
+  alemanha: () => listrasH(['#1A1A1A', '#DB2B2B', '#FFC61E']),
+  inglaterra: () => cruz(.52, '#fff', '#D3242C'),
+  irlanda: () => listrasV(['#1F9D55', '#fff', '#F58A2C']),
+  holanda: () => listrasH(['#C8202A', '#fff', '#2A4FA2']),
+  suecia: () => cruz(.38, '#1F6FB2', '#FFD21F'),
+  eua: () => listrasH(['#C8202A', '#fff', '#C8202A', '#fff', '#C8202A']) + retalho(0, .4, 0, .62, '#24408E') + [.07, .2, .33].map((t) => bola(t, 2.4, '#fff', .2) + bola(t, 2.4, '#fff', .44)).join(''),
+  canada: () => retalho(0, .3, 0, 1, '#DB2B2B') + retalho(.3, .74, 0, 1, '#fff') + retalho(.74, 1, 0, 1, '#DB2B2B') + forma(.52, 'M0 -11L3 -5 7 -7 6 -1 11 1 4 6 5 9 0 8 -5 9 -4 6 -11 1 -6 -1 -7 -7 -3 -5Z', '#DB2B2B'),
+  mexico: () => listrasV(['#157A41', '#fff', '#D3242C']) + bola(.5, 6, '#9A6A2C'),
+  colombia: () => listrasH(['#FFD21F', '#24408E', '#D3242C'], [2, 1, 1]),
+  uruguai: () => listrasH(['#fff', '#3F7FCB', '#fff', '#3F7FCB', '#fff']) + retalho(0, .3, 0, .6, '#fff') + bola(.15, 7, '#F2B010', .34),
+  jamaica: () => { const q = (t, f) => naFaixa(t, f).join(' '); return retalho(0, 1, 0, 1, '#1F9D55') + part(`M${q(0, 0)}L${q(.5, .5)}L${q(0, 1)}ZM${q(1, 0)}L${q(.5, .5)}L${q(1, 1)}Z`, '#1A1A1A') + `<path d="M${q(.03, .06)}L${q(.97, .94)}M${q(.03, .94)}L${q(.97, .06)}" stroke="#FFD21F" stroke-width="6"/>`; },
+  japao: () => retalho(0, 1, 0, 1, '#fff') + bola(.52, 8.5, '#D3242C')
+};
+const PONTAS = P.tails.split(/(?<=Z)/);
+function faixaSvg(p) {
+  const it = A.faixa || {}, c = it.colors || [A.cor2, A.cor2];
+  return `<g transform="rotate(${n(p.st * 2.4 - p.r)} 344 85)">${part(PONTAS[0], c[0])}${part(PONTAS[1], c[1] || c[0])}</g>${it.flag ? BANDEIRA[it.flag]() : part(P.band, c[0]) + (it.fio ? retalho(0, 1, .36, .64, it.fio) : '')}`;
+}
+const COBRE = ['bone', 'gorro', 'natal', 'cowboy', 'viking', 'gladiador', 'pirata'];   // cobrem a faixa e as sobrancelhas
+const CABELO = {   // por baixo da faixa
+  moicano: () => part('M374 50C362 24 372 2 384 -4L392 10L402 -18L414 6L428 -20L436 6L452 -8C462 10 460 32 450 46Q412 30 374 50Z', A.pelo),
+  topete: () => part('M344 88C332 44 352 14 392 10C436 -14 494 4 490 40C492 58 488 72 486 86C476 60 452 52 412 52C380 52 354 62 344 88Z', A.pelo),
+  coque: () => `<circle cx="412" cy="6" r="21" fill="${A.pelo}"/>${part('M344 88C344 44 372 26 412 26C452 26 482 46 486 86C468 56 440 48 412 48C384 48 360 58 344 88Z', A.pelo)}<path d="M396 25H428" stroke="#E03230" stroke-width="8" stroke-linecap="round"/>`
 };
 const CABECA = {
   bone: () => `<path d="M343 92C338 14 488 8 487 88Q415 70 343 92Z" fill="${A.cor2}"/><path d="M462 66Q536 60 556 90Q560 98 548 98Q505 88 466 92Z" fill="${mix(A.cor2, .8)}"/><circle cx="413" cy="31" r="7" fill="${mix(A.cor2, .8)}"/>`,
   fone: () => `<path d="M340 112C326 6 500 2 490 108" fill="none" stroke="#24324A" stroke-width="13" stroke-linecap="round"/><rect x="322" y="82" width="30" height="50" rx="14" fill="#F2B010"/><rect x="478" y="78" width="30" height="50" rx="14" fill="#F2B010"/>`,
   chef: () => `<g transform="translate(0 26)"><circle cx="368" cy="4" r="27" fill="#fff"/><circle cx="456" cy="2" r="27" fill="#fff"/><circle cx="412" cy="-12" r="33" fill="#fff"/><path d="M364 8H460L456 56Q412 44 368 58Z" fill="#F1F3F6"/></g>`,
+  gorro: () => part('M340 92C336 24 372 2 412 2C452 2 492 24 488 88Q412 60 340 92Z', A.cor2) + part('M332 104Q412 62 496 98L491 64Q412 32 336 70Z', mix(A.cor2, .8)) + '<circle cx="412" cy="-4" r="16" fill="#fff"/>',
+  natal: () => part('M342 84C346 22 396 -16 450 -10C504 -2 532 38 542 84C522 62 506 54 484 54L486 80Q412 52 342 84Z', '#DB2B2B') + '<path d="M344 86Q412 56 486 80" fill="none" stroke="#fff" stroke-width="25" stroke-linecap="round"/><circle cx="542" cy="92" r="17" fill="#fff"/>',
+  cowboy: () => part('M356 62C358 6 384 -14 412 0C440 -14 468 4 470 58Z', '#9A6234') + '<path d="M356 54Q412 72 470 50" fill="none" stroke="#5E3A1C" stroke-width="13"/>' + part('M286 58Q300 40 340 58Q412 80 486 54Q526 36 540 54Q500 94 412 90Q326 94 286 58Z', '#B3763F'),
+  viking: () => part('M346 62C300 60 286 20 294 -12C310 18 330 26 356 28ZM484 60C530 58 544 18 536 -14C520 16 500 24 474 26Z', '#F3E7CF') + part('M340 92C340 24 378 -2 412 -2C448 -2 490 24 490 90Q412 62 340 92Z', '#A5B0BC') + '<path d="M341 82Q412 52 490 80" fill="none" stroke="#C98B1B" stroke-width="17"/><path d="M412 0V60" stroke="#C98B1B" stroke-width="13"/>',
+  gladiador: () => part('M340 46C338 -4 384 -22 416 -22C456 -22 496 -2 492 46Q412 6 340 46Z', '#D3242C') + part('M338 94C340 40 376 14 412 14C450 14 490 40 492 92Q412 62 338 94ZM338 86L328 150Q350 156 362 128L360 80ZM470 78L492 84L499 146Q480 150 470 124Z', '#E9AE1F') + '<path d="M340 84Q412 54 491 82" fill="none" stroke="#B97F0C" stroke-width="7"/>',
+  festa: () => part('M374 56L418 -22L456 52Q412 38 374 56Z', '#7A3FC4') + '<circle cx="418" cy="-18" r="11" fill="#FFD21F"/><circle cx="406" cy="26" r="6" fill="#FFD21F"/><circle cx="428" cy="10" r="6" fill="#5CD3B8"/><circle cx="434" cy="38" r="6" fill="#F39AC4"/>',
+  pirata: () => part('M312 72C330 26 370 -8 412 -8C454 -8 494 20 516 66Q412 34 312 72Z', '#1F1F24') + '<path d="M318 68Q412 32 511 63" fill="none" stroke="#F2B705" stroke-width="7"/><circle cx="412" cy="18" r="12" fill="#fff"/><path d="M405 26h14v8h-14z" fill="#fff"/><circle cx="407" cy="18" r="3" fill="#1F1F24"/><circle cx="417" cy="18" r="3" fill="#1F1F24"/>',
   coroa: () => `<path d="M362 56L352 0L384 24L410 -14L436 22L468 -2L462 52Q412 38 362 56Z" fill="#F2B705"/><circle cx="410" cy="32" r="7" fill="#E03230"/>`
 };
 const PESCOCO = {
@@ -80,9 +143,31 @@ const PESCOCO = {
   gravata: () => `<path d="M411 224L370 202V246ZM411 224L452 202V246Z" fill="#E03230"/><circle cx="411" cy="224" r="10" fill="#A8211F"/>`,
   apito: () => `<path d="M352 188Q372 270 411 278Q450 270 470 188" fill="none" stroke="#F2B010" stroke-width="6"/><rect x="392" y="272" width="42" height="22" rx="10" fill="#C3CAD3"/><circle cx="402" cy="284" r="13" fill="#C3CAD3"/><circle cx="402" cy="284" r="5" fill="#24324A"/>`,
   medalha: () => `<path d="M352 188L411 286L470 188" fill="none" stroke="#1F6FB2" stroke-width="13" stroke-linejoin="round"/><circle cx="411" cy="296" r="24" fill="#F2B705"/><path d="${STAR}" transform="translate(411 293) scale(1.5)" fill="#fff"/>`,
+  toalha: () => part('M340 172Q408 232 478 172L506 190L500 318H456L462 216Q410 262 356 216L362 318H316L312 190Z', '#F7F7F2') + '<path d="M317 296H361M457 296H500" stroke="#4F9BD0" stroke-width="9"/>',
+  cachecol: () => part('M334 176Q408 226 484 176L492 208Q408 262 326 208Z', '#D3242C') + part('M438 226L478 214L488 318L448 322Z', '#B01D25') + '<path d="M446 296L487 292" stroke="#fff" stroke-width="9"/>',
+  flores: () => [[340, 196], [352, 226], [376, 250], [408, 260], [440, 250], [464, 226], [476, 196]].map(([x, y], i) => flor(x, y, ['#F2559B', '#FFD21F', '#fff'][i % 3], .8)).join(''),
   corrente: () => `<path d="M350 188Q368 268 411 272Q454 268 472 188" fill="none" stroke="#F2B705" stroke-width="11" stroke-dasharray="13 4"/><path d="M397 272H425L411 300Z" fill="#F2B705"/>`
 };
 
+const flor = (x, y, c, k = 1) => `<g transform="translate(${x} ${y}) scale(${k})">${[0, 72, 144, 216, 288].map((g) => `<ellipse cy="-11" rx="8" ry="11" transform="rotate(${g})" fill="${c}"/>`).join('')}<circle r="6" fill="#F58A2C"/></g>`;
+
+// ---------- Estampas ----------
+// Desenhadas por cima da camisa e recortadas no formato dela (x de 300 a 517, y de 156 a 366).
+const ESTAMPA = {
+  listras: () => [196, 236, 276, 316, 356].map((y) => `<rect x="290" y="${y}" width="240" height="18" fill="${A.cor2}"/>`).join(''),
+  camisa10: () => `<path d="M372 158Q408 196 444 158" fill="none" stroke="${A.cor2}" stroke-width="14"/><path d="M382 262L396 250V322" fill="none" stroke="${A.cor2}" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/><ellipse cx="437" cy="286" rx="17" ry="33" fill="none" stroke="${A.cor2}" stroke-width="15"/>`,
+  camuflada: () => part('M300 236Q330 214 356 238T392 272Q372 300 338 290T300 236ZM430 200Q470 190 500 236T470 280Q436 270 430 240ZM352 330Q392 306 424 330T400 370H350Z', '#4C5F34') + part('M380 206Q404 216 398 244T360 212ZM440 296Q480 292 500 320T450 366Q420 330 440 296ZM310 306Q330 300 336 326T318 356Z', '#A79B63'),
+  xadrez: () => `<path d="M318 150V370M366 150V370M414 150V370M462 150V370M510 150V370" stroke="${A.cor2}" stroke-width="19" opacity=".55"/><path d="M290 190H530M290 238H530M290 286H530M290 334H530" stroke="${A.cor2}" stroke-width="19" opacity=".55"/><path d="M390 158V370" stroke="#fff" stroke-width="3" opacity=".8"/>`,
+  havaiana: () => [[326, 250], [366, 214], [350, 312], [402, 268], [398, 344], [450, 218], [452, 306], [494, 262], [490, 344]].map(([x, y], i) => flor(x, y, ['#fff', '#FFD21F', '#F2559B'][i % 3], .95)).join(''),
+  heroi: () => part('M408 234L458 262L408 334L358 262Z', '#FFD21F') + '<path d="M384 264H432M408 266V304" stroke="#D3242C" stroke-width="13" stroke-linecap="round"/><path d="M290 352H530" stroke="#FFD21F" stroke-width="20"/>',
+  smoking: () => part('M366 150L408 322L450 150Z', '#fff') + part('M352 156L366 152L408 322L392 312Q352 250 340 214ZM464 156L450 152L408 322L424 312Q464 250 476 214Z', '#3B3B46') + '<circle cx="408" cy="262" r="4.5" fill="#1F1F24"/><circle cx="408" cy="286" r="4.5" fill="#1F1F24"/><circle cx="408" cy="344" r="6" fill="#55555F"/><path d="M408 222L378 206V238ZM408 222L438 206V238Z" fill="#D3242C"/><circle cx="408" cy="222" r="7" fill="#A8211F"/>',
+  esqueleto: () => '<path d="M408 216V346M362 236Q408 218 454 236M356 264Q408 244 460 264M360 292Q408 272 456 292M368 318Q408 300 448 318" fill="none" stroke="#fff" stroke-width="11" stroke-linecap="round"/>',
+  natal: () => '<path d="M290 236L312 220L334 236L356 220L378 236L400 220L422 236L444 220L466 236L488 220L510 236L532 220" fill="none" stroke="#fff" stroke-width="8"/><path d="M290 350H530" stroke="#fff" stroke-width="13" stroke-dasharray="13 9"/>' + part('M408 246L432 280H420L440 312H376L396 280H384Z', '#1F9D55') + '<rect x="402" y="312" width="12" height="14" fill="#7A4A22"/><circle cx="408" cy="246" r="7" fill="#FFD21F"/>',
+  kimono: () => '<path d="M350 156L432 366M466 156L396 300" fill="none" stroke="#C9C5BA" stroke-width="9"/><path d="M290 318H530" stroke="#1F1F24" stroke-width="22"/><path d="M400 318L380 366M408 318L432 364" stroke="#1F1F24" stroke-width="14" stroke-linecap="round"/>',
+  moletom: () => `<path d="M356 300H460L476 366H340Z" fill="${mix(A.shirt, .86)}"/><path d="M344 176Q408 246 472 176" fill="none" stroke="${mix(A.shirt, .8)}" stroke-width="24"/><path d="M386 214V262M430 214V262" stroke="#fff" stroke-width="6" stroke-linecap="round"/>`,
+  gladiador: () => '<path d="M290 214H530M290 250H530M290 286H530" stroke="#6E431D" stroke-width="7"/><path d="M408 190V320" stroke="#6E431D" stroke-width="7"/><path d="M290 332H530" stroke="#E9AE1F" stroke-width="22"/><circle cx="408" cy="332" r="17" fill="#FFD04A"/>' + [344, 472].flatMap((x) => [232, 268].map((y) => `<circle cx="${x}" cy="${y}" r="6" fill="#E9AE1F"/>`)).join('')
+};
+const TRONCO = 'M302 182Q340 158 408 158T515 182L505 250H312Z';
 function rosto(p, t) {
   const E = [[402, 101], [438, 100]], b = p.brow * 1.6;
   const eyes = E.map(([x, y], i) => {
@@ -91,37 +176,53 @@ function rosto(p, t) {
     if (p.eyes === 'sleep') return ink(`M${x - 13} ${y - 3}C${x - 10} ${y + 14} ${x + 10} ${y + 14} ${x + 13} ${y - 3}`, 5.5);
     if (p.eyes === 'force') return ink(`M${x - 11 * -s} ${y - 9}L${x - 9 * s} ${y + 1}L${x + 11 * s} ${y + 8}`, 5.5);
     if (p.eyes === 'star' || (calmo && A.eyes === 'estrela')) return `<path d="${STAR}" transform="translate(${x} ${y - 2}) scale(1.75)" fill="#FFB810"/>`;
+    if (calmo && A.eyes === 'coracao') return `<path d="${CORACAO}" transform="translate(${x} ${y}) scale(.62)" fill="#E03262"/>`;
+    if (A.eyes === 'tapa' && i) return '';
     if (calmo && A.eyes === 'piscada' && i) return ink(`M${x - 11} ${y}Q${x} ${y + 9} ${x + 11} ${y}`, 5.5);
     if (calmo && A.eyes === 'brilho' && p.blink < .3) return `<ellipse cx="${x + p.look * 1.2}" cy="${y}" rx="11" ry="14" fill="${A.ink}"/><circle cx="${x + 4}" cy="${y - 5}" r="4.5" fill="#fff"/><circle cx="${x - 4}" cy="${y + 5}" r="2.4" fill="#fff"/>`;
     return `<ellipse cx="${x + p.look * 1.2}" cy="${y}" rx="6" ry="${n(9.5 * Math.max(.12, 1 - p.blink))}" fill="${A.ink}"/>`;
   }).join('');
-  const brows = p.eyes === 'happy' || p.eyes === 'sleep' || A.head === 'bone' ? '' : ink(`M383 ${75 - b}L407 ${83 - b}M433 ${82 - b}L452 ${72 - b}`, 11);
+  const brows = p.eyes === 'happy' || p.eyes === 'sleep' || COBRE.includes(A.head) ? '' : fio(`M383 ${75 - b}L407 ${83 - b}M433 ${82 - b}L452 ${72 - b}`, 11);
   const mouth = p.mouth > .08 ? `<path d="M396 164H450C450 ${n(172 + 44 * p.mouth)} 396 ${n(172 + 44 * p.mouth)} 396 164Z" fill="#B3261E"/><ellipse cx="423" cy="${n(166 + 25 * p.mouth)}" rx="13" ry="${n(8 * p.mouth)}" fill="#F0766B"/>` : '';
-  const bolha = p.eyes === 'sleep' && t !== undefined ? `<circle cx="478" cy="146" r="${n(14 + 9 * Math.sin(t * 1.5))}" fill="#93CDF0"/>` : '';
-  const temFaixa = A.head !== 'bone', tri = ['#1F9D55', '#fff', '#E03230'];
-  const faixa = !temFaixa ? '' : `<g transform="rotate(${n(p.st * 2.4 - p.r)} 344 85)">${part(P.tails, A.head === 'faixa' ? tri[0] : A.cor2)}</g>` + (A.head === 'faixa' ? tri.map((c, i) => `<svg x="${[330, 391, 436][i]}" y="30" width="${[61, 45, 60][i]}" height="80" viewBox="${[330, 391, 436][i]} 30 ${[61, 45, 60][i]} 80">${part(P.band, c)}</svg>`).join('') : part(P.band, A.cor2));
+  const bolha = p.eyes === 'sleep' && !p.acordado && t !== undefined ? `<circle cx="478" cy="146" r="${n(14 + 9 * Math.sin(t * 1.5))}" fill="#93CDF0"/>` : '';
+  const faixa = COBRE.includes(A.head) ? '' : faixaSvg(p);
   const boca = A.stache === 'nenhum' && !mouth ? ink(p.eyes === 'sleep' ? 'M411 158Q423 152 435 158' : 'M402 148Q423 170 444 148', 6) : '';
-  const oculos = A.eyes === 'oculos' ? `<path d="M352 90L384 88M456 88L482 84" stroke="${A.ink}" stroke-width="6"/><path d="M376 84H418Q421 118 398 118T376 84ZM424 84H464Q465 116 444 118T424 84Z" fill="${A.ink}"/><path d="M414 88H428" stroke="${A.ink}" stroke-width="7"/><path d="M384 92L396 92M432 92L444 92" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".7"/>` : '';
-  return `${part(P.head, A.skin)}${faixa}${brows}${eyes}${oculos}${boca}${mouth}<g transform="rotate(${n(p.st * .8)} 423 135)">${(BIGODE[A.stache] || BIGODE.classico)()}</g>${CABECA[A.head] ? CABECA[A.head]() : ''}${bolha}`;
+  const oculos = A.eyes === 'oculos' ? `<path d="M352 90L384 88M456 88L482 84" stroke="${A.ink}" stroke-width="6"/><path d="M376 84H418Q421 118 398 118T376 84ZM424 84H464Q465 116 444 118T424 84Z" fill="${A.ink}"/><path d="M414 88H428" stroke="${A.ink}" stroke-width="7"/><path d="M384 92L396 92M432 92L444 92" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".7"/>`
+    : A.eyes === 'grau' ? `<g fill="none" stroke="${A.ink}"><circle cx="400" cy="101" r="19" stroke-width="5"/><circle cx="442" cy="100" r="19" stroke-width="5"/><path d="M419 98Q421 94 423 98M381 98L350 92M461 97L484 90" stroke-width="5"/></g>`
+    : A.eyes === 'tapa' ? `<path d="M346 78L484 116" stroke="${A.ink}" stroke-width="5"/><path d="M420 88Q440 78 460 92Q462 120 440 122Q420 118 420 88Z" fill="${A.ink}"/>` : '';
+  return `${A.head === 'black' ? `<circle cx="412" cy="72" r="94" fill="${A.pelo}"/>` : ''}${part(P.head, A.skin)}${CABELO[A.head] ? CABELO[A.head]() : ''}${QUEIXO[A.stache] ? QUEIXO[A.stache](p.mouth) : ''}${faixa}${brows}${eyes}${oculos}${boca}${mouth}<g transform="rotate(${n(p.st * .8)} 423 135)">${(BIGODE[A.stache] || BIGODE.classico)()}</g>${CABECA[A.head] ? CABECA[A.head]() : ''}${bolha}`;
 }
 const tenis = (x, y, s) => `<g transform="translate(${n(x)} ${n(y)}) scale(${-s * S} ${S}) translate(-345 -490)">${part(P.shoe, A.cor2)}<path d="M308 461L322 468M318 453L332 460" stroke="#fff" stroke-width="5" stroke-linecap="round"/>${part(P.sole, '#fff')}</g>`;
 
 const pesinho = (x, y) => `<g transform="translate(${n(x)} ${n(y)})"><path d="M-20 0H20" stroke="${STEEL}" stroke-width="7"/><rect x="-27" y="-12" width="11" height="24" rx="4" fill="#384A6E"/><rect x="16" y="-12" width="11" height="24" rx="4" fill="#384A6E"/><circle r="${C.hand - 1}" fill="${A.skin}"/></g>`;
 const trofeu = (x, y) => `<g transform="translate(${n(x)} ${n(y)})"><path d="M-16 -42C-34 -44 -32 -22 -13 -20M16 -42C34 -44 32 -22 13 -20" fill="none" stroke="#D99A00" stroke-width="5"/><path d="M-19 -48H19V-32C19 -12 8 -8 0 -8S-19 -12 -19 -32Z" fill="#FFC52E"/><path d="M-4 -10H4V2H-4Z" fill="#D99A00"/><rect x="-13" y="0" width="26" height="9" rx="3" fill="#24324A"/></g>`;
 
+// O que ele segura nas poses novas.
+function objetos(p) {
+  const mao = (x, y) => `<circle cx="${n(x)}" cy="${n(y)}" r="${C.hand}" fill="${A.skin}"/>`;
+  if (p.kettle) { const x = (p.lhx + p.rhx) / 2, y = p.lhy; return `<path d="M${n(x - 15)} ${n(y + 22)}C${n(x - 24)} ${n(y - 10)} ${n(x + 24)} ${n(y - 10)} ${n(x + 15)} ${n(y + 22)}" fill="none" stroke="#24324A" stroke-width="8"/><circle cx="${n(x)}" cy="${n(y + 32)}" r="20" fill="#384A6E"/><circle cx="${n(x)}" cy="${n(y + 32)}" r="8" fill="#F2B705"/>${mao(p.lhx, y)}${mao(p.rhx, y)}`; }
+  if (p.garrafa) return `<g transform="translate(${n(p.rhx)} ${n(p.rhy)}) rotate(${n(p.garrafa)})"><rect x="-9" y="-19" width="18" height="38" rx="6" fill="#4FB3E8"/><rect x="-6" y="-28" width="12" height="10" rx="3" fill="#24324A"/><path d="M-9 -5H9V5H-9Z" fill="#fff"/></g>${mao(p.rhx + 5, p.rhy + 6)}`;
+  if (p.dedao) return `<g transform="translate(${n(p.rhx)} ${n(p.rhy)}) scale(${n(p.dedao * 100) / 100})"><path d="M-3 -6L0 -24" stroke="${A.skin}" stroke-width="11" stroke-linecap="round"/><circle r="15" fill="${A.skin}"/><path d="M2 -4h9M3 3h9" stroke="${A.shade}" stroke-width="2.4" stroke-linecap="round"/></g>`;
+  if (p.celular) return `<g transform="translate(${n(p.rhx)} ${n(p.rhy - 12)}) rotate(14)"><rect x="-11" y="-20" width="22" height="38" rx="5" fill="#24324A"/><circle cx="-4" cy="-13" r="3" fill="#8FB7DE"/></g>${mao(p.rhx, p.rhy)}${p.flash > .02 ? `<circle cx="${n(p.rhx - 4)}" cy="${n(p.rhy - 26)}" r="${n(34 * p.flash)}" fill="#fff" opacity=".85"/>` : ''}<path d="M${n(p.lhx - 3)} ${n(p.lhy - 6)}l-6 -16M${n(p.lhx + 3)} ${n(p.lhy - 6)}l6 -16" stroke="${A.skin}" stroke-width="7" stroke-linecap="round"/>`;
+  if (p.puxa) return `<path d="M130 -14V${n(p.lhy)}" stroke="${STEEL}" stroke-width="3"/><path d="M${n(p.lhx - 14)} ${n(p.lhy + 8)}L${n(p.lhx + 4)} ${n(p.lhy)}H${n(p.rhx - 4)}L${n(p.rhx + 14)} ${n(p.rhy + 8)}" fill="none" stroke="${NAVY}" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>${mao(p.lhx, p.lhy)}${mao(p.rhx, p.rhy)}`;
+  return '';
+}
 function boneco(p, t, c, at) {
+  const R = A.roupa, mg = R.manga || 0, corM = R.corManga || A.shirt, perna = R.calca || A.skin, pano = (q) => grossura(q) + 1.8, id = `tk${corte = (corte + 1) % 9999}`;
   const lado = (s, hx, hy, fx, fy) => {
     const sh = at(s * c.sh[0], c.sh[1]), h = [hx, hy], d = p.cross ? -s : s * clamp((sh[1] - hy) / 18, -1, 1), e = mid(sh, h, c.arm * (p.len || 1), d);
     const hip = at(s * c.hip[0], c.hip[1]), k = mid(hip, [fx, fy - 15], c.leg, -s);
-    return { back: tubo(sh, e, h, grossura, 0, .55, A.skin), front: tubo(sh, e, h, grossura, .5, 1, A.skin) + (p.cross ? '' : `<circle cx="${n(hx)}" cy="${n(hy)}" r="${c.hand}" fill="${A.skin}"/>`), leg: cone(hip, k, 10.5, 9.5, A.skin) + cone(k, [fx, fy - 15], 9.5, 8, A.skin) + tenis(fx, fy, s),
+    return { back: tubo(sh, e, h, grossura, 0, .55, A.skin) + (mg ? tubo(sh, e, h, pano, 0, Math.min(mg, .55), corM) : ''), front: tubo(sh, e, h, grossura, .5, 1, A.skin) + (mg > .55 ? tubo(sh, e, h, pano, .5, mg, corM) : '') + (p.cross ? '' : `<circle cx="${n(hx)}" cy="${n(hy)}" r="${p.luvas ? 15 : c.hand}" fill="${p.luvas ? '#DB2B2B' : A.skin}"/>`), leg: cone(hip, k, 10.5, 9.5, perna) + cone(k, [fx, fy - 15], 9.5, 8, perna) + tenis(fx, fy, s),
       curva: p.cross ? `<path d="M${n(e[0])} ${n(e[1] - 14)}Q${n((e[0] + h[0]) / 2)} ${n((e[1] + h[1]) / 2 - 13)} ${n(h[0])} ${n(h[1] - 9)}" fill="none" stroke="${A.shade}" stroke-width="2.4" stroke-linecap="round"/>` : hy < sh[1] ? `<path d="M${n(hx - 6)} ${n(hy + 3)}q6 5 12 0" fill="none" stroke="${A.shade}" stroke-width="2.4" stroke-linecap="round"/>` : '' };
   };
   const l = lado(-1, p.lhx, p.lhy, p.lfx, p.lfy), r = lado(1, p.rhx, p.rhy, p.rfx, p.rfy);
   const wrap = (s) => `<g transform="translate(${n(p.x)} ${n(p.y)}) rotate(${n(p.r)}) scale(${n((1 + p.sq) * 100) / 100} ${n((1 - p.sq) * 100) / 100})">${local(s)}</g>`;
-  const peito = `<path d="M302 182Q340 158 408 158T515 182L505 250H312Z" fill="${A.skin}"/>`;
+  const peito = `<path d="${TRONCO}" fill="${mg ? A.shirt : A.skin}"/>`;
+  const estampa = R.estampa ? `<clipPath id="${id}"><path d="${P.shirt}"/>${mg ? `<path d="${TRONCO}"/>` : ''}</clipPath><g clip-path="url(#${id})">${ESTAMPA[R.estampa]()}</g>` : '';
+  const capa = R.capa ? wrap(part(`M330 172C296 260 268 350 ${n(252 - p.st * 2)} 440Q330 466 408 456Q488 466 ${n(564 - p.st * 2)} 440C548 350 522 260 488 172Z`, R.capa)) : '';
   const haltere = p.anilha ? `<g>${[-1, 1].map((s) => `<rect x="${n(p.x + s * 106 - 9)}" y="${n(p.lhy - 25)}" width="18" height="50" rx="7" fill="#24324A"/><rect x="${n(p.x + s * 89 - 11)}" y="${n(p.lhy - 38)}" width="22" height="76" rx="9" fill="#384A6E"/>`).join('')}<path d="M${n(p.x - 90)} ${n(p.lhy)}H${n(p.x + 90)}" stroke="#7F8B99" stroke-width="9"/></g>` : '';
   const maos = p.halter ? pesinho(p.lhx, p.lhy) + pesinho(p.rhx, p.rhy) : p.anilha ? [p.lhx, p.rhx].map((x) => `<circle cx="${n(x)}" cy="${n(p.lhy)}" r="${c.hand}" fill="${A.skin}"/>`).join('') : '';
-  return `${p.atras ? haltere : ''}${l.leg}${r.leg}${l.back}${r.back}${wrap(peito + part(P.shorts, A.navy) + part(P.shirt, A.shirt) + (PESCOCO[A.neck] || PESCOCO.nada)())}${p.trofeu ? trofeu(p.x, (p.lhy + p.rhy) / 2) : ''}${p.atras ? '' : haltere}${l.front}${l.curva}${r.front}${r.curva}${maos}${wrap(`<g transform="rotate(${n(p.head)} 415 180)">${rosto(p, t)}</g>`)}`;
+  return `${p.atras ? haltere : ''}${capa}${l.leg}${r.leg}${l.back}${r.back}${wrap(peito + part(P.shorts, A.navy) + part(P.shirt, A.shirt) + estampa + (PESCOCO[A.neck] || PESCOCO.nada)())}${p.trofeu ? trofeu(p.x, (p.lhy + p.rhy) / 2) : ''}${p.atras ? '' : haltere}${l.front}${l.curva}${r.front}${r.curva}${maos}${objetos(p)}${wrap(`<g transform="rotate(${n(p.head)} 415 180)">${rosto(p, t)}</g>`)}`;
 }
 
 // ---------- Animações ----------
@@ -180,12 +281,48 @@ const ANIMS = {
     const p = base(c), b = Math.sin(t * 5); p.y += 4 + b * 2; hands(p, c, 'l', -.2, .86 + b * .02); hands(p, c, 'r', -.2, .86 + b * .02); p.trofeu = 1; p.eyes = 'happy'; p.mouth = .8; p.r = Math.sin(t * 2.5) * 2; p.st = b * 3; return p; } },
   acena: { fn(t, c) {
     const p = base(c), b = Math.sin(t * 2.4), w = Math.sin(t * 9); p.y += b * 1.6; p.lhy += b * 1.5; hands(p, c, 'r', .42 + w * .1, .62); p.eyes = 'happy'; p.mouth = .5; p.head = 4; return p; } },
+  corda: { fn(t, c) {
+    const p = base(c), w = t * 2 * PI / .8, h = Math.max(0, Math.cos(w)); p.y -= h * 15; p.lfy -= h * 15; p.rfy -= h * 15; p.sq = (1 - h) * .03; hands(p, c, 'l', .46 + Math.sin(w) * .04, -.34 + Math.cos(w) * .04); hands(p, c, 'r', .46 + Math.sin(w) * .04, -.34 + Math.cos(w) * .04);
+    p.corda = Math.cos(w) || .01; p.cordaFrente = Math.sin(w) < 0; p.eyes = 'happy'; p.mouth = .4; p.st = Math.sin(w) * 4; p.suor = 1; return p; } },
+  esteira: { fn(t, c) {
+    const p = base(c), w = t * 2 * PI / .72, s = Math.sin(w); p.y += -9 - Math.abs(s) * 6; p.lfy -= 9 + Math.max(0, s) * 24; p.rfy -= 9 + Math.max(0, -s) * 24; p.lfx += 8; p.rfx -= 8;
+    p.lhx = p.x - 60; p.rhx = p.x + 60; p.lhy = p.y - 4 + s * 24; p.rhy = p.y - 4 - s * 24; p.len = .92; p.r = s * 2; p.head = -s * 2; p.st = s * 5; p.mouth = .3; p.esteira = t; p.suor = 1; p.blink = blinkAt(t); return p; } },
+  boxe: { fn(t, c) {
+    const p = base(c), u = (t % 1.6) / 1.6, soco = (q) => { const k = (u - q + 1) % 1; return k < .1 ? ease(k / .1) : k < .3 ? 1 - ease((k - .1) / .2) : 0; }, a = soco(.1), b = soco(.6), s = Math.sin(t * 7.8);
+    p.x = 100 + (a + b) * 7; p.lfx -= 38; p.rfx -= 22; p.y += Math.abs(s) * 3; p.r = (a + b) * 5; p.luvas = 1; p.len = .95;
+    p.rhx = lerp(p.x + 44, 190, a); p.rhy = lerp(p.y - 22, p.y - 38, a); p.lhx = lerp(p.x - 34, 184, b); p.lhy = lerp(p.y - 16, p.y - 20, b); p.saco = Math.max(a, b) * 7 + Math.sin(t * 7.8) * 1.5;
+    p.eyes = a + b > .3 ? 'force' : 'open'; p.brow = -2; p.look = 3; p.st = -(a + b) * 6; p.suor = 1; return p; } },
+  alonga: { fn(t, c) {
+    const p = base(c), s = Math.sin(t * 1.3), k = Math.sign(s) * ease(Math.abs(s)), g = k * 15 * PI / 180; p.r = k * 15; p.x += k * 5; const cx = p.x + Math.sin(g) * 116, cy = p.y - Math.cos(g) * 116;
+    p.lhx = cx - 9 * Math.cos(g); p.lhy = cy - 9 * Math.sin(g); p.rhx = cx + 9 * Math.cos(g); p.rhy = cy + 9 * Math.sin(g); p.lfx -= 8; p.rfx += 8; p.eyes = Math.abs(s) > .6 ? 'happy' : 'open'; p.st = -k * 5; p.head = -k * 4; return p; } },
+  puxador: { fn(t, c) {
+    const p = base(c), k = vaiVem(t, 2.6); hands(p, c, 'l', lerp(.34, .42, k), lerp(.84, .1, k)); hands(p, c, 'r', lerp(.34, .42, k), lerp(.84, .1, k)); p.puxa = 1; p.sq = k * .02; p.suor = 1;
+    p.eyes = k > .1 && k < .95 ? 'force' : 'open'; p.brow = k * 2; p.st = k > .1 ? Math.sin(t * 30) * 2 : 0; return p; } },
+  kettle: { fn(t, c) {
+    const p = base(c), k = (1 - Math.cos(t * 2 * PI / 1.7)) / 2; p.y += (1 - k) * 13; p.sq = (1 - k) * .04; p.lfx -= 12; p.rfx += 12; const y = lerp(p.y + 29, p.y - 34, k); p.lhx = p.x - 9; p.rhx = p.x + 9; p.lhy = p.rhy = y; p.len = .9; p.kettle = 1; p.suor = 1;
+    p.eyes = k > .15 && k < .85 ? 'force' : 'open'; p.st = (k - .5) * 8; return p; } },
+  agua: { fn(t, c) {
+    const p = base(c), u = (t % 4) / 4, k = u < .2 ? ease(u / .2) : u < .6 ? 1 : u < .78 ? 1 - ease((u - .6) / .18) : 0; p.rhx = lerp(p.x + 62, p.x + 26, k); p.rhy = lerp(p.y - 6, p.y - 42, k); p.garrafa = lerp(6, -118, k); p.head = -k * 7; p.y += Math.sin(t * 2.4) * 1.2; p.len = .95;
+    p.eyes = k > .5 || u > .78 ? 'happy' : 'open'; p.mouth = u > .8 ? .5 : 0; p.st = k > .9 ? Math.sin(t * 16) * 2 : 0; p.suor = 1; return p; } },
+  joinha: { dur: 1.7, fn(t, c) {
+    const p = base(c), q = t % 2.4, k = pop((q - .08) / .3) * (1 - ease((q - 2.2) / .2)), e = clamp(k); p.rhx = lerp(p.rhx, p.x + 66, e); p.rhy = lerp(p.rhy, p.y - 24, e); p.dedao = .75 + .55 * Math.max(0, k); p.len = .93; p.y += Math.sin(t * 5) * 1.6; p.r = -3 * e; p.head = 6 * e; p.eyes = 'happy'; p.mouth = .7 * e; p.st = Math.sin(t * 16) * 3 * e; p.fx = 'check'; return p; } },
+  palmas: { dur: 1.7, fn(t, c) {
+    const p = base(c), k = Math.abs(Math.cos(t * 11)), e = ease(t / .15); p.y -= (1 - k) * 4; p.lhx = lerp(p.lhx, p.x - 12 - k * 22, e); p.rhx = lerp(p.rhx, p.x + 12 + k * 22, e); p.lhy = lerp(p.lhy, p.y + 4, e); p.rhy = lerp(p.rhy, p.y + 2, e); p.len = .88; p.eyes = 'happy'; p.mouth = .8; p.head = Math.sin(t * 5.5) * 5; p.st = (k - .5) * 6; p.palma = 1 - k; p.fx = 'check'; return p; } },
+  medita: { fn(t, c) {
+    const p = base(c), b = Math.sin(t * 1.6); p.y += 14 + b * 5; p.lfx = p.x + 16; p.rfx = p.x - 16; p.lfy = p.rfy = p.y + 88; p.lhx = p.x - 62; p.rhx = p.x + 62; p.lhy = p.rhy = p.y + 40; p.eyes = 'sleep'; p.acordado = 1; p.brow = 1; p.st = b * 2; p.head = b; return p; } },
+  coracao: { dur: 3.4, fn(t, c) {
+    const p = base(c), e = ease(t / .3), b = Math.sin(t * 6); p.y += b * 2 * e; hands(p, c, 'l', -.2, .95, e); hands(p, c, 'r', -.2, .95, e); p.r = Math.sin(t * 3) * 3 * e; p.eyes = 'happy'; p.mouth = .6 * e; p.st = b * 4 * e; p.head = Math.sin(t * 3) * 4 * e; p.fx = 'coracoes'; return p; } },
+  selfie: { fn(t, c) {
+    const p = base(c), q = t % 3, b = Math.sin(t * 2.4); hands(p, c, 'r', .56, .5); hands(p, c, 'l', .28, .2); p.y += b * 1.4; p.head = 9; p.r = 3; p.celular = 1; p.flash = q > 1.6 && q < 1.95 ? Math.sin((q - 1.6) / .35 * PI) : 0; p.eyes = 'happy'; p.mouth = .6; p.st = b * 2; p.look = 3; return p; } },
+  disco: { dur: 3.4, fn(t, c) {
+    const p = base(c), e = ease(t / .25), k = (1 + Math.sin(t * 7.5)) / 2, z = ease(k), sw = lerp(-1, 1, z); hands(p, c, 'r', lerp(-.72, .5, z), lerp(-.55, .8, z), e); p.x += sw * 6 * e; p.r = sw * 6 * e; p.y += (1 - Math.abs(sw)) * 5; p.lfx -= 9; p.rfx += 9; p.rfy -= (1 - z) * 9 * e; p.eyes = 'happy'; p.mouth = .7 * e; p.head = -sw * 6; p.st = sw * 6; p.fx = 'confete'; return p; } },
   sofa: { fn(t, c) {
     const p = base(c), b = Math.sin(t * 1.8); p.y += 12 + b * 1.2; p.sofa = 1; hands(p, c, 'l', .42, .02); hands(p, c, 'r', .42, .02); p.lfx -= 10; p.rfx += 10 + Math.sin(t * 6) * 2; p.eyes = 'happy'; p.head = Math.sin(t * 1.2) * 4; p.st = b * 2; return p; } }
 };
 
 const COLORS = ['#F2B705', '#E5493A', '#3A8FD9', '#fff', '#7BD69C'];
 const FX = {
+  coracoes: (t) => Array.from({ length: 9 }, (_, i) => { const q = (t * .55 + i * .37) % 1; return t < .3 ? '' : `<path d="${CORACAO}" transform="translate(${n(130 + ((i * 47) % 190 - 92) + Math.sin(q * 6 + i) * 7)} ${n(150 - q * 150)}) scale(${n((.3 + (i % 3) * .14) * 100) / 100})" fill="${['#E03262', '#F2559B', '#FF8A7A'][i % 3]}" opacity="${n(Math.sin(q * PI) * 10) / 10}"/>`; }).join(''),
   check: (t) => { const k = pop((t - .3) / .35), o = 1 - ease((t - 1.35) / .3), r = clamp((t - .35) / .5); return t < .3 ? '' : `<g transform="translate(40 62)" opacity="${n(o * 10) / 10}">${Array.from({ length: 8 }, (_, i) => `<path d="M0 ${n(-24 - r * 9)}v${n(-9 * (1 - r))}" transform="rotate(${i * 45})" stroke="#F2B705" stroke-width="4" stroke-linecap="round"/>`).join('')}<g transform="scale(${n(k * 100) / 100})"><circle r="22" fill="#fff"/><path d="M-9 0l6 7 12 -13" fill="none" stroke="#1F9D55" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></g></g>`; },
   confete: (t) => Array.from({ length: 26 }, (_, i) => { const s = (i * 0.618) % 1, q = t - (i % 13) * .1; return q < 0 || q > 2 ? '' : `<rect x="-4" y="-3" width="8" height="6" rx="1.5" fill="${COLORS[i % 5]}" transform="translate(${n(12 + s * 236 + Math.sin(q * 4 + i) * 8)} ${n(-4 + q * 135)}) rotate(${n(q * 300 + i * 50)})"/>`; }).join(''),
   raios: (t) => { const o = ease(t / .3) * (1 - ease((t - 3) / .4)); return `<g transform="translate(130 160) rotate(${n(t * 24)})" opacity="${n(o * 4) / 10}">${Array.from({ length: 12 }, (_, i) => `<path d="M-9 -175L9 -175L0 0Z" transform="rotate(${i * 30})" fill="#F2B705"/>`).join('')}</g>`; },
@@ -195,6 +332,7 @@ const FX = {
 // Desenha um instante. "limpo" tira chão, círculo e efeitos (retratos e itens da loja).
 function quadro(p, t, av, { locked = false, limpo = false } = {}) {
   vestir(av, locked);
+  if (p.bar && !['nada', 'bone', 'fone'].includes(A.head)) { p.y += 11; p.lfy += 11; p.rfy += 11; }   // chapéu alto não passa da barra
   const c = C, a = p.r * PI / 180, sx = 1 + p.sq, sy = 1 - p.sq, B = c.bar;
   const at = (x, y) => [p.x + x * sx * Math.cos(a) - y * sy * Math.sin(a), p.y + x * sx * Math.sin(a) + y * sy * Math.cos(a)];
   const corpo = boneco(p, t, c, at);
@@ -204,13 +342,23 @@ function quadro(p, t, av, { locked = false, limpo = false } = {}) {
   const barra = p.bar > .5 ? `<path d="M14 268V${B - 6}M246 268V${B - 6}" stroke="${NAVY}" stroke-width="10" stroke-linecap="round"/><path d="M14 ${B}H246" stroke="${STEEL}" stroke-width="8"/>` : '';
   const cabos = p.cabos ? `<path d="M10 268V24M250 268V24" stroke="${NAVY}" stroke-width="12" stroke-linecap="round"/><path d="M10 40L${n(p.lhx)} ${n(p.lhy)}M250 40L${n(p.rhx)} ${n(p.rhy)}" stroke="${STEEL}" stroke-width="3"/>` : '';
   const sofa = p.sofa ? `<rect x="10" y="126" width="240" height="118" rx="26" fill="#D9583F"/><rect x="24" y="206" width="212" height="46" rx="14" fill="#EE7358"/><rect x="0" y="168" width="38" height="88" rx="17" fill="#C44A33"/><rect x="222" y="168" width="38" height="88" rx="17" fill="#C44A33"/>` : '';
+  const volta = p.corda ? `<path d="M${n(p.lhx)} ${n(p.lhy)}C${n(p.lhx - 46)} ${n(lerp(-56, 296, (1 + p.corda) / 2))} ${n(p.rhx + 46)} ${n(lerp(-56, 296, (1 + p.corda) / 2))} ${n(p.rhx)} ${n(p.rhy)}" fill="none" stroke="#DB2B2B" stroke-width="5" stroke-linecap="round"/>` : '';
+  const esteira = p.esteira === undefined ? '' : `<path d="M34 256L44 92M226 256L216 92" stroke="${NAVY}" stroke-width="10" stroke-linecap="round"/><path d="M44 118H70M216 118H190" stroke="${STEEL}" stroke-width="8" stroke-linecap="round"/><rect x="28" y="248" width="204" height="17" rx="8" fill="#384A6E"/>${[0, 1, 2, 3, 4].map((i) => `<rect x="${n(42 + (i * 38 + p.esteira * 90) % 172)}" y="254" width="13" height="5" rx="2.5" fill="#8FA1C0"/>`).join('')}`;
+  const saco = p.saco === undefined ? '' : `<g transform="translate(-9 0) rotate(${n(-p.saco)} 218 -14)"><path d="M218 -14V44" stroke="${STEEL}" stroke-width="5"/><rect x="194" y="42" width="48" height="142" rx="19" fill="#B5352B"/><path d="M194 82H242M194 142H242" stroke="#F3D9C4" stroke-width="6"/></g>`;
   const suor = p.suor ? [0, 1, 2].map((i) => { const q = (t * .8 + i / 3) % 1, s = i % 2 ? 1 : -1; return `<path d="M0 -7Q6 2 0 5Q-6 2 0 -7Z" fill="#4F9BD0" opacity="${n(Math.sin(q * PI))}" transform="translate(${n(p.x + s * (34 + q * 34))} ${n(p.y - 78 - Math.sin(q * PI) * 16 + q * 14)}) rotate(${s * 50})"/>`; }).join('') : '';
-  return `<circle cx="130" cy="150" r="118" fill="#fff" opacity=".35"/>${atras ? fx : ''}<ellipse cx="${n(p.x)}" cy="264" rx="${n(72 - (c.root - p.y) * .25)}" ry="7" fill="${NAVY}" opacity=".2"/>${sofa}${barra}${cabos}${corpo}${brilho}${suor}${atras ? '' : fx}`;
+  return `<circle cx="130" cy="150" r="118" fill="#fff" opacity=".35"/>${atras ? fx : ''}<ellipse cx="${n(p.x)}" cy="264" rx="${n(72 - (c.root - p.y) * .25)}" ry="7" fill="${NAVY}" opacity=".2"/>${sofa}${barra}${cabos}${esteira}${saco}${p.cordaFrente ? '' : volta}${corpo}${p.cordaFrente ? volta : ''}${brilho}${suor}${atras ? '' : fx}`;
 }
 
 // ---------- O que o app usa ----------
 const RETRATO = '54 40 140 140', INTEIRO = '18 34 224 238';
-const CENAS = { back: 'barra', leg: 'agacha', squat: 'agacha', glute: 'terra', barbell: 'peito', bicep: 'rosca', shoulder: 'ombro', body: 'pula', trophy: 'trofeu', rest: 'sofa', hi: 'acena' };
+// Cada treino tem uma ou mais poses; troca a cada dia, para o Início não ficar sempre igual.
+const CENAS = { back: ['barra', 'puxador'], leg: ['agacha', 'kettle'], squat: ['kettle', 'agacha'], glute: ['terra', 'kettle'], barbell: ['peito'], bicep: ['rosca'], shoulder: ['ombro', 'boxe'], body: ['pula', 'corda', 'esteira'], trophy: ['trofeu'], rest: ['sofa', 'medita', 'agua', 'alonga'], hi: ['acena', 'joinha'] };
+const REACOES = { serie: ['serie', 'joinha', 'palmas'], pronto: ['pronto', 'disco', 'coracao'], recorde: ['recorde'] };
+const dia = () => { const d = new Date(); return Math.floor((d - d.getTimezoneOffset() * 6e4) / 864e5); };
+const daVez = (lista, k) => lista[k % lista.length];
+let vezes = 0;
+export const reacao = (nome) => daVez(REACOES[nome] || [nome], vezes++);
+export const POSES = Object.keys(ANIMS);
 const attr = (av, nome, modo, vez) => `data-anim="${nome}" data-modo="${modo}" data-av="${encodeURIComponent(JSON.stringify(av))}"${vez ? ' data-vez="1"' : ''}`;
 
 // Figura do Treinitto. Pequena vira retrato (cabeça e ombros); grande aparece inteira.
@@ -221,7 +369,7 @@ export function avatarSvg(av = DEFAULT_AVATAR, width = 120, { locked = false, cl
 }
 // Cena do topo do Início: ele fazendo o treino (o "ico" em content.js).
 export function sceneSvg(ico, av, cls = '', vivo = false) {
-  const nome = CENAS[ico] || 'acena', t = vivo ? performance.now() / 1000 : .9;
+  const nome = ANIMS[ico] ? ico : daVez(CENAS[ico] || CENAS.hi, dia()), t = vivo ? performance.now() / 1000 : .9;
   return `<svg class="cena ${cls}" viewBox="0 -14 260 286" width="260" height="286" aria-hidden="true" ${vivo ? attr(av, nome, 'cena') : ''}>${quadro(ANIMS[nome].fn(t, C), t, av)}</svg>`;
 }
 // Reação rápida por cima da tela (não recebe toque); devolve a duração em ms.

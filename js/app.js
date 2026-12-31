@@ -8,9 +8,9 @@ import { LINE_ICONS } from './line-icons.js';
 import { unitAt, lessonById, splitAt, orderAt, orderedSeq, splitForDays, SPLITS, exercises, workouts, levels, goals, rules, alternatives, prescribe, GOAL_RX } from './content.js';
 import { registerFichas, applyEdits, isEdited, editRemove, editSwap, editAdd, editName, resetEdit, createFicha, touch, newId,
   liveFichas, activeFicha, liveTrainings, usableTrainings, splitOfFicha, workoutKey, buildTrainings, BUILD } from './fichas.js';
-import { levelInfo, stagePreset, STAGES, WEEKDAYS, defaultDays, missedDays, AVATAR_CATS, AVATAR_ITEMS, DEFAULT_AVATAR, itemOf, isFree } from './game.js';
+import { levelInfo, stagePreset, STAGES, WEEKDAYS, defaultDays, missedDays, AVATAR_CATS, AVATAR_ITEMS, DEFAULT_AVATAR, itemOf, arruma, isFree } from './game.js';
 import { achievementGroups, achievements, BADGE_ART } from './conquistas.js';
-import { avatarSvg, sceneSvg, reactionSvg, duration, animate, phaseColor } from './treinitto.js';
+import { avatarSvg, sceneSvg, reactionSvg, reacao, duration, animate, phaseColor } from './treinitto.js';
 import * as data from './data.js';
 
 const $app = document.getElementById('app');
@@ -182,7 +182,7 @@ const bottomNav = (active) => {
   </nav>`;
 };
 
-const myAvatarBase = () => ({ ...DEFAULT_AVATAR, ...(profile.avatar || stagePreset(levelInfo(profile.xp).stage)) });
+const myAvatarBase = () => arruma({ ...DEFAULT_AVATAR, ...(profile.avatar || stagePreset(levelInfo(profile.xp).stage)) });
 // Itens que mudam entre uma fase e outra (para vestir o novo ao evoluir).
 function stageDiff(from, to) {
   const a = stagePreset(from), b = stagePreset(to), out = {};
@@ -1983,7 +1983,7 @@ function shopView() {
       : owned ? ''
       : it.level ? `<span class="shop-item__tag">${icon.lock(12)} Nv ${it.level}</span>`
       : `<span class="shop-item__tag ${coins >= it.price ? 'shop-item__tag--buy' : ''}">${icon.coin(14)} ${it.price}</span>`;
-    return `<li><button type="button" class="shop-item ${worn ? 'shop-item--worn' : ''} ${trying ? 'shop-item--try' : ''} ${owned ? '' : 'shop-item--locked'}"
+    return `${it.grupo ? `<li class="shop-grid__title">${it.grupo}</li>` : ''}<li><button type="button" class="shop-item ${worn ? 'shop-item--worn' : ''} ${trying ? 'shop-item--try' : ''} ${owned ? '' : 'shop-item--locked'}"
         data-action="shop-item" data-cat="${cat}" data-id="${it.id}" aria-label="${esc(it.name)}${worn ? ', vestindo' : owned ? '' : it.level ? `, libera no nível ${it.level}` : `, ${it.price} moedas`}">
         ${avatarSvg({ ...base, [cat]: it.id }, 96, { inteiro: cat === 'plates' || cat === 'neck', className: 'shop-item__img' })}
         <b>${esc(it.name)}</b>${status}
@@ -2394,6 +2394,7 @@ function celebrateExercise() {
 function react(anim) {
   document.querySelector('.reacao')?.remove();
   if (reducedMotion()) return;
+  anim = reacao(anim);
   const el = document.createElement('div');
   el.className = 'reacao';
   el.dataset.anim = anim;

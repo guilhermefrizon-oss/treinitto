@@ -1812,12 +1812,11 @@ function treinosView() {
             ${w.level ? `<span class="tag">${icon.layers(13)}${esc(levelName(w.level))}</span>` : ''}
             ${w.minutes ? `<span class="tag">${icon.timer(13)}${w.minutes} min</span>` : ''}
             ${v ? `<span class="tag">${icon.weight(13)}${fmtNum(Math.round(v))} kg</span>` : ''}
-            <span class="tag">${icon.bolt(13)}${w.xp} XP</span>
           </span>
         </span>
         <span class="hist__chev" aria-hidden="true">${icon.back(18)}</span>
       </summary>
-      ${editing ? fixForm(w, list.indexOf(w)) : `<ul class="hist__ex">${exRows || '<li><span>Sem séries registradas</span></li>'}</ul>
+      ${editing ? fixForm(w, list.indexOf(w)) : `<ul class="hist__ex">${exRows || '<li><span>Sem séries registradas</span></li>'}${w.xp ? `<li><span>${w.xp} XP</span></li>` : ''}</ul>
       <div class="hist__actions">
         ${w.results?.length ? `<button type="button" class="pill-btn" data-action="fix-workout" data-at="${at}">Corrigir</button>` : ''}
         <button type="button" class="pill-btn" data-action="delete-workout" data-at="${w.at || ''}" data-i="${list.indexOf(w)}">Apagar este treino</button>
@@ -1854,7 +1853,7 @@ function treinosView() {
     <ul class="evo">${g.rows.map((e) => {
       const ex = exercises[e.id];
       const diff = gain(e.from, e.to, ex);
-      return `<li><span>${esc(ex.name)}</span><span class="evo__val">${fmtLoad(e.from, ex)} → <b>${fmtLoad(e.to, ex)}</b>${diff ? `<em${diff < 0 ? ' class="evo__down"' : ''}>${e.to > e.from ? '+' : '−'}${fmtNum(Math.abs(diff))}</em>` : ''}</span></li>`;
+      return `<li><span class="evo__text"><span>${esc(ex.name)}</span><span class="evo__val">${e.from && e.to ? fmtNum(e.from) : fmtLoad(e.from, ex)} → <b>${fmtLoad(e.to, ex)}</b></span></span>${diff ? `<em${diff < 0 ? ' class="evo__down"' : ''}>${e.to > e.from ? '+' : '−'}${fmtNum(Math.abs(diff))}</em>` : ''}</li>`;
     }).join('')}</ul>`).join('')}` : ''}
 
     <div class="spacer"></div>

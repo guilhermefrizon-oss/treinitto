@@ -595,13 +595,15 @@ button.node { padding: 0; }
 .hist__ex, .evo { list-style: none; }
 .hist__ex { margin: 0; padding: 0 14px 12px; display: flex; flex-direction: column; gap: 6px; border-top: 2px solid var(--line); padding-top: 10px; }
 .hist__ex li, .evo li { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; font-weight: 600; }
-.hist__ex li span:last-child { color: var(--muted); text-align: right; }
+.hist__ex li { flex-direction: column; gap: 0; }
+.hist__ex li span + span { color: var(--muted); }
+.evo__text { display: flex; flex-direction: column; min-width: 0; }
 .evo li { padding: 10px 14px; border-radius: 12px; background: var(--card); border: 2px solid var(--line); }
 .evo__val { white-space: nowrap; color: var(--muted); }
 .evo__val b { color: var(--ink); }
-.evo__val em { font-style: normal; margin-left: 6px; padding: 1px 6px; border-radius: 999px; background: var(--green-l); color: var(--green-d); font-weight: 800; font-size: 12px; }
-.evo__val em.evo__down { background: #FBE6E2; color: var(--red-d); }
-:root[data-theme="dark"] .evo__val em.evo__down { background: var(--red-l); color: #FF8A7A; }
+.evo li em { flex: none; align-self: center; font-style: normal; padding: 1px 6px; border-radius: 999px; background: var(--green-l); color: var(--green-d); font-weight: 800; font-size: 12px; }
+.evo li em.evo__down { background: #FBE6E2; color: var(--red-d); }
+:root[data-theme="dark"] .evo li em.evo__down { background: var(--red-l); color: #FF8A7A; }
 .evo__group { margin: 8px 0 0; font-size: 15px; font-weight: 800; }
 
 .stepper > span { white-space: nowrap; }

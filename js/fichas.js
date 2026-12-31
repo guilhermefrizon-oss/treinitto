@@ -43,7 +43,7 @@ export function registerFichas(profile) {
 const EMPTY = () => ({ swaps: {}, removed: [], added: [] });
 export const isEdited = (e) => Boolean(e && (e.name || e.removed?.length || e.added?.length || Object.keys(e.swaps || {}).length));
 
-const rxFor = (id, sets, goal, level) => (id === 'cardio'
+const rxFor = (id, sets, goal, level) => (exercises[id].kind === 'cardio'
   ? { id, sets: 1, repMin: 15, repMax: 15, rest: 0 }
   : prescribe([{ id, sets, own: true, fixed: exercises[id].unit === 's' ? 30 : undefined }], goal, level)[0]);
 
@@ -58,7 +58,7 @@ export function applyEdits(items, edit, goal, level) {
     return it.custom && exercises[to].unit === exercises[it.id].unit ? { ...it, id: to, note: undefined } : rx;
   });
   (edit.added || []).filter((id) => exercises[id] && !out.some((it) => it.id === id)).forEach((id) => {
-    const at = out.at(-1)?.id === 'cardio' ? out.length - 1 : out.length;
+    const at = exercises[out.at(-1)?.id]?.kind === 'cardio' ? out.length - 1 : out.length;
     out.splice(at, 0, rxFor(id, 3, goal, level));
   });
   return out;

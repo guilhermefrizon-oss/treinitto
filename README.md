@@ -109,7 +109,7 @@ Divisão **ABCD** (5–6 dias):
 - **C · Costas e bíceps**
 - **D · Ombro e abdômen**
 
-**A trilha é infinita:** cada unidade é uma volta do ABCD mais um nó especial (**Baú bônus** de core; a cada 3 unidades, o **Desafio de corpo todo**). As unidades são geradas sob demanda por `unitAt(n)` em `js/content.js`, com nomes em rodízio (Base, Constância, Progressão, Força…; depois *Base II*…). A tela mostra só a unidade anterior, a atual e a próxima, e abre já rolada no treino da vez. **Todos os treinos ficam abertos:** o da vez aparece em destaque (COMEÇAR), mas a pessoa pode tocar em qualquer outro e fazer na ordem que quiser. Ao tocar num círculo, escolhe o nível do dia:
+**A trilha é infinita:** cada unidade é uma volta do ABCD mais o **Baú bônus** de core (menos a cada 3 unidades, que ficam só com os treinos). As unidades são geradas sob demanda por `unitAt(n)` em `js/content.js`, com nomes em rodízio (Base, Constância, Progressão, Força…; depois *Base II*…). A tela mostra só a unidade anterior, a atual e a próxima, e abre já rolada no treino da vez. **Todos os treinos ficam abertos:** o da vez aparece em destaque (COMEÇAR), mas a pessoa pode tocar em qualquer outro e fazer na ordem que quiser. Ao tocar num círculo, escolhe o nível do dia:
 
 - **Leve:** 4–5 exercícios, mais máquinas
 - **Normal:** 5–6 exercícios, o treino completo

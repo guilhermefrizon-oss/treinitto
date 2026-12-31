@@ -51,6 +51,7 @@ const weekday = (iso) => new Date(`${iso}T12:00:00`).toLocaleDateString('pt-BR',
 // "30 kg × 10 · 10 · 9" (mesma carga) ou "30×10 · 32,5×8" (cargas diferentes)
 function fmtSets(sets, ex) {
   if (!sets?.length) return '';
+  if (ex?.unit === 'min') return sets.map((x) => fmtReps(x.reps, ex)).join(' · ');
   const same = sets.every((x) => x.load === sets[0].load);
   if (same) return `${fmtLoad(sets[0].load, ex)} × ${sets.map((x) => fmtReps(x.reps, ex)).join(' · ')}`;
   return sets.map((x) => `${fmtNum(x.load)}×${fmtReps(x.reps, ex)}`).join(' · ');
@@ -319,10 +320,13 @@ const deloadLoad = (load, ex) => ex.assisted ? Math.max(load + ex.increment, Mat
 const workoutOf = (lesson) => workouts[lesson.workout];
 const trainingName = (key) => profile.edits?.[key]?.name || workouts[key].name;
 const lessonTitle = (lesson) => trainingName(lesson.workout);
+// "3 × 8-10"; cardio de uma vez só é apenas o tempo.
+const fmtPlan = (item, ex) => (isCardio(item.id) && item.sets === 1 ? fmtTarget(item, ex) : `${item.sets} × ${fmtTarget(item, ex)}`);
+const isCardio = (id) => exercises[id]?.kind === 'cardio';
 // Duração estimada: cada série (execução + descanso do exercício) + minutos de cardio.
 const planStats = (plan) => {
-  const sets = plan.filter((i) => i.id !== 'cardio').reduce((n, i) => n + i.sets, 0);
-  const secs = plan.reduce((t, i) => t + (i.id === 'cardio' ? i.repMin * 60 : i.sets * (rules.secondsPerSet + (i.rest ?? 90))), 0);
+  const sets = plan.filter((i) => !isCardio(i.id)).reduce((n, i) => n + i.sets, 0);
+  const secs = plan.reduce((t, i) => t + (isCardio(i.id) ? i.repMin * 60 : i.sets * (rules.secondsPerSet + (i.rest ?? 90))), 0);
   return { exercises: plan.length, sets, minutes: Math.max(10, Math.round(secs / 60 / 5) * 5) };
 };
 const planOf = (key, levelId) => applyEdits(prescribe(workouts[key][levelId], profile.goal || 'massa', levelId), profile.edits?.[key], profile.goal || 'massa', levelId);
@@ -669,7 +673,7 @@ const views = {
         ? `<span class="stepper"><button type="button" data-action="load" data-d="-1" aria-label="Diminuir carga">−</button>${kgInput('set', s.load)}<button type="button" data-action="load" data-d="1" aria-label="Aumentar carga">+</button></span>`
         : `<span>${ex.increment ? fmtNum(s.load) : fmtLoad(s.load, ex)}</span>`;
       const reps = editable
-        ? `<span class="stepper"><button type="button" data-action="reps" data-d="-1" aria-label="${ex.unit === 's' ? 'Menos segundos' : 'Menos repetições'}">−</button><span>${fmtReps(s.reps, ex)}</span><button type="button" data-action="reps" data-d="1" aria-label="${ex.unit === 's' ? 'Mais segundos' : 'Mais repetições'}">+</button></span>`
+        ? `<span class="stepper"><button type="button" data-action="reps" data-d="-1" aria-label="${ex.unit === 's' ? 'Menos segundos' : ex.unit === 'min' ? 'Menos minutos' : 'Menos repetições'}">−</button><span>${ex.unit === 'min' ? s.reps : fmtReps(s.reps, ex)}</span><button type="button" data-action="reps" data-d="1" aria-label="${ex.unit === 's' ? 'Mais segundos' : ex.unit === 'min' ? 'Mais minutos' : 'Mais repetições'}">+</button></span>`
         : `<span>${fmtReps(s.reps, ex)}</span>`;
       const lastDone = s.done && (i === currentSet - 1 || (allDone && i === sets.length - 1));
       const burst = session.popSet === i ? `<span class="burst" aria-hidden="true">${'<i></i>'.repeat(8)}</span>` : '';
@@ -680,7 +684,7 @@ const views = {
           ? `<button type="button" class="set__tap" data-action="undo-set" aria-label="Desfazer série ${i + 1}">${circle}</button>`
           : `<span class="set__tap" aria-hidden="true">${circle}</span>`;
       const pop = session.popSet === i;
-      return `<li class="set ${cls} ${pop ? 'set--pop' : ''}"><span>${i + 1}</span>${load}${reps}${check}${pop ? `<span class="xp-float" aria-hidden="true">+${rules.xpPerSet} XP</span>` : ''}</li>`;
+      return `<li class="set ${cls} ${pop ? 'set--pop' : ''}"><span>${i + 1}</span>${ex.unit === 'min' ? '' : load}${reps}${check}${pop ? `<span class="xp-float" aria-hidden="true">+${rules.xpPerSet} XP</span>` : ''}</li>`;
     }).join('');
 
     const isLast = nextPending(exIndex) === -1;
@@ -688,7 +692,7 @@ const views = {
       ? `${ex.increment ? `<p class="notice">${gain(sets[0].load, nextLoad(item, sets), ex) > 0 ? `${icon.trend(18)} Próximo: ${fmtLoad(nextLoad(item, sets), ex)}` : `${icon.weight(18)} Próximo: ${fmtLoad(sets[0].load, ex)}`}</p>` : ''}
          <button type="button" class="btn btn--primary" data-action="next-exercise">${isLast ? `${icon.flag(22)} Finalizar` : `Próximo ${icon.arrow(22)}`}</button>`
       : `         ${session.restDoneFlash ? `<p class="notice notice--go">${icon.flame2(18)} Bora!</p>` : ''}
-         <button type="button" class="btn btn--primary" data-action="complete-set">${icon.check(22)} Concluir série ${currentSet + 1}</button>
+         <button type="button" class="btn btn--primary" data-action="complete-set">${icon.check(22)} ${ex.unit === 'min' && sets.length === 1 ? 'Concluir' : `Concluir série ${currentSet + 1}`}</button>
          ${item.rest && sets.some((x) => x.done) ? `<button type="button" class="btn btn--ghost" data-action="start-rest">${icon.timer(20)} Descansar ${item.rest} s</button>` : ''}`;
 
     const dropBtn = item.added
@@ -709,7 +713,7 @@ const views = {
         <button type="button" class="ex-head__media" data-action="toggle-media" aria-expanded="${showMedia}" aria-label="Ver vídeo e foto">${ex.img ? `<img src="assets/ex/${ex.img}-0.webp" alt="" width="96" height="72">` : icon.dumbbell(32)}<span aria-hidden="true">${showMedia ? icon.up(18) : icon.playLine(16)}</span></button>
         <div class="ex-head__text">
           <h1 class="display">${esc(ex.name)}</h1>
-          <small>${item.sets} × ${fmtTarget(item, ex)}${item.rest ? ` · descanso ${item.rest} s` : ''}</small>
+          <small>${fmtPlan(item, ex)}${item.rest ? ` · descanso ${item.rest} s` : ''}</small>
           ${last ? '' : `<span class="tag tag--new">${icon.flame2(14)}Novo</span>`}
         </div>
       </div>
@@ -720,11 +724,11 @@ const views = {
         ${warmupBlock()}
       </div>
       ${last ? `<p class="last-time">${icon.history(20)}<span>Última vez</span><b>${esc(last)}</b></p>` : ''}
-      <div class="sets">
+      <div class="sets ${ex.unit === 'min' ? 'sets--min' : ''}">
         ${newLoad ? '<p class="sets__hint">Ajuste a carga na série 1.</p>' : ''}
-        <div class="sets__head"><span aria-label="Série">#</span><span>${loadHead}</span><span>${ex.unit === 's' ? 'segundos' : ex.unit === 'min' ? 'minutos' : 'reps'}</span><span></span></div>
+        <div class="sets__head"><span aria-label="Série">#</span>${ex.unit === 'min' ? '' : `<span>${loadHead}</span>`}<span>${ex.unit === 's' ? 'segundos' : ex.unit === 'min' ? 'minutos' : 'reps'}</span><span></span></div>
         <ol style="list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px">${rows}</ol>
-        <button type="button" class="set-add" data-action="add-set">${icon.plus(18)} Adicionar série</button>
+        ${ex.unit === 'min' ? '' : `<button type="button" class="set-add" data-action="add-set">${icon.plus(18)} Adicionar série</button>`}
         ${sets.length > item.sets && !sets[sets.length - 1].done ? '<button type="button" class="linkbtn" data-action="remove-set">Remover série extra</button>' : ''}
       </div>
       <div class="spacer"></div>
@@ -910,14 +914,18 @@ function swapInto(i, newId) {
   // Recalcula faixa e descanso para o tipo do exercício novo (composto/isolado), mantendo as séries.
   const rx = prescribe([{ id: newId, sets: count, fixed: exercises[newId].unit === 's' ? (exercises[old.id].unit === 's' ? old.repMin : 30) : undefined }], profile.goal || 'massa', session.level.id)[0];
   // Treino da academia: a prescrição é da ficha, então só troca o exercício (sem a observação do antigo).
-  const next = old.custom ? { ...old, id: newId, note: undefined } : { ...old, id: newId, repMin: rx.repMin, repMax: rx.repMax, rest: rx.rest };
-  next.sets = count;
+  // De musculação para cardio (ou o contrário) nada da prescrição antiga serve. Entre cardios, o tempo continua.
+  const tipoMudou = isCardio(newId) !== isCardio(old.id);
+  const next = tipoMudou ? { ...old, id: newId, repMin: rx.repMin, repMax: rx.repMax, rest: rx.rest, custom: undefined, perSet: undefined, note: undefined }
+    : old.custom ? { ...old, id: newId, note: undefined }
+    : isCardio(newId) ? { ...old, id: newId } : { ...old, id: newId, repMin: rx.repMin, repMax: rx.repMax, rest: rx.rest };
+  next.sets = !tipoMudou ? count : isCardio(newId) ? 1 : 3;
   next.def = exercises[newId].custom ? exercises[newId] : undefined;
   if (next.id === original) delete next.swappedFrom; else next.swappedFrom = original;
   if (split) {
     // Exercício dividido não sobe nem desce carga: fez menos séries que o previsto de propósito.
     next.partial = true;
-    if (old.perSet) next.perSet = old.perSet.slice(done.length);
+    if (old.perSet && !tipoMudou) next.perSet = old.perSet.slice(done.length);
     session.items[i] = { ...old, sets: done.length, partial: true, perSet: old.perSet?.slice(0, done.length) };
     session.allSets[i] = done;
     session.status[i] = 'done';
@@ -1041,7 +1049,20 @@ function sheetFrame(close, titleId, title, sub, body) {
   </div>`;
 }
 
+// Cardio: escolhe o tempo e toca no aparelho.
+const CARDIOS = Object.keys(exercises).filter((id) => isCardio(id) && id !== 'cardio');
+const cardioMin = () => profile.cardioMin || 20;
+function cardioSheet() {
+  const inList = new Set(session.items.map((it) => it.id));
+  return sheetFrame('close-add', 'add-title', 'Adicionar cardio', '', `<div class="cardio-min">
+      <button type="button" data-action="cardio-min" data-d="-5" aria-label="5 minutos a menos"${cardioMin() <= 5 ? ' disabled' : ''}>−</button>
+      <p aria-live="polite"><b>${cardioMin()}</b> min</p>
+      <button type="button" data-action="cardio-min" data-d="5" aria-label="5 minutos a mais"${cardioMin() >= 120 ? ' disabled' : ''}>+</button>
+    </div>
+    <div class="add-list"><ul>${CARDIOS.map((id) => { const ex = exercises[id], tem = inList.has(id); return `<li class="add-row"><button type="button" class="ex-row__main" data-action="do-cardio" data-id="${id}"${tem ? ' disabled' : ''}><img class="ex-row__photo" src="assets/ex/${ex.img}-0.webp" alt="" loading="lazy" width="56" height="56"><span class="ex-row__text"><b>${esc(ex.name)}</b>${tem ? '<small>já está no treino</small>' : ''}</span>${tem ? '' : icon.plus(20)}</button></li>`; }).join('')}</ul></div>`);
+}
 function addSheet() {
+  if (session.adding === 'cardio') return cardioSheet();
   if (session.creating) return sheetFrame('close-add', 'add-title', 'Criar exercício', '', createForm('Peito', 'Criar e adicionar'));
   const inList = new Set(session.items.map((it) => it.id));
   const groups = CATEGORIES.map(([name]) => [name, Object.keys(exercises).filter((id) => categoryOf(id) === name).sort(byName)]);
@@ -1081,10 +1102,10 @@ function registerCustom() {
   registerFichas(profile);
 }
 
-function addExercise(id) {
+function addExercise(id, minutes = 15) {
   const timed = exercises[id].unit === 's';
-  const rx = id === 'cardio'
-    ? { id, sets: 1, repMin: 15, repMax: 15, rest: 0 }
+  const rx = isCardio(id)
+    ? { id, sets: 1, repMin: minutes, repMax: minutes, rest: 0 }
     : prescribe([{ id, sets: 3, fixed: timed ? 30 : undefined }], profile.goal || 'massa', session.level.id)[0];
   const item = { ...rx, added: true, def: exercises[id].custom ? exercises[id] : undefined };
   session.items.push(item);
@@ -1115,7 +1136,7 @@ function swapSheet(i) {
   };
   const done = session.allSets[i].filter((x) => x.done).length;
   const sub = session.missingPick ? 'Escolha o substituto. Ele entra no lugar nos próximos treinos.'
-    : done ? `${done > 1 ? `As ${done} séries feitas ficam` : 'A série feita fica'} em ${esc(ex.name)}` : `${esc(ex.name)} · ${item.sets} × ${fmtTarget(item, ex)}`;
+    : done ? `${done > 1 ? `As ${done} séries feitas ficam` : 'A série feita fica'} em ${esc(ex.name)}` : `${esc(ex.name)} · ${fmtPlan(item, ex)}`;
   return sheetFrame('close-swap', 'swap-title', 'Trocar exercício', sub,
     searchBox() + pickList(groups, 'do-swap', note)
     + (session.missingPick || done ? '' : '<button type="button" class="btn btn--ghost swap-missing" data-action="mark-unavailable">Não tem na minha academia</button>'));
@@ -1200,7 +1221,7 @@ function workoutList() {
     const doneSets = s.allSets[i].filter((x) => x.done).length;
     const loadTxt = ex.increment && !isNewLoad(item.id) ? fmtLoad(s.allSets[i][0].load, ex) : '';
     const status = state === 'skipped' ? 'pulado' : state === 'pending' && doneSets ? `${doneSets} de ${s.allSets[i].length} séries` : isCurrent ? 'agora' : '';
-    const meta = [`${item.sets} × ${fmtTarget(item, ex)}`, loadTxt, item.swappedFrom ? 'trocado' : '', status].filter(Boolean).join(' · ');
+    const meta = [fmtPlan(item, ex), loadTxt, item.swappedFrom ? 'trocado' : '', status].filter(Boolean).join(' · ');
     const canSwap = state === 'pending' && !allSetsDone(i);
     const swipe = state === 'pending' ? (canSwap ? 'both' : 'skip') : state === 'skipped' || item.added ? 'skip' : 'none';
     // Com o treino em andamento, a linha abre o exercício; antes de começar (ou já feito), abre os detalhes.
@@ -1251,7 +1272,10 @@ function workoutList() {
       ${!s.started && !s.reopen ? `<li class="ex-row ex-row--warm"><span class="ex-row__main"><span class="ex-row__photo">${icon.bike(26)}</span><span class="ex-row__text"><b>Aquecimento</b><small>5 min de bike ou esteira</small></span></span></li>` : ''}
       ${rows}
     </ol>
-    <button type="button" class="set-add" data-action="open-add">${icon.plus(18)} Adicionar exercício</button>
+    <div class="add-duo">
+      <button type="button" class="set-add" data-action="open-add" aria-label="Adicionar exercício">${icon.plus(18)} Exercício</button>
+      <button type="button" class="set-add" data-action="open-cardio" aria-label="Adicionar cardio">${icon.plus(18)} Cardio</button>
+    </div>
     <div class="spacer"></div>
     ${footer}
   </section>`;
@@ -1537,7 +1561,7 @@ function trainingView(fid, key, own) {
   const rows = plan.map((it) => {
     const ex = exercises[it.id];
     const photo = ex.img ? `<img class="ex-row__photo" src="assets/ex/${ex.img}-0.webp" alt="" width="56" height="56">` : `<span class="ex-row__photo">${icon.dumbbell(24)}</span>`;
-    return `<li><button type="button" class="set-row" data-action="ficha-ex" data-id="${it.id}">${photo}${fichaRow(esc(ex.name), `${it.sets} × ${fmtTarget(it, ex)}`, setChev())}</button></li>`;
+    return `<li><button type="button" class="set-row" data-action="ficha-ex" data-id="${it.id}">${photo}${fichaRow(esc(ex.name), fmtPlan(it, ex), setChev())}</button></li>`;
   }).join('');
   const edited = !own && isEdited(profile.edits?.[key]);
   return fichaScreen(`#/fichas/${fid}`, esc(trainingName(key)), `
@@ -1636,7 +1660,7 @@ function fichaPick(id) {
     const ficha = ownFicha(fid);
     const t = ficha.trainings.find((x) => workoutKey(x) === key);
     if (swapping) t.items = t.items.map((it) => (it.id === from ? { id, sets: it.sets, ...(it.custom && exercises[id].unit === exercises[from].unit ? { custom: { ...it.custom, note: undefined } } : {}) } : it));
-    else t.items.push({ id, sets: id === 'cardio' ? 1 : 3 });
+    else t.items.push({ id, sets: isCardio(id) ? 1 : 3 });
     // Exercício próprio viaja junto com o perfil.
     touch(ficha);
   });
@@ -3101,6 +3125,15 @@ const actions = {
   'open-swap': (el) => { closeSwap(); session.swapFor = Number(el.dataset.i); session.detailFor = null; render(); },
   'close-swap': () => { closeSwap(); render(); },
   'open-add': () => { session.adding = true; session.creating = false; session.addQuery = ''; session.detailFor = null; render(); },
+  'open-cardio': () => { session.adding = 'cardio'; session.creating = false; session.addQuery = ''; session.detailFor = null; render(); },
+  'cardio-min': (el) => {
+    profile.cardioMin = Math.min(120, Math.max(5, cardioMin() + Number(el.dataset.d)));
+    data.saveProfile(profile);
+    const top = $app.querySelector('.add-list')?.scrollTop;
+    render();
+    $app.querySelector('.add-list')?.scrollTo(0, top || 0);
+  },
+  'do-cardio': (el) => { addExercise(el.dataset.id, cardioMin()); render(); },
   'close-add': () => { session.adding = false; session.creating = false; render(); },
   'open-create': () => { if (fsheet) fsheet.creating = true; else session.creating = true; render(); },
   'close-create': () => { if (fsheet) fsheet.creating = false; else session.creating = false; render(); },

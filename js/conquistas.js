@@ -174,7 +174,8 @@ export function achievementGroups(profile, history, exercises, unitsDone = 0) {
   const won = profile.badges || {};
   return CATEGORIES.map(({ name, shape, series }) => ({
     name,
-    series: series.map(([sid, title, ico, value, desc, levels, label]) => {
+    // Desafio saiu da trilha: as conquistas dele só aparecem para quem já tem alguma.
+    series: series.filter(([sid]) => sid !== 'desafios' || m.challenges || Object.keys(won).some((k) => k.startsWith('desafios-'))).map(([sid, title, ico, value, desc, levels, label]) => {
       const cur = value(m) || 0;
       const tiers = levels.map(([g, tierName], i) => {
         const goal = g === 'cycle' ? m.cycleGoal : g;

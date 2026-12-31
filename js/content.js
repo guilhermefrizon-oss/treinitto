@@ -121,9 +121,29 @@ export const exercises = {
   'prancha': ex('Prancha', 'Abdômen', 0, 0,
     'Cotovelos embaixo dos ombros, corpo em linha reta. Contraia abdômen e glúteos.', { unit: 's' }),
 
-  // ---------- Cardio (só no objetivo emagrecimento) ----------
+  // ---------- Cardio (minutos em vez de repetições; 'cardio' é o genérico do objetivo emagrecimento) ----------
   'cardio': ex('Cardio na esteira ou bike', 'Condicionamento', 0, 0,
     'Ritmo em que dá para falar frases curtas, mas não cantar. Termine suado, não exausto.', { unit: 'min' }),
+  'esteira-caminhada': ex('Caminhada na esteira', 'Condicionamento', 0, 0,
+    'Passo firme, braços soltos, sem se apoiar nas barras.', { unit: 'min' }),
+  'esteira-inclinada': ex('Caminhada inclinada na esteira', 'Condicionamento', 0, 0,
+    'Suba a inclinação aos poucos. Se precisar segurar nas barras, diminua.', { unit: 'min' }),
+  'esteira-corrida': ex('Corrida na esteira', 'Condicionamento', 0, 0,
+    'Comece caminhando e aumente a velocidade aos poucos. Passos curtos e leves.', { unit: 'min' }),
+  'escada': ex('Escada', 'Condicionamento', 0, 0,
+    'Pise com o pé inteiro no degrau e mantenha o tronco reto. As mãos só equilibram.', { unit: 'min' }),
+  'bike-ergometrica': ex('Bicicleta ergométrica', 'Condicionamento', 0, 0,
+    'Banco na altura do quadril: o joelho fica quase esticado embaixo.', { unit: 'min' }),
+  'bike-horizontal': ex('Bicicleta horizontal', 'Condicionamento', 0, 0,
+    'Costas no encosto e joelho levemente dobrado no ponto mais longe.', { unit: 'min' }),
+  'eliptico': ex('Elíptico', 'Condicionamento', 0, 0,
+    'Empurre e puxe as alças junto com as pernas, com o tronco reto.', { unit: 'min' }),
+  'remo-ergometrico': ex('Remo ergométrico', 'Condicionamento', 0, 0,
+    'Empurre com as pernas, incline o tronco e só depois puxe os braços. Volte na ordem contrária.', { unit: 'min' }),
+  'pular-corda': ex('Pular corda', 'Condicionamento', 0, 0,
+    'Saltos baixos, na ponta dos pés. Gire a corda com os punhos.', { unit: 'min' }),
+  'corrida-rua': ex('Corrida na rua', 'Condicionamento', 0, 0,
+    'Comece devagar e mantenha um ritmo em que dá para falar.', { unit: 'min' }),
 
   // ---------- Mais comuns de academia ----------
   'supino-inclinado-barra': ex('Supino inclinado com barra', 'Peito superior', 20, 2.5,
@@ -323,7 +343,7 @@ const CORE = ['abdominal-declinado', 'prancha-remada', 'abdominal-supra', 'abdom
   'abdominal-infra', 'abdominal-polia', 'prancha-lateral', 'giro-russo', 'abdominal-obliquo',
   'abdominal-bola', 'dead-bug', 'roda-abdominal', 'pallof', 'escalador'];
 for (const [id, e] of Object.entries(exercises)) {
-  e.kind = id === 'cardio' ? 'cardio' : COMPOUND.includes(id) ? 'compound' : CORE.includes(id) ? 'core' : 'isolation';
+  e.kind = e.unit === 'min' ? 'cardio' : COMPOUND.includes(id) ? 'compound' : CORE.includes(id) ? 'core' : 'isolation';
 }
 
 // Vídeos de execução no YouTube (ID = o que vem depois de "v="). Para trocar um vídeo, mude só o ID.
@@ -398,6 +418,16 @@ for (const [id, yt] of Object.entries(videos)) if (exercises[id]) exercises[id].
 
 // Fotos dos exercícios (free-exercise-db, domínio público): arquivos em assets/ex/<nome>-0.webp e -1.webp.
 export const exerciseImages = {
+ "esteira-caminhada": "Walking_Treadmill",
+ "esteira-inclinada": "Walking_Treadmill",
+ "esteira-corrida": "Running_Treadmill",
+ "escada": "Stairmaster",
+ "bike-ergometrica": "Bicycling_Stationary",
+ "bike-horizontal": "Recumbent_Bike",
+ "eliptico": "Elliptical_Trainer",
+ "remo-ergometrico": "Rowing_Stationary",
+ "pular-corda": "Rope_Jumping",
+ "corrida-rua": "Trail_Running_Walking",
  "agachamento-livre": "Barbell_Full_Squat",
  "leg-press": "Leg_Press",
  "afundo-halteres": "Dumbbell_Lunges",
@@ -807,7 +837,7 @@ export const workouts = {
     normal: w(['abdominal-supra', 3], ['elevacao-pernas', 3], ['prancha', 3, 30]),
     puxado: w(['abdominal-maquina', 3], ['elevacao-pernas', 3], ['abdominal-supra', 3], ['prancha', 3, 45])
   },
-  // Desafio: corpo todo, um exercício principal de cada grupo.
+  // Desafio: saiu da trilha. Fica aqui para quem já fez ou estava fazendo um.
   DESAFIO: {
     letter: '★', title: 'Desafio · Corpo todo', name: 'Desafio · Corpo todo', short: 'Desafio', muscles: 'Um exercício principal de cada grupo',
     leve: w(['leg-press', 3], ['supino-maquina', 3], ['puxada-frente', 3], ['desenvolvimento-maquina', 3]),
@@ -845,7 +875,7 @@ export function prescribe(plan, goalId = 'massa', levelId = 'normal') {
   const chosen = plan.some((it) => it.custom || it.own);
   let items = plan.map((it) => {
     if (it.custom) return { id: it.id, sets: it.sets, ...it.custom, custom: true };
-    if (it.id === 'cardio') return { id: it.id, sets: 1, repMin: 15, repMax: 15, rest: 0 };
+    if (exercises[it.id].kind === 'cardio') return { id: it.id, sets: 1, repMin: 15, repMax: 15, rest: 0 };
     const e = exercises[it.id];
     const r = rx[e.kind] || rx.isolation;
     let sets = it.sets + (it.own ? 0 : r.sets || 0);
@@ -868,7 +898,7 @@ export function prescribe(plan, goalId = 'massa', levelId = 'normal') {
 const UNIT_NAMES = [
   ['Base', 'Aprenda os movimentos de cada grupo'],
   ['Constância', 'Repita a divisão e comece a subir a carga'],
-  ['Progressão', 'Mais carga e o desafio de corpo todo'],
+  ['Progressão', 'Mais carga, com a mesma técnica'],
   ['Força', 'Cargas maiores, técnica firme'],
   ['Ritmo', 'Treino virou rotina'],
   ['Resistência', 'Mais séries, menos desculpas'],
@@ -921,7 +951,6 @@ export function unitAt(n, split = 'abcd', order = null) {
   const [name, desc] = UNIT_NAMES[(n - 1) % UNIT_NAMES.length];
   const lap = Math.floor((n - 1) / UNIT_NAMES.length);          // segunda volta da lista: "Base II"…
   const roman = ['', ' II', ' III', ' IV', ' V', ' VI', ' VII', ' VIII', ' IX', ' X'][lap] ?? ` ${lap + 1}`;
-  const special = n % 3 === 0 ? 'trophy' : 'chest';              // desafio a cada 3 unidades
   const seq = orderedSeq(split, order);
   const u = {
     n,
@@ -932,9 +961,7 @@ export function unitAt(n, split = 'abcd', order = null) {
     desc,
     lessons: [
       ...seq.map(([k, wk]) => ({ id: `u${n}-${k}`, workout: wk, unit: n })),
-      special === 'trophy'
-        ? { id: `u${n}-desafio`, workout: 'DESAFIO', type: 'trophy', unit: n }
-        : { id: `u${n}-bau`, workout: 'BAU', type: 'chest', unit: n }
+      ...(n % 3 === 0 ? [] : [{ id: `u${n}-bau`, workout: 'BAU', type: 'chest', unit: n }])
     ]
   };
   cache.set(key, u);
@@ -946,6 +973,7 @@ export function lessonById(id, splitOf = () => 'abcd', orderOf = () => null) {
   const m = /^u(\d+)-/.exec(id || '');
   if (!m) return null;
   const n = Number(m[1]);
+  if (id === `u${n}-desafio`) return { id, workout: 'DESAFIO', type: 'trophy', unit: n };
   const found = unitAt(n, splitOf(n), orderOf(n, splitOf(n))).lessons.find((l) => l.id === id);
   if (found) return found;
   // Segurança: lição de outra divisão (ex.: treino salvo antes de mudar os dias).

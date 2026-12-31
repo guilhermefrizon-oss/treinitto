@@ -1685,8 +1685,7 @@ function recordsBlock(list) {
   const series = loadSeries(list);
   const ids = Object.keys(series).filter((id) => series[id].length > 1).sort((a, b) => (exercises[a].name).localeCompare(exercises[b].name, 'pt-BR'));
   if (!ids.length) return '';
-  return `<h2 class="section-title">${icon.medal(20)} Recordes</h2>
-  <ul class="hist-list">${ids.map((id) => {
+  return `<ul class="hist-list">${ids.map((id) => {
     const pts = series[id]; const ex = exercises[id];
     const best = pts.reduce((m, x) => (gain(m.load, x.load, ex) > 0 ? x : m), pts[0]);
     return `<li><details class="hist"><summary><span class="hist__text"><span class="hist__title">${esc(ex.name)}</span><span class="tags" style="margin-top:4px"><span class="tag">${icon.medal(14)}${fmtLoad(best.load, ex)}</span><span class="tag">${fmtDate(best.date)}</span></span></span><span class="hist__chev" aria-hidden="true">${icon.back(18)}</span></summary><div style="padding:8px 4px">${lineChart(pts, ex.name, ex)}</div></details></li>`;
@@ -1763,7 +1762,19 @@ async function saveFix(i) {
   render();
 }
 
+// Páginas abertas pelos quadrados da tela Treinos.
+const TREINOS_SUBS = {
+  recordes: { short: 'Recordes', title: 'Recordes', icon: icon.medal },
+  historico: { short: 'Histórico', title: 'Histórico', icon: icon.history },
+  evolucao: { short: 'Evolução', title: 'Evolução das cargas', icon: icon.trend }
+};
+function evoRow(e) {
+  const ex = exercises[e.id];
+  const diff = gain(e.from, e.to, ex);
+  return `<li><span class="evo__text"><span>${esc(ex.name)}</span><span class="evo__val">${e.from && e.to ? fmtNum(e.from) : fmtLoad(e.from, ex)} → <b>${fmtLoad(e.to, ex)}</b></span></span>${diff ? `<em${diff < 0 ? ' class="evo__down"' : ''}>${e.to > e.from ? '+' : '−'}${fmtNum(Math.abs(diff))}</em>` : ''}</li>`;
+}
 function treinosView() {
+  const sub = parseRoute().param;
   const list = history || [];
   const ws = weekStart();
   const thisWeek = new Set(list.filter((w) => w.date >= ws).map((w) => w.date)).size;   // dias treinados
@@ -1824,6 +1835,26 @@ function treinosView() {
     </details></li>`;
   }).join('');
 
+  if (TREINOS_SUBS[sub]) {
+    const later = '<p class="muted">Aparece a partir do segundo treino do mesmo exercício.</p>';
+    const body = history === null ? '<div class="skeleton" role="status" aria-label="Carregando"><i></i><i></i><i></i></div>'
+      : sub === 'recordes' ? recordsBlock(list) || later
+      : sub === 'evolucao' ? evoList.map((g) => `<h2 class="evo__group">${esc(g.title)}</h2>
+    <ul class="evo">${g.rows.map(evoRow).join('')}</ul>`).join('') || later
+      : list.length ? `<ul class="hist-list">${items}</ul>`
+      : `<div class="mascot-row">${mascot(84)}<p class="bubble">Nenhum treino ainda. Faça o primeiro na trilha e ele aparece aqui!</p></div>`;
+    return `<section class="screen screen--nav">
+    <div class="topbar">
+      <a class="icon-btn" href="#/treinos" aria-label="Voltar para Treinos">${icon.back(24)}</a>
+      <h1 class="topbar__title">${TREINOS_SUBS[sub].title}</h1>
+      <span style="width:44px"></span>
+    </div>
+    ${body}
+    <div class="spacer"></div>
+    ${bottomNav('treinos')}
+  </section>`;
+  }
+
   return `<section class="screen screen--nav">
     <h1 class="display" style="font-size:28px">Seus treinos</h1>
 
@@ -1841,20 +1872,9 @@ function treinosView() {
 
     <ul class="set-group"><li><a class="set-row" href="#/fichas">${setValue('Minhas fichas', esc(fichaName()))}</a></li></ul>
 
-    ${recordsBlock(list)}
-
-    <h2 class="section-title">${icon.history(18)} Histórico</h2>
-    ${history === null ? '<div class="skeleton" role="status" aria-label="Carregando o histórico"><i></i><i></i><i></i></div>'
-      : list.length ? `<ul class="hist-list">${items}</ul>`
-      : `<div class="mascot-row">${mascot(84)}<p class="bubble">Nenhum treino ainda. Faça o primeiro na trilha e ele aparece aqui!</p></div>`}
-
-    ${evo.length ? `<h2 class="section-title">${icon.trend(18)} Evolução das cargas</h2>
-    ${evoList.map((g) => `<h3 class="evo__group">${esc(g.title)}</h3>
-    <ul class="evo">${g.rows.map((e) => {
-      const ex = exercises[e.id];
-      const diff = gain(e.from, e.to, ex);
-      return `<li><span class="evo__text"><span>${esc(ex.name)}</span><span class="evo__val">${e.from && e.to ? fmtNum(e.from) : fmtLoad(e.from, ex)} → <b>${fmtLoad(e.to, ex)}</b></span></span>${diff ? `<em${diff < 0 ? ' class="evo__down"' : ''}>${e.to > e.from ? '+' : '−'}${fmtNum(Math.abs(diff))}</em>` : ''}</li>`;
-    }).join('')}</ul>`).join('')}` : ''}
+    <nav class="tiles" aria-label="Seus dados">
+      ${Object.entries(TREINOS_SUBS).map(([id, t]) => `<a class="tile" href="#/treinos/${id}">${t.icon(30)}<span>${t.short}</span></a>`).join('')}
+    </nav>
 
     <div class="spacer"></div>
     ${bottomNav('treinos')}

@@ -8,7 +8,7 @@ Responda em português, direto, dizendo o que passou, o que falhou e o que não 
 python3 tools/conferir.py
 ```
 Precisa de `pip install playwright` e `playwright install chromium`. O script confere, em 390 px, 360 px e no modo escuro:
-- as 11 telas abrem sem erro de JavaScript;
+- as telas abrem sem erro de JavaScript;
 - nada passa da borda da tela (corte horizontal) e nenhum botão ficou menor que 34 px;
 - o ✓ rápido não dispara cronômetro e as barras de progresso mostram o feito;
 - o treino em andamento fica salvo e **não some** (popup para salvar; parado há mais de 3 dias, vai sozinho para o histórico);
@@ -36,7 +36,7 @@ O script não vê tudo. Tire prints (Playwright, `full_page=True`, 390 px) e **o
 - [ ] Recordes e evolução só aparecem a partir do 2º treino do exercício.
 - [ ] Trocar no meio do exercício: séries feitas ficam no antigo, o novo entra com as que faltam. Busca e "Criar exercício" funcionam.
 - [ ] Exercício adicionado pode ser removido; do plano pode ser pulado.
-- [ ] Treinos → "Corrigir" muda carga/repetições, e a carga do próximo treino acompanha.
+- [ ] Treinos → Histórico → "Corrigir" muda carga/repetições, e a carga do próximo treino acompanha.
 - [ ] Ao terminar um exercício aparece só o aviso no topo; descanso automático é opcional (Ajustes).
 - [ ] Carga: sobe após sessão completa, cai após 2 treinos abaixo do mínimo, semana leve a cada 6 semanas.
 - [ ] Ao voltar do exercício, volta para a lista (não para a trilha). O app sempre abre na trilha.
@@ -44,7 +44,7 @@ O script não vê tudo. Tire prints (Playwright, `full_page=True`, 390 px) e **o
 **Salvamento (o mais importante)**
 - [ ] Fechar e abrir o app no meio do treino: continua de onde parou.
 - [ ] Treino esquecido de ontem não some; o popup aparece; ao salvar usa a data original. Parado há mais de 3 dias, é salvo sozinho.
-- [ ] Histórico, recordes e gráfico aparecem na aba Treinos; apagar treino funciona.
+- [ ] Aba Treinos: os quadrados Recordes, Histórico e Evolução abrem cada um a sua página; apagar treino funciona.
 - [ ] Sem login: dados só no aparelho (avisar). Com login: sincroniza com a nuvem e tenta de novo ao voltar a ter sinal. O Firebase real **não** dá para testar no ambiente do Claude; avise o Guilherme para conferir no celular.
 - [ ] Backup exportar/importar funciona.
 

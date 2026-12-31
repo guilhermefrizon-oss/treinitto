@@ -604,6 +604,11 @@ button.node { padding: 0; }
 .evo li em { flex: none; align-self: center; font-style: normal; padding: 1px 6px; border-radius: 999px; background: var(--green-l); color: var(--green-d); font-weight: 800; font-size: 12px; }
 .evo li em.evo__down { background: #FBE6E2; color: var(--red-d); }
 :root[data-theme="dark"] .evo li em.evo__down { background: var(--red-l); color: #FF8A7A; }
+.tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.tile { aspect-ratio: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; border-radius: 20px; background: var(--card); color: var(--ink); font-size: 15px; font-weight: 800; text-decoration: none; box-shadow: 0 3px 12px rgba(30, 27, 24, .1); }
+.tile svg { color: var(--green-d); }
+.tile:active { transform: scale(.97); }
+:root[data-theme="dark"] .tile { box-shadow: 0 3px 12px rgba(0, 0, 0, .4); }
 .evo__group { margin: 8px 0 0; font-size: 15px; font-weight: 800; }
 
 .stepper > span { white-space: nowrap; }

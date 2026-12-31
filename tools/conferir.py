@@ -22,12 +22,14 @@ SEED = """([h])=>{const k='treinitto:profile';const p=JSON.parse(localStorage.ge
 ROUTES = ['trilha', 'treino/u1-ea/normal', 'treinos', 'treinos/recordes', 'treinos/historico', 'treinos/historico/2', 'perfil/galeria', 'treinos/evolucao', 'liga', 'perfil', 'perfil/ajustes', 'perfil/conquistas', 'perfil/conquistas/treinos', 'perfil/backup', 'perfil/semana', 'perfil/visual', 'objetivo', 'fichas', 'fichas/montar', 'fichas/evo', 'fichas/evo/EA']
 OVER = """()=>{const W=document.documentElement.clientWidth,bad=[];document.querySelectorAll('#app *').forEach(e=>{const r=e.getBoundingClientRect();if(r.width&&(r.right>W+1||r.left<-1)&&getComputedStyle(e).position!=='fixed'&&!e.closest('.path,.shop-tabs,.confetti,.evo__stages,.stages,.evo-stage,.evo'))bad.push(e.tagName+'.'+String(e.className).slice(0,28))});return bad.slice(0,4)}"""
 SMALL = """()=>[...new Set([...document.querySelectorAll('#app button,#app a,#app summary')].filter(e=>{const r=e.getBoundingClientRect();return r.width&&r.height&&(r.height<34||r.width<34)&&!e.closest('.ex-dots,.days')}).map(e=>(e.dataset.action||e.tagName)))].slice(0,5)"""
+# Responde "sim" às perguntas do app (js/dialogo.js).
+SIM = "new MutationObserver(()=>document.querySelector('.dlg [data-dlg=sim]')?.click()).observe(document,{childList:true,subtree:true})"
 falhas = []; ok = lambda n: print('  ok ', n)
 def falha(n, d=''): falhas.append(n); print('  FALHA', n, d)
 
 def novo(b, W, color='light'):
     c = b.new_context(viewport={'width': W, 'height': 780}, service_workers='block', color_scheme=color)
-    pg = c.new_page(); pg.errs = []; pg.on('pageerror', lambda e: pg.errs.append(str(e))); pg.on('dialog', lambda d: d.accept())
+    pg = c.new_page(); pg.errs = []; pg.on('pageerror', lambda e: pg.errs.append(str(e))); pg.add_init_script(SIM); pg.on('dialog', lambda d: (falha('abriu janela do celular', d.message), d.accept()))
     for pat in ('**/*youtube*/**', '**/www.gstatic.com/**', '**/i.ytimg.com/**'): pg.route(pat, lambda r: r.abort())
     pg.goto(B + '#/trilha'); pg.wait_for_timeout(500); pg.evaluate(SEED, [HIST]); pg.reload(); pg.wait_for_timeout(700)
     return c, pg
@@ -67,7 +69,7 @@ with sync_playwright() as p:
     pg.evaluate("(s)=>localStorage.setItem('treinitto:session',s)", json.dumps(st))
     state = c.storage_state(); c.close()
     c = b.new_context(viewport={'width': 390, 'height': 780}, service_workers='block', storage_state=state); pg = c.new_page(); pg.errs = []
-    pg.on('pageerror', lambda e: pg.errs.append(str(e))); pg.on('dialog', lambda d: d.accept())
+    pg.on('pageerror', lambda e: pg.errs.append(str(e))); pg.add_init_script(SIM); pg.on('dialog', lambda d: (falha('abriu janela do celular', d.message), d.accept()))
     for pat in ('**/*youtube*/**', '**/www.gstatic.com/**', '**/i.ytimg.com/**'): pg.route(pat, lambda r: r.abort())
     pg.goto(B + '#/trilha'); pg.wait_for_timeout(800)
     if 'Ontem ·' in pg.inner_text('.resume-bar') or day(1)[8:] + '/' in pg.inner_text('.resume-bar'): ok('barra mostra o dia em que o treino começou')

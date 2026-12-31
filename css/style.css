@@ -915,7 +915,6 @@ button.set__tap:active .set__check { transform: scale(.88); }
 
 /* ---------- Trilha: unidades ---------- */
 .unit-zone { position: relative; display: flex; flex-direction: column; }
-.unit--next { opacity: .85; }
 /* Treinos livres: todos abertos, o "da vez" em destaque */
 .node--open { background: var(--card); border: 3px solid var(--green); border-bottom-width: 6px; border-bottom-color: var(--green-d); color: var(--green-d); }
 .node--open:active { transform: translateY(3px); border-bottom-width: 3px; }
@@ -1501,3 +1500,15 @@ button:active:not(:disabled), a:active, summary:active, label.create__check:acti
 .screen--ex .sets--min .sets__head, .screen--ex .sets--min .set { grid-template-columns: 14px minmax(0, 1fr) 38px; }
 .sets--min .stepper { justify-self: center; width: 190px; }
 .sets--min .sets__head > :nth-child(2) { text-align: center; }
+
+/* ---------- Semanas fora da vez: apagadas ---------- */
+.week-page:not(.week-page--now) > :is(.cover, .wk-list), .unit-zone--fora > :is(.unit, .path) { opacity: .5; }
+.week-page:not(.week-page--now) .wk--skipped .wk__row { opacity: 1; }
+.week-page > .btn, .unit-zone--fora > .btn { flex-shrink: 0; margin: 4px 0; border: 2px solid var(--line); background: var(--card); }
+
+/* ---------- Perguntas e avisos do app ---------- */
+.dlg { border: 0; padding: 0; background: none; width: 100%; height: 100%; max-width: none; max-height: none; color: var(--ink); }
+.dlg::backdrop { background: none; }
+body:has(.dlg) #app :is(.sheet, .sheet-backdrop) { visibility: hidden; }
+.dlg .btn--perigo { background: #B42A1A; color: #fff; box-shadow: 0 4px 0 #8A1D10; }
+.dlg__campo { align-self: center; min-width: 150px; padding: 10px 16px; border: 2px solid var(--line); border-radius: 14px; background: var(--card); color: var(--ink); font: 700 32px/1.2 var(--num); text-align: center; }

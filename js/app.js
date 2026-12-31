@@ -14,6 +14,7 @@ import { arte, blobDe, ESTILOS, ALTURA } from './cartao.js';
 import * as fotos from './fotos.js';
 import { avatarSvg, sceneSvg, reactionSvg, reacao, duration, animate, phaseColor } from './treinitto.js';
 import * as data from './data.js';
+import { confirma, avisa, pergunta } from './dialogo.js';
 
 const $app = document.getElementById('app');
 
@@ -253,6 +254,12 @@ const currentUnitN = () => {
   let n = profile.splits?.at(-1)?.from || 1;
   while (n < 100000 && unitN(n).lessons.every((l) => done.has(l.id))) n += 1;
   return n;
+};
+// Treinos pulados de uma semana passada (antes da última mudança de ficha a trilha não volta).
+const puladosDe = (n) => {
+  if (n >= currentUnitN() || n < (profile.splits?.at(-1)?.from || 1)) return [];
+  const done = new Set(profile.completedLessons), skip = new Set(profile.skippedLessons || []);
+  return unitN(n).lessons.map((l) => l.id).filter((id) => skip.has(id) && !done.has(id));
 };
 const currentLesson = () => unitN(currentUnitN()).lessons.find((l) => !passedSet().has(l.id));
 
@@ -517,6 +524,10 @@ const views = {
     // As que passaram ficam para trás (acima), a próxima fica para frente (abaixo). As mais antigas entram pelo botão do topo.
     const from = Math.max(1, curN - semanasAtras);
     const shown = Array.from({ length: curN + 2 - from }, (_, i) => unitN(from + i));
+    // Semana passada com treino pulado: dá para voltar a ela. A próxima: dá para pular direto.
+    const mudaSemana = (u) => (u.n > curN
+      ? `<button type="button" class="btn btn--ghost" data-action="skip-week">Pular para a semana ${u.n}</button>`
+      : puladosDe(u.n).length ? `<button type="button" class="btn btn--ghost" data-action="back-week" data-n="${u.n}">Voltar para a semana ${u.n}</button>` : '');
     const antes = from > 1 ? `<button type="button" class="wk-antes" data-action="more-weeks">${icon.up(18)} Semana ${from - 1}</button>` : '';
 
     const statsBar = `<div class="stats">
@@ -578,6 +589,7 @@ const views = {
       ${antes}${shown.map((u) => `<div class="week-page ${u.n === curN ? 'week-page--now' : ''}">
         ${u.n === curN ? weekCover(u, statsBar) + (deloadBanner || moment()) : weekCover(u)}
         <ol class="wk-list" aria-label="Treinos da semana ${u.n}">${u.lessons.map((l) => lessonRow(l, u.n)).join('')}</ol>
+        ${u.n === curN ? '' : mudaSemana(u)}
       </div>`).join('')}
       <div class="spacer"></div>
       ${bottomNav('trilha')}
@@ -609,7 +621,7 @@ const views = {
       }).join('');
 
       return `
-      <div class="unit-zone">
+      <div class="unit-zone ${unit.n === curN ? '' : 'unit-zone--fora'}">
         <div class="unit ${unit.n > curN ? 'unit--next' : ''}">
           <div class="unit__text">
             <span class="unit__eyebrow">${unit.eyebrow} · ${esc(SPLITS[unit.split].name.toUpperCase())}</span>
@@ -622,6 +634,7 @@ const views = {
           </div>
         </div>
         <ol class="path" aria-label="Treinos da semana ${unit.n}">${nodes}</ol>
+        ${unit.n === curN ? '' : mudaSemana(unit)}
       </div>`;
     };
 
@@ -947,9 +960,9 @@ function closeSwap() {
 }
 
 // Só para exercícios adicionados (os do plano são pulados, para não sumirem do histórico como "não feito").
-function removeExercise(i) {
+async function removeExercise(i) {
   const done = session.allSets[i].filter((x) => x.done).length;
-  if (done && !confirm(`Remover ${exercises[session.items[i].id].name}? ${done > 1 ? `As ${done} séries feitas não serão salvas` : 'A série feita não será salva'}.`)) return;
+  if (done && !(await confirma(`Remover ${exercises[session.items[i].id].name}?`, done > 1 ? `As ${done} séries feitas não serão salvas.` : 'A série feita não será salva.', 'Remover', { perigo: true }))) return;
   const current = session.exIndex === i;
   if (current) stopRest();
   session.xp = Math.max(0, session.xp - done * rules.xpPerSet);
@@ -1701,10 +1714,11 @@ const fichaActions = {
     data.saveProfile(profile);
     render();
   },
-  'ficha-delete': () => {
+  'ficha-delete': async () => {
     const { param: fid } = parseRoute();
+    if (!(await confirma(`Excluir a ficha ${ownFicha(fid).name}?`, 'O histórico dos treinos continua guardado.', 'Excluir', { perigo: true }))) return;
     const f = ownFicha(fid);
-    if (!confirm(`Excluir a ficha "${f.name}"? O histórico dos treinos continua guardado.`)) return;
+    if (!f) return go('fichas');
     changeFicha(() => { f.deleted = true; touch(f); if (profile.ficha === fid) profile.ficha = null; });
     go('fichas');
   },
@@ -1723,14 +1737,14 @@ const fichaActions = {
       touch(f);
     });
   },
-  'training-reset': () => {
-    if (!confirm('Desfazer suas mudanças neste treino?')) return;
+  'training-reset': async () => {
+    if (!(await confirma('Desfazer suas mudanças neste treino?', '', 'Desfazer'))) return;
     changeFicha(() => resetEdit(profile, parseRoute().extra));
   },
-  'training-delete': () => {
+  'training-delete': async () => {
     const { param: fid, extra: key } = parseRoute();
-    if (lastUsable(fid, key)) return alert('A ficha em uso precisa de pelo menos um treino.');
-    if (!confirm(`Excluir "${trainingName(key)}"? O histórico continua guardado.`)) return;
+    if (lastUsable(fid, key)) return avisa('A ficha em uso precisa de pelo menos um treino.');
+    if (!(await confirma(`Excluir ${trainingName(key)}?`, 'O histórico continua guardado.', 'Excluir', { perigo: true }))) return;
     changeFicha(() => { const f = ownFicha(fid); f.trainings.find((t) => workoutKey(t) === key).removed = true; touch(f); });
     go(`fichas/${fid}`);
   },
@@ -2535,10 +2549,10 @@ function applyTheme() {
   if (!document.getElementById('abertura')) document.querySelector('meta[name=theme-color]')?.setAttribute('content', corDoTopo);
 }
 // Lembrete no calendário: um evento semanal em cada dia de treino (arquivo .ics).
-function downloadIcs() {
+async function downloadIcs() {
   const days = trainingDays();
   const code = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
-  const time = (prompt('Que horas você costuma treinar? (HH:MM)', '18:00') || '').trim();
+  const time = (await pergunta('Que horas você costuma treinar?', 'Criar lembrete', { tipo: 'time', valor: '18:00' })) || '';
   const m = /^(\d{1,2}):?(\d{2})$/.exec(time);
   if (!m) return;
   const hh = m[1].padStart(2, '0'), mm = m[2];
@@ -2682,6 +2696,7 @@ function render() {
   sheetWasOpen = Boolean(sheet);
 }
 
+const trocaTreino = () => confirma('Descartar o treino em andamento?', `${lessonTitle(session.lesson)} ainda não foi salvo.`, 'Descartar e começar este', { perigo: true, nao: 'Continuar o que comecei' });
 // A trilha em lista abre na semana atual; a anterior, se houver, fica logo acima.
 let semanasAtras = 1;          // quantas semanas passadas a trilha mostra
 let inicioDaTela = 0;
@@ -2704,8 +2719,10 @@ async function onRoute(e) {
     // Sem nível na rota (link antigo) → volta para a trilha.
     if (!extra && !session) return go('trilha');
     const other = session && (session.lesson.id !== param || (extra && session.level.id !== extra));
-    if (other && session.started && !confirm(`Você tem um treino em andamento (${lessonTitle(session.lesson)}). Descartar e começar este?`)) {
-      return go(`treino/${session.lesson.id}/${session.level.id}`);
+    if (other && session.started) {
+      const troca = await trocaTreino();
+      if (troca === null) return;   // saiu da tela: a rota nova já cuida
+      if (!troca && session) return go(`treino/${session.lesson.id}/${session.level.id}`);
     }
     if (!session || other) { stopRest(); session = newSession(param, extra); }
     if (!session) return go('trilha');
@@ -2821,7 +2838,7 @@ const actions = {
   'pick-goal': (el) => { draft.goal = el.dataset.id; render(); },
   'auth-signup': () => doAuth('signup'),
   'auth-signout': async () => {
-    if (!confirm('Sair da conta? Seus dados continuam salvos na nuvem. Ao entrar de novo, tudo volta.')) return;
+    if (!(await confirma('Sair da conta?', 'Seus dados continuam salvos na nuvem. Ao entrar de novo, tudo volta.', 'Sair'))) return;
     if (!(await data.signOutUser())) return;
     location.hash = '#/entrar';
     location.reload();
@@ -2974,8 +2991,8 @@ const actions = {
   },
   'more-lesson': (el) => { picker = el.dataset.id; render(); },
   'close-picker': () => { picker = null; render(); },
-  reopen: (el) => {
-    if (session?.started && !confirm(`Você tem um treino em andamento (${lessonTitle(session.lesson)}). Descartar e começar este?`)) return;
+  reopen: async (el) => {
+    if (session?.started && !(await trocaTreino())) return;
     const next = reopenSession(el.dataset.id);
     if (!next) return;
     stopRest();
@@ -2989,7 +3006,7 @@ const actions = {
     const w = workoutByKey(el.dataset.key);
     if (!w) return;
     el.disabled = true;
-    try { await openShare(w); } catch (err) { console.error(err); alert('Não deu para criar a imagem.'); }
+    try { await openShare(w); } catch (err) { console.error(err); avisa('Não deu para criar a imagem'); }
     el.disabled = false;
   },
   'close-share': () => { closeShare(); render(); },
@@ -3007,24 +3024,24 @@ const actions = {
       const top = $app.querySelector('.sheet')?.scrollTop;
       render();
       $app.querySelector('.sheet')?.scrollTo(0, top || 0);
-    } catch (err) { console.error(err); alert('Não deu para criar a imagem.'); }
+    } catch (err) { console.error(err); avisa('Não deu para criar a imagem'); }
   },
   'send-share': async () => {
     if (!share) return;
     try {
       if (podeEnviar()) { await navigator.share({ files: [share.file] }); return; }
       const a = document.createElement('a'); a.href = share.url; a.download = share.file.name; document.body.appendChild(a); a.click(); a.remove();
-    } catch (err) { if (err?.name !== 'AbortError') alert('Não deu para enviar. Segure o dedo na imagem para salvar.'); }
+    } catch (err) { if (err?.name !== 'AbortError') avisa('Não deu para enviar', 'Segure o dedo na imagem para salvar.'); }
   },
   'remove-foto': async (el) => {
-    if (!confirm('Tirar a foto deste treino?')) return;
-    try { await fotos.tira(el.dataset.key); } catch (err) { console.error(err); alert('Não deu para tirar a foto.'); }
+    if (!(await confirma('Tirar a foto deste treino?', '', 'Tirar', { perigo: true }))) return;
+    try { await fotos.tira(el.dataset.key); } catch (err) { console.error(err); avisa('Não deu para tirar a foto'); }
     render();
   },
   'close-help': () => { helpOpen = false; if (!profile.seenHelp) { profile.seenHelp = true; data.saveProfile(profile); } render(); },
   'delete-workout': async (el) => {
     const w = (history || [])[Number(el.dataset.i)], back = $app.querySelector('.topbar a')?.getAttribute('href');
-    if (!w || !confirm(`Apagar este treino do histórico${fotos.mini(data.entryKey(w)) ? ', com a foto' : ''}? Isso não desfaz XP nem cargas já aplicadas.`)) return;
+    if (!w || !(await confirma(`Apagar este treino${fotos.mini(data.entryKey(w)) ? ' e a foto' : ''}?`, 'O XP e as cargas já aplicadas continuam.', 'Apagar', { perigo: true }))) return;
     await fotos.tira(data.entryKey(w)).catch((err) => console.warn(err));
     await data.deleteWorkout(w);
     history = await data.getWorkouts();
@@ -3147,7 +3164,7 @@ const actions = {
   'do-swap': (el) => { pickSwap(el.dataset.id); render(); },
   // "Não tem na minha academia": a mesma lista passa a escolher o substituto fixo.
   'mark-unavailable': () => { session.missingPick = true; render(); },
-  'remove-ex': (el) => { removeExercise(Number(el.dataset.i)); render(); },
+  'remove-ex': async (el) => { await removeExercise(Number(el.dataset.i)); render(); },
   'skip-ex': (el) => {
     const i = Number(el.dataset.i);
     session.status[i] = 'skipped';
@@ -3217,8 +3234,8 @@ const actions = {
   },
   // Check rápido na lista: marca o exercício como feito, sem cronômetro de descanso.
   // Marca todos os exercícios pendentes como feitos (sem cronômetro).
-  'mark-all-done': () => {
-    if (!confirm('Marcar todos os exercícios pendentes como feitos?')) return;
+  'mark-all-done': async () => {
+    if (!(await confirma('Marcar tudo como feito?', '', 'Marcar tudo')) || !session) return;
     session.items.forEach((_, i) => { if (session.status[i] === 'pending') markDone(i); });
     ensureStarted();
     render();
@@ -3260,6 +3277,20 @@ const actions = {
     weekAsked = false;
     data.saveProfile(profile); render(); paraInicio();
   },
+  'skip-week': async () => {
+    const n = currentUnitN(), { missing } = weekState();
+    const texto = `${missing.length > 1 ? `Os ${missing.length} treinos que faltam na semana ${n} ficam como pulados` : `O treino que falta na semana ${n} fica como pulado`}. Dá para voltar depois.`;
+    if (await confirma(`Pular para a semana ${n + 1}?`, texto, 'Pular semana') && currentUnitN() === n) actions['close-week']();
+  },
+  // Só os pulados voltam a ficar pendentes; nada do que foi feito muda.
+  'back-week': async (el) => {
+    const n = Number(el.dataset.n), k = puladosDe(n).length;
+    if (!(await confirma(`Voltar para a semana ${n}?`, `${k > 1 ? `Os ${k} treinos pulados voltam` : 'O treino pulado volta'} para a sua vez. O que você já fez continua salvo.`, 'Voltar'))) return;
+    const volta = new Set(puladosDe(n));
+    profile.skippedLessons = (profile.skippedLessons || []).filter((id) => !volta.has(id));
+    closedWeek = null;
+    data.saveProfile(profile); render(); paraInicio();
+  },
   'week-no': () => {
     profile.weekAsked = lastSunday();
     weekAsked = false;
@@ -3288,7 +3319,7 @@ const actions = {
     if (nx >= 0) goToExercise(nx);
   },
   'finish-now': async () => {
-    if (session.status.some((st, i) => st === 'pending' && !allSetsDone(i)) && !confirm('Finalizar o treino agora? Os exercícios que faltam ficam como pulados.')) return;
+    if (session.status.some((st, i) => st === 'pending' && !allSetsDone(i)) && (!(await confirma('Finalizar o treino agora?', 'Os exercícios que faltam ficam como pulados.', 'Finalizar', { nao: 'Continuar treinando' })) || !session)) return;
     await finishLesson();
   },
 
@@ -3306,8 +3337,8 @@ const actions = {
     go('trilha');
   },
 
-  quit: () => {
-    if (anySetDone() && !confirm('Descartar este treino? As séries feitas hoje não serão salvas.')) return;
+  quit: async () => {
+    if (anySetDone() && !(await confirma('Descartar este treino?', 'As séries feitas hoje não serão salvas.', 'Descartar', { perigo: true }))) return;
     session = null;
     data.clearSession();
     stopRest();
@@ -3630,7 +3661,7 @@ $app.addEventListener('change', async (e) => {
     if (!f) return;
     e.target.disabled = true;
     caixa.querySelector('span').textContent = 'Preparando…';
-    try { await fotos.poe(key, f); } catch (err) { console.error(err); alert('Não deu para usar essa foto. Tente outra.'); }
+    try { await fotos.poe(key, f); } catch (err) { console.error(err); avisa('Não deu para usar essa foto', 'Tente outra.'); }
     if (location.hash !== tela) return;
     const w = share && workoutByKey(key);
     if (w && fotos.mini(key)) await openShare(w, share.formato).catch(() => render()); else render();
@@ -3644,12 +3675,12 @@ $app.addEventListener('change', async (e) => {
       const backup = JSON.parse(await f.text());
       if (backup?.app !== 'treinitto') throw new Error();
       const when = backup.exportedAt ? new Date(backup.exportedAt).toLocaleDateString('pt-BR') : '?';
-      if (!confirm(`Restaurar o backup de ${when}? Seus dados atuais neste aparelho serão substituídos.`)) return;
+      if (!(await confirma(`Restaurar o backup de ${when}?`, 'Os dados deste aparelho serão substituídos.', 'Restaurar', { perigo: true }))) return;
       await data.importAll(backup);
       location.hash = '#/perfil';
       location.reload();
     } catch {
-      alert('Esse arquivo não é um backup do Treinitto.');
+      avisa('Esse arquivo não é um backup do Treinitto');
     }
     return;
   }

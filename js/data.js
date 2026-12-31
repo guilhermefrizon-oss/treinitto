@@ -6,6 +6,7 @@
 import { firebaseConfig, DEFAULT_LEAGUE_ID } from './firebase-config.js';
 import { mergeFichas } from './fichas.js';
 import * as fotos from './fotos.js';
+import { confirma } from './dialogo.js';
 
 const STORAGE_KEY = 'treinitto:profile';
 const HISTORY_KEY = 'treinitto:history';
@@ -192,10 +193,10 @@ export async function signUp(email, password) { await fb.signUp(email, password)
 // Sair limpa os dados deste aparelho (eles estão na nuvem), para a próxima conta não misturar com os desta.
 export async function signOutUser() {
   await flush();
-  if (cloudState === 'error' && !confirm('Há dados que ainda não foram enviados para a nuvem. Sair mesmo assim e perdê-los?')) return false;
+  if (cloudState === 'error' && !(await confirma('Sair e perder dados?', 'Há dados que ainda não foram enviados para a nuvem.', 'Sair e perder', { perigo: true }))) return false;
   if (fotos.pendentes()) await fotos.sync();
   const n = fotos.pendentes();
-  if (n && !confirm(`${n === 1 ? 'Uma mudança nas fotos ainda não foi enviada' : `${n} mudanças nas fotos ainda não foram enviadas`} para a nuvem. Sair mesmo assim e perder?`)) return false;
+  if (n && !(await confirma('Sair e perder fotos?', `${n === 1 ? 'Uma mudança nas fotos ainda não foi enviada' : `${n} mudanças nas fotos ainda não foram enviadas`} para a nuvem.`, 'Sair e perder', { perigo: true }))) return false;
   await fb.signOutUser();
   cloudState = 'idle';
   await fotos.limpa();

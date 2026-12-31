@@ -572,16 +572,12 @@ const views = {
         </div></header>`;
     };
     if (profile.homeView !== 'trail') {
-      const current = unitN(curN);
+      // Em ordem: a semana anterior (só se ficou treino pulado), a atual e a próxima. A tela abre na atual.
+      const semanas = shown.filter((u) => u.n >= curN || u.lessons.some((l) => skipped.has(l.id) && !done.has(l.id)));
       return `
     <section class="screen screen--nav screen--week">
-      <div class="week-page">
-        ${weekCover(current, statsBar)}
-        ${deloadBanner || moment()}
-        <ol class="wk-list" aria-label="Treinos da semana ${current.n}">${current.lessons.map((l) => lessonRow(l, curN)).join('')}</ol>
-      </div>
-      ${shown.filter((u) => u.n !== curN && (u.n > curN || u.lessons.some((l) => skipped.has(l.id) && !done.has(l.id)))).map((u) => `<div class="week-page">
-        ${weekCover(u)}
+      ${semanas.map((u) => `<div class="week-page ${u.n === curN ? 'week-page--now' : ''}">
+        ${u.n === curN ? weekCover(u, statsBar) + (deloadBanner || moment()) : weekCover(u)}
         <ol class="wk-list" aria-label="Treinos da semana ${u.n}">${u.lessons.map((l) => lessonRow(l, u.n)).join('')}</ol>
       </div>`).join('')}
       <div class="spacer"></div>
@@ -2686,7 +2682,15 @@ function render() {
   sheetWasOpen = Boolean(sheet);
 }
 
-async function onRoute() {
+// A trilha em lista abre na semana atual; a anterior, se houver, fica logo acima.
+let inicioDaTela = 0;
+function paraInicio() {
+  const agora = parseRoute().name === 'trilha' && $app.querySelector('.week-page--now');
+  window.scrollTo(0, agora ? agora.offsetTop - agora.parentElement.firstElementChild.offsetTop : 0);
+  inicioDaTela = window.scrollY;
+}
+async function onRoute(e) {
+  const rolou = e?.manter && Math.abs(window.scrollY - inicioDaTela) > 8 ? window.scrollY : null;   // sincronizou com a pessoa no meio da tela
   const { name, param, extra } = parseRoute();
   closeShare();
   picker = null;
@@ -2710,7 +2714,8 @@ async function onRoute() {
   if (name === 'treinos' || name === 'perfil') { if (!history) render(); history = await data.getWorkouts(); }
 
   render();
-  window.scrollTo(0, 0);
+  if (rolou !== null) { window.scrollTo(0, rolou); return; }
+  paraInicio();
   ($app.querySelector('.sheet') || $app).focus({ preventScroll: true });
   // Na trilha, centraliza o treino da vez (útil quando já há unidades concluídas acima).
   if (name === 'trilha') {
@@ -3245,7 +3250,7 @@ const actions = {
     profile.skippedLessons = [...new Set([...(profile.skippedLessons || []), ...missing])];
     profile.weekAsked = lastSunday();
     weekAsked = false;
-    data.saveProfile(profile); render(); window.scrollTo(0, 0);
+    data.saveProfile(profile); render(); paraInicio();
   },
   'week-no': () => {
     profile.weekAsked = lastSunday();
@@ -3698,7 +3703,7 @@ async function boot() {
     if (!e.detail?.changed) return;
     const onWorkout = parseRoute().name === 'treino';
     await adoptCloud();
-    if (!onWorkout) onRoute();
+    if (!onWorkout) onRoute({ manter: true });
   });
   // Chegou foto de outro aparelho: atualiza só as telas que mostram fotos.
   window.addEventListener('treinitto-fotos', () => {
@@ -3738,7 +3743,7 @@ async function boot() {
       if (r.changed) {
         const onWorkout = parseRoute().name === 'treino';
         await adoptCloud();
-        if (!onWorkout) onRoute();
+        if (!onWorkout) onRoute({ manter: true });
       }
       // Só depois de sincronizar, para não salvar duas vezes o que outro aparelho já salvou.
       await saveExpired();

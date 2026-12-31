@@ -1309,10 +1309,9 @@ a.hist, .hist summary, .evo li { padding-left: 0; padding-right: 0; }
 /* ---------- Semana em lista ---------- */
 button.menu-row { width: 100%; background: none; border: 0; font: inherit; text-align: left; cursor: pointer; }
 .cover { position: relative; flex-shrink: 0; margin: 0 calc(var(--pad) * -1); min-height: 130px; display: flex; flex-direction: column; justify-content: flex-end; overflow: hidden; background: #A9DCF5; color: #1E1B18; }
-/* Cada semana ocupa uma tela; o encaixe é suave para não prender a rolagem em telas pequenas. */
-html:has(.screen--week) { scroll-snap-type: y proximity; }
 .screen--week { padding-top: 0; gap: 0; }
-.week-page { display: flex; flex-direction: column; gap: 12px; scroll-snap-align: start; min-height: calc(100vh - var(--nav-h)); min-height: calc(100svh - var(--nav-h)); }
+.week-page { display: flex; flex-direction: column; gap: 12px; padding-bottom: 20px; }
+.week-page:first-child > .cover:not(.cover--first) { padding-top: env(safe-area-inset-top); }
 .cover--first { box-sizing: border-box; min-height: calc(264px + env(safe-area-inset-top)); padding-top: calc(54px + env(safe-area-inset-top)); }
 .cover .stats { position: absolute; left: 12px; right: 12px; top: calc(12px + env(safe-area-inset-top)); gap: 8px; }
 .cover .stats__goal, .cover .stats__list { background: var(--card); color: var(--ink); border-radius: 999px; padding: 6px 12px; }

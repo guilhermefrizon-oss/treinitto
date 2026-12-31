@@ -76,7 +76,7 @@ Depois de colocar o arquivo aqui, acrescente o nome dele (sem `.webp`) em `BADGE
 
 - `plano-1` Base concluída: 1 semana do plano
 - `plano-5` Meia viagem: 5 semanas do plano
-- `plano-10` Dez cidades: 10 semanas do plano
+- `plano-10` Dez semanas: 10 semanas do plano
 - `plano-26` Metade do ano: 26 semanas do plano
 - `plano-52` Volta ao mundo: 52 semanas do plano
 - `plano-104` Duas voltas ao mundo: 104 semanas do plano

@@ -171,3 +171,7 @@ Pronto: em **Perfil → Ajustes** (ou **Já tenho conta** na tela inicial) a pes
 ## Créditos
 
 Os ícones de músculo da trilha (bíceps, perna, barra, ombros, costas, corpo todo) vêm de [game-icons.net](https://game-icons.net), licença [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Autores: Lorc, Delapouite e colaboradores. Arquivo: `js/muscle-icons.js`.
+
+## Visual anterior (cidades)
+
+Até o cache v89, o topo do Início mostrava a foto de uma cidade por semana, e os números eram menores. Essa versão completa está no commit `f0005e3`, e as fotos continuam em `assets/cidades/`. Para voltar: `git revert` do commit "Números grandes e o Treinitto nas cenas" e subir a versão do cache em `sw.js`.

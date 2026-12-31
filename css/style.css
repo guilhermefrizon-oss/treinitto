@@ -4,6 +4,7 @@
 @font-face { font-family: 'Nunito'; font-style: normal; font-weight: 800; font-display: swap; src: url('../assets/fonts/nunito-latin-800-normal.woff2') format('woff2'); }
 @font-face { font-family: 'Baloo 2'; font-style: normal; font-weight: 700; font-display: swap; src: url('../assets/fonts/baloo-2-latin-700-normal.woff2') format('woff2'); }
 @font-face { font-family: 'Baloo 2'; font-style: normal; font-weight: 800; font-display: swap; src: url('../assets/fonts/baloo-2-latin-800-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Barlow Condensed'; font-style: normal; font-weight: 700; font-display: swap; src: url('../assets/fonts/barlow-condensed-latin-700-normal.woff2') format('woff2'); }
 
 /* ==========================================================
    Treinitto — estilos
@@ -41,6 +42,8 @@
 
   --font: 'Nunito', system-ui, sans-serif;
   --display: 'Baloo 2', 'Nunito', system-ui, sans-serif;
+
+  --num: 'Barlow Condensed', 'Baloo 2', system-ui, sans-serif;   /* números grandes */
 
   --radius: 16px;
   --pad: 24px;
@@ -566,7 +569,8 @@ button.node { padding: 0; }
   background: var(--green-d); color: #fff; border-bottom: 4px solid var(--green-dd);
 }
 .week-card .eyebrow { color: #CDEBD6; display: inline-flex; align-items: center; gap: 4px; }
-.week-card__num { display: block; font-family: var(--display); font-size: 24px; font-weight: 800; margin: 2px 0 8px; }
+.week-card__num { display: flex; align-items: flex-end; gap: 12px; margin: 4px 0 14px; font-size: 17px; font-weight: 800; line-height: 1.2; }
+.week-card__num b { font: 700 76px/.76 var(--num); }
 .week-dots { display: flex; gap: 6px; }
 .week-dots i { width: 28px; height: 8px; border-radius: 4px; background: rgba(255,255,255,.25); }
 .week-dots i.on { background: var(--gold); }
@@ -1301,19 +1305,23 @@ button.set__tap:active .set__check { transform: scale(.88); }
 
 /* ---------- Semana em lista ---------- */
 button.menu-row { width: 100%; background: none; border: 0; font: inherit; text-align: left; cursor: pointer; }
-.cover { position: relative; flex-shrink: 0; margin: 0 calc(var(--pad) * -1); min-height: 130px; display: flex; flex-direction: column; justify-content: flex-end; background: var(--locked) center 30% / cover; color: #fff; }
+.cover { position: relative; flex-shrink: 0; margin: 0 calc(var(--pad) * -1); min-height: 130px; display: flex; flex-direction: column; justify-content: flex-end; overflow: hidden; background: var(--green-d); color: #fff; }
 /* Cada semana ocupa uma tela; o encaixe é suave para não prender a rolagem em telas pequenas. */
 html:has(.screen--week) { scroll-snap-type: y proximity; }
 .screen--week { padding-top: 0; gap: 0; }
 .week-page { display: flex; flex-direction: column; gap: 12px; scroll-snap-align: start; min-height: calc(100vh - var(--nav-h)); min-height: calc(100svh - var(--nav-h)); }
-.cover--first { min-height: calc(210px + env(safe-area-inset-top)); }
+.cover--first { box-sizing: border-box; min-height: calc(264px + env(safe-area-inset-top)); padding-top: calc(54px + env(safe-area-inset-top)); }
 .cover .stats { position: absolute; left: 12px; right: 12px; top: calc(12px + env(safe-area-inset-top)); gap: 8px; }
 .cover .stats__goal, .cover .stats__list { background: var(--card); color: var(--ink); border-radius: 999px; padding: 6px 12px; }
-.cover__text { display: flex; flex-direction: column; align-items: flex-start; padding: 36px var(--pad) 10px; background: linear-gradient(transparent, rgba(0,0,0,.72)); }
+.cover__text { display: flex; flex-direction: column; align-items: flex-start; position: relative; max-width: calc(40% + 4px); padding: 14px 0 14px var(--pad); }
+.cover__scene { position: absolute; right: 4px; bottom: 4px; width: auto; height: 116px; }
+.cover--first .cover__scene { height: min(190px, 44vw); }
+.cover__num { margin: 6px 0 8px; font: 700 64px/.8 var(--num); }
+.cover--first .cover__num { font-size: 104px; }
+.cover__num i, .week-card__num i { font-style: normal; font-size: .5em; opacity: .8; }
 .cover__eyebrow { font-size: 12px; font-weight: 800; letter-spacing: .5px; text-transform: uppercase; }
-.cover__count { order: 1; font-size: 13px; font-weight: 700; }
-.cover__title { font-family: var(--display); font-size: 22px; font-weight: 800; line-height: 1.2; margin: 0; }
-.cover .unit__close { position: absolute; right: var(--pad); bottom: 8px; }
+.cover__title { font-family: var(--display); font-size: 20px; font-weight: 800; line-height: 1.2; margin: 0; }
+.cover .unit__close { margin-top: 8px; }
 .wk-list { list-style: none; margin: 0; padding: 0; }
 .wk { position: relative; display: flex; align-items: center; gap: 12px; }
 .wk::before { content: ''; position: absolute; left: 6px; top: 0; bottom: 0; width: 2px; background: var(--line); }
@@ -1432,3 +1440,15 @@ button:active:not(:disabled), a:active, summary:active, label.create__check:acti
 .chip[aria-checked="true"], .chip[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--bg); }
 .chips + .set-note { margin-top: 8px; }
 :root[data-theme="dark"] .set-row--danger .set-row__title { color: #FF8A7A; }
+
+/* Números grandes: o que a pessoa quer ler de longe */
+.set--done > span:nth-child(2), .set--done > span:nth-child(3) { font: 700 24px/1 var(--num); }
+.set--current { padding-block: 10px; }
+.set--current .stepper { display: grid; grid-template-columns: 1fr 1fr; justify-items: center; gap: 4px; }
+.set--current .stepper > :nth-child(2) { grid-area: 1 / 1 / 2 / 3; width: 100%; height: 44px; font: 700 40px/44px var(--num); }
+.set--current .stepper button { grid-row: 2; }
+.done__card strong { font: 700 44px/.9 var(--num); }
+.badges-head b { font: 700 64px/.8 var(--num); }
+.badges-head { align-items: flex-end; }
+.badges-head .lvl__bar { margin-bottom: 6px; }
+.rest-ring__time { font-family: var(--num); }

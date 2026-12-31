@@ -10,6 +10,7 @@ import { registerFichas, applyEdits, isEdited, editRemove, editSwap, editAdd, ed
   liveFichas, activeFicha, liveTrainings, usableTrainings, splitOfFicha, workoutKey, buildTrainings, BUILD } from './fichas.js';
 import { levelInfo, mascotSvg, avatarSvg, stagePreset, STAGES, WEEKDAYS, defaultDays, missedDays, AVATAR_CATS, AVATAR_ITEMS, DEFAULT_AVATAR, itemOf, isFree } from './game.js';
 import { achievementGroups, achievements, BADGE_ART } from './conquistas.js';
+import { sceneSvg, phaseColor } from './cenas.js';
 import * as data from './data.js';
 
 const $app = document.getElementById('app');
@@ -89,10 +90,6 @@ const svg = (body, size = 24, extra = '') =>
 const muscle = (kind, size = 40) => LINE_ICONS[kind]
   ? `<svg class="mico mico--line" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${LINE_ICONS[kind]}</svg>`
   : `<svg class="mico" width="${size}" height="${size}" viewBox="0 0 512 512" fill="currentColor" aria-hidden="true">${MUSCLE_ICONS[kind] || MUSCLE_ICONS.body}</svg>`;
-
-// Uma cidade por semana na capa da lista; depois da última, recomeça.
-const CITIES = [['roma', 'Roma'], ['milao', 'Milão'], ['rio', 'Rio de Janeiro'], ['salvador', 'Salvador'], ['curitiba', 'Curitiba'],
-  ['porto-rico', 'Porto Rico'], ['madrid', 'Madrid'], ['barcelona', 'Barcelona'], ['londres', 'Londres'], ['berlim', 'Berlim']];
 
 // Estrelas estilo Duolingo: 0,5 a 3 (meias estrelas), a partir de quantas séries do treino foram feitas.
 const STAR_PATH = 'M12 2.5l2.9 6.1 6.6.9-4.8 4.6 1.2 6.6L12 17.5l-5.9 3.2 1.2-6.6L2.5 9.5l6.6-.9z';
@@ -550,11 +547,14 @@ const views = {
     const weekCover = (unit, top = '') => {
       const count = unit.lessons.filter((l) => done.has(l.id)).length;
       const H = unit.n === curN ? 1 : 2;
-      const [file, city] = CITIES[(unit.n - 1) % CITIES.length];
-      return `<header class="cover ${top ? 'cover--first' : ''}" style="background-image:url(assets/cidades/${file}.webp)">${top}
+      // O Treinitto faz o treino da vez; se já treinou hoje, descansa.
+      const lesson = unit.n === curN ? unit.lessons.find((l) => l.id === progId) || cur : null;
+      const scene = !lesson ? 'hi' : profile.lastWorkoutDate === today() && !session?.started ? 'rest' : lesson.type === 'trophy' ? 'trophy' : workoutOf(lesson)?.ico || 'hi';
+      return `<header class="cover ${top ? 'cover--first' : ''}" style="background-color:${phaseColor(unit.n)}">${top}
+        ${sceneSvg(scene, myAvatar(), 'cover__scene')}
         <div class="cover__text">
-          <span class="cover__eyebrow">${unit.eyebrow} · ${city}</span>
-          <span class="cover__count">${count} de ${unit.lessons.length} feitos</span>
+          <span class="cover__eyebrow">${unit.eyebrow}</span>
+          <span class="cover__num" role="img" aria-label="${count} de ${unit.lessons.length} treinos feitos">${count}<i>/${unit.lessons.length}</i></span>
           <h${H} class="cover__title">${esc(unit.title)}</h${H}>
           ${unit.n === curN && canCloseWeek() ? '<button type="button" class="unit__close" data-action="ask-week">Fechar semana</button>' : ''}
         </div></header>`;
@@ -1862,7 +1862,7 @@ function treinosView() {
     <h1 class="display" style="font-size:28px">Seus treinos</h1>
 
     <div class="week-card">
-      <span class="week-card__num">${thisWeek} de ${goal} dias nesta semana</span>
+      <p class="week-card__num"><b>${thisWeek}<i>/${goal}</i></b><span>dias nesta semana</span></p>
       ${weekStrip(weekDates)}
       ${weekTotals(list) ? `<span class="week-card__totals">${weekTotals(list)}</span>` : ''}
     </div>

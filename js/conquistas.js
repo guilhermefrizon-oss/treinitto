@@ -32,7 +32,7 @@ const CATEGORIES = [
     ['horas', 'Horas', 'clock', (m) => m.hours, (g) => `Some ${num(g)} horas de treino`,
       [[5, 'Primeiras horas'], [10, 'Dez horas'], [24, 'Um dia inteiro'], [50, 'Cinquenta horas'], [100, 'Cem horas'], [250, 'Dedicado'], [500, 'Quinhentas horas'], [1000, 'Mil horas']], (g) => `${num(g)} h`],
     ['plano', 'Plano', 'layers', (m) => m.units, (g) => `${pl(g, 'semana', 'semanas')} do plano`,
-      [[1, 'Base concluída'], [5, 'Meia viagem'], [10, 'Dez cidades'], [26, 'Metade do ano'], [52, 'Volta ao mundo'], [104, 'Duas voltas ao mundo']]]
+      [[1, 'Base concluída'], [5, 'Meia viagem'], [10, 'Dez semanas'], [26, 'Metade do ano'], [52, 'Volta ao mundo'], [104, 'Duas voltas ao mundo']]]
   ] },
   { name: 'Força', shape: 'escudo', series: [
     ['cargas', 'Subir a carga', 'trend', (m) => m.ups, (g) => `Aumente a carga ${pl(g, 'vez', 'vezes')}`,

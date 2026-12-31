@@ -85,6 +85,8 @@ function comoFazer(id) {
   return `${maq.length ? `<ul class="maq" aria-label="Equipamento">${maq.map((m) => `<li><img src="assets/maq/${m}.webp" alt="" width="112" height="112"><span><b>${EQUIPAMENTOS[m][0]}</b><small>${EQUIPAMENTOS[m][1]}</small></span></li>`).join('')}</ul>` : ''}
     <ol class="passos">${passos.map((p) => `<li>${p}</li>`).join('')}</ol>`;
 }
+const comoRow = (id, i) => (comoFazer(id) ? `<button type="button" class="ex-fold ex-fold--abre" data-action="open-como" data-i="${i}" aria-haspopup="dialog">${icon.bulb(18)}<span>Como fazer</span>${icon.back(18)}</button>` : '');
+const comoSheet = (id) => sheetFrame('close-como', 'como-title', esc(exercises[id].name), '', comoFazer(id), 'sheet--como');
 const levelBars = (levelId, size = 14) => {
   const n = levels.findIndex((l) => l.id === levelId) + 1;
   return `<span class="bars" style="--h:${size}px" aria-hidden="true">${[1, 2, 3].map((b) => `<i class="${b <= n ? 'on' : ''}"></i>`).join('')}</span>`;
@@ -764,7 +766,7 @@ const views = {
       ${showMedia ? mediaBox(ex, video) : ''}
       <div class="ex-folds">
         ${item.note ? `<p class="ex-note">${esc(item.note)}</p>` : ''}
-        ${comoFazer(item.id) ? `<button type="button" class="ex-fold ex-fold--abre" data-action="open-como" aria-haspopup="dialog">${icon.bulb(18)}<span>Como fazer</span>${icon.back(18)}</button>` : ''}
+        ${comoRow(item.id, exIndex)}
         ${warmupBlock()}
       </div>
       ${last ? `<p class="last-time">${icon.history(20)}<span>Última vez</span><b>${esc(last)}</b></p>` : ''}
@@ -779,7 +781,7 @@ const views = {
       ${action}
       ${swapBtn || laterBtn || dropBtn ? `<div class="ex-links">${swapBtn}${laterBtn}${dropBtn}</div>` : ''}
     </section>
-    ${session.swapFor !== null ? swapSheet(session.swapFor) : session.comoFor === exIndex && !session.restLeft ? sheetFrame('close-como', 'como-title', esc(ex.name), '', comoFazer(item.id), 'sheet--como') : ''}
+    ${session.swapFor !== null ? swapSheet(session.swapFor) : session.comoFor === exIndex && !session.restLeft ? comoSheet(item.id) : ''}
     ${session.restLeft > 0 ? restOverlay(ex, sets, currentSet) : ''}`;
   },
 
@@ -902,6 +904,7 @@ function warmupBlock() {
 // Folha de detalhe: toque no exercício da lista, só para ver como é (sem começar).
 function detailSheet(i) {
   const item = session.items[i];
+  if (session.comoFor === i) return comoSheet(item.id);   // no lugar desta janela; o X volta para ela
   const ex = exercises[item.id];
   const state = session.status[i];
   const video = ex.youtubeId
@@ -924,7 +927,7 @@ function detailSheet(i) {
       <button type="button" class="icon-btn" data-action="close-detail" aria-label="Fechar">${icon.close(24)}</button>
     </div>
     ${mediaBox(ex, video)}
-    ${comoFazer(item.id)}
+    ${comoRow(item.id, i)}
     ${go}
     ${state === 'pending' && !allSetsDone(i) ? `<button type="button" class="btn btn--ghost" data-action="open-swap" data-i="${i}">${icon.swap(20)} Trocar exercício</button>` : ''}
     ${state === 'pending' && !item.added && !session.allSets[i].some((x) => x.done) ? `<button type="button" class="btn btn--ghost" data-action="skip-ex" data-i="${i}">${icon.close(18)} Pular hoje</button>` : ''}
@@ -1285,17 +1288,26 @@ function workoutList() {
     </li>`;
   }).join('');
 
+  // Não vai dar para fazer: pula só este treino da semana. Se já pulou, dá para desfazer.
+  const { id: lid, free, unit } = s.lesson;
+  const jaPulou = (profile.skippedLessons || []).includes(lid) && !profile.completedLessons.includes(lid);
+  const pular = free || anySetDone() || profile.completedLessons.includes(lid) ? ''
+    : !jaPulou ? `<button type="button" class="btn btn--ghost" data-action="skip-lesson">${icon.close(20)} Pular este treino</button>`
+      : unit === currentUnitN() ? `<button type="button" class="btn btn--ghost" data-action="unskip-lesson">${icon.undo(20)} Não pular mais</button>` : '';
+
   let footer;
   if (!s.items.length) footer = '';
   else if (!s.started) {
     footer = `<button type="button" class="btn btn--primary" data-action="start-workout" ${pending ? '' : 'disabled'}>${pending ? `${icon.playLine(22)} Começar` : 'Inclua 1 exercício'}</button>
-      ${pending ? `<button type="button" class="btn btn--ghost" data-action="mark-all-done">${icon.check(20)} Já fiz o treino todo</button>` : ''}`;
+      ${pending ? `<button type="button" class="btn btn--ghost" data-action="mark-all-done">${icon.check(20)} Já fiz o treino todo</button>` : ''}
+      ${pular}`;
   } else {
     const canGoOn = (s.status[s.exIndex] === 'pending' && !allSetsDone(s.exIndex)) || nextPending(s.exIndex) !== -1;
     footer = `${canGoOn ? `<button type="button" class="btn btn--primary" data-action="back-to-workout">${icon.playLine(22)} Continuar</button>` : ''}
       ${anySetDone() ? `<button type="button" class="btn ${canGoOn ? 'btn--ghost' : 'btn--primary'}" data-action="finish-now">${icon.flag(20)} ${canGoOn ? 'Finalizar agora' : 'Finalizar treino'}</button>` : ''}
       <details class="more"><summary>Mais opções ${icon.down(16)}</summary>
         ${pending ? `<button type="button" class="btn btn--ghost" data-action="mark-all-done">${icon.check(20)} Já fiz o treino todo</button>` : ''}
+        ${pular}
         <button type="button" class="btn btn--ghost btn--danger" data-action="quit">${icon.close(18)} Descartar treino</button>
       </details>`;
   }
@@ -3221,7 +3233,7 @@ const actions = {
     st.done = !st.done;
     render();
   },
-  'open-como': () => { session.comoFor = session.exIndex; render(); },
+  'open-como': (el) => { session.comoFor = Number(el.dataset.i); render(); },
   'close-como': () => { session.comoFor = null; render(); },
   'toggle-media': () => { session.mediaFor = session.mediaFor === session.exIndex ? null : session.exIndex; render(); },
   'toggle-warm': () => { session.warmFor = session.warmFor === session.exIndex ? null : session.exIndex; render(); },
@@ -3392,7 +3404,7 @@ const actions = {
     profile.lastDeloadUnit = currentUnitN() - 3;   // pergunta de novo em ~3 semanas
     data.saveProfile(profile); render();
   },
-  'open-detail': (el) => { session.detailFor = Number(el.dataset.i); render(); },
+  'open-detail': (el) => { session.comoFor = null; session.detailFor = Number(el.dataset.i); render(); },
   'close-detail': () => { session.detailFor = null; render(); },
   'back-to-workout': () => {
     if (session.status[session.exIndex] === 'pending') { session.view = 'exercise'; render(); window.scrollTo(0, 0); return; }
@@ -3418,6 +3430,18 @@ const actions = {
     go('trilha');
   },
 
+  'skip-lesson': async () => {
+    const { id } = session.lesson, n = currentUnitN();
+    if (!(await confirma(`Pular ${lessonTitle(session.lesson)}?`, 'Fica marcado como pulado. Dá para fazer depois.', 'Pular treino')) || session?.lesson.id !== id || anySetDone()) return;
+    profile.skippedLessons = [...new Set([...(profile.skippedLessons || []), id])];
+    if (currentUnitN() > n) closedWeek = n;
+    data.saveProfile(profile);
+    actions.quit();
+  },
+  'unskip-lesson': () => {
+    profile.skippedLessons = (profile.skippedLessons || []).filter((x) => x !== session.lesson.id);
+    data.saveProfile(profile); render();
+  },
   quit: async () => {
     if (anySetDone() && !(await confirma('Descartar este treino?', 'As séries feitas hoje não serão salvas.', 'Descartar', { perigo: true }))) return;
     session = null;

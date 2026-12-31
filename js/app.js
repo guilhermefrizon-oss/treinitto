@@ -514,9 +514,10 @@ const views = {
     const curUnitL = unitN(curN).lessons;
     const doneInWeek = curUnitL.filter((l) => done.has(l.id)).length;
     const deloadBanner = deloadSuggested() ? `<div class="deload-card" role="region" aria-label="Semana leve"><b>Hora de uma semana leve?</b><span>Já se passaram ${DELOAD_EVERY} semanas de treino pesado. Uma semana com 15% menos carga ajuda a recuperar e voltar mais forte.</span><div class="deload-card__row"><button type="button" class="btn btn--primary" data-action="start-deload">Fazer semana leve</button><button type="button" class="btn btn--ghost" data-action="skip-deload">Agora não</button></div></div>` : (isDeload(curN) ? `<div class="deload-card deload-card--on" role="status"><b>Semana leve ativa</b><span>Cargas 15% menores nesta semana. Depois dela, tudo volta ao normal.</span></div>` : '');
-    // Mostra só a unidade anterior, a atual e a próxima (a trilha é infinita).
-    const from = Math.max(1, curN - 1);
-    const shown = [from, ...(from < curN ? [curN] : []), curN + 1].map(unitN);
+    // As que passaram ficam para trás (acima), a próxima fica para frente (abaixo). As mais antigas entram pelo botão do topo.
+    const from = Math.max(1, curN - semanasAtras);
+    const shown = Array.from({ length: curN + 2 - from }, (_, i) => unitN(from + i));
+    const antes = from > 1 ? `<button type="button" class="wk-antes" data-action="more-weeks">${icon.up(18)} Semana ${from - 1}</button>` : '';
 
     const statsBar = `<div class="stats">
         <span class="stats__goal">${icon.dumbbell(18)}${goal ? esc(goal.short) : 'Treino'}</span>
@@ -572,11 +573,9 @@ const views = {
         </div></header>`;
     };
     if (profile.homeView !== 'trail') {
-      // Em ordem: a semana anterior (só se ficou treino pulado), a atual e a próxima. A tela abre na atual.
-      const semanas = shown.filter((u) => u.n >= curN || u.lessons.some((l) => skipped.has(l.id) && !done.has(l.id)));
       return `
     <section class="screen screen--nav screen--week">
-      ${semanas.map((u) => `<div class="week-page ${u.n === curN ? 'week-page--now' : ''}">
+      ${antes}${shown.map((u) => `<div class="week-page ${u.n === curN ? 'week-page--now' : ''}">
         ${u.n === curN ? weekCover(u, statsBar) + (deloadBanner || moment()) : weekCover(u)}
         <ol class="wk-list" aria-label="Treinos da semana ${u.n}">${u.lessons.map((l) => lessonRow(l, u.n)).join('')}</ol>
       </div>`).join('')}
@@ -631,6 +630,7 @@ const views = {
       ${statsBar}
       ${curN > 2 ? `<span class="units-done">${icon.check(14)} ${curN - 1} ${curN - 1 > 1 ? "semanas concluídas" : "semana concluída"}</span>` : ''}
       ${deloadBanner || moment()}
+      ${antes}
       ${shown.map(unitBlock).join('')}
       <div class="spacer"></div>
       ${bottomNav('trilha')}
@@ -2683,6 +2683,7 @@ function render() {
 }
 
 // A trilha em lista abre na semana atual; a anterior, se houver, fica logo acima.
+let semanasAtras = 1;          // quantas semanas passadas a trilha mostra
 let inicioDaTela = 0;
 function paraInicio() {
   const agora = parseRoute().name === 'trilha' && $app.querySelector('.week-page--now');
@@ -3244,6 +3245,13 @@ const actions = {
   },
   'toggle-home': () => { profile.homeView = profile.homeView === 'trail' ? 'list' : 'trail'; data.saveProfile(profile); render(); },
   'ask-week': () => { weekAsked = true; render(); },
+  'more-weeks': () => {
+    // Abre mais uma semana acima sem tirar do lugar o que está na tela.
+    const antes = document.documentElement.scrollHeight, y = window.scrollY;
+    semanasAtras += 1;
+    render();
+    window.scrollTo(0, y + document.documentElement.scrollHeight - antes);
+  },
   'close-week': () => {
     const { missing } = weekState();
     closedWeek = currentUnitN();

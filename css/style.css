@@ -1312,6 +1312,8 @@ button.menu-row { width: 100%; background: none; border: 0; font: inherit; text-
 .screen--week { padding-top: 0; gap: 0; }
 .week-page { display: flex; flex-direction: column; gap: 12px; padding-bottom: 20px; }
 .week-page:first-child > .cover:not(.cover--first) { padding-top: env(safe-area-inset-top); }
+.wk-antes { display: flex; align-items: center; justify-content: center; gap: 6px; flex-shrink: 0; min-height: 48px; padding: 0; background: none; border: 0; font: inherit; font-weight: 800; color: var(--green-d); }
+.screen--week .wk-antes { padding-top: env(safe-area-inset-top); }
 .cover--first { box-sizing: border-box; min-height: calc(264px + env(safe-area-inset-top)); padding-top: calc(54px + env(safe-area-inset-top)); }
 .cover .stats { position: absolute; left: 12px; right: 12px; top: calc(12px + env(safe-area-inset-top)); gap: 8px; }
 .cover .stats__goal, .cover .stats__list { background: var(--card); color: var(--ink); border-radius: 999px; padding: 6px 12px; }

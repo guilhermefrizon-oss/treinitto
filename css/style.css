@@ -877,11 +877,13 @@ button.set__tap:active .set__check { transform: scale(.88); }
 .done__card span { font-size: 12px; }
 
 /* ---------- Loja ---------- */
+/* Fica preso no alto: dá para ver a roupa mudando enquanto rola a lista. */
 .shop-stage {
-  display: grid; place-items: center; padding: 18px 0 10px; border-radius: 28px;
-  background: radial-gradient(circle at 50% 40%, #FFFFFF 0%, var(--bg) 70%);
+  position: sticky; top: 0; z-index: 4; display: grid; place-items: center; margin: 0 calc(var(--pad) * -1); padding: calc(8px + env(safe-area-inset-top)) 0 8px;
+  background: var(--bg); border-bottom: 1px solid var(--line);
 }
-.shop-stage--try { background: radial-gradient(circle at 50% 40%, #FFF6DC 0%, var(--bg) 70%); }
+.shop-stage svg { width: auto; height: min(170px, 25vh); }
+.shop-stage--try { background: linear-gradient(rgba(242, 183, 5, .14), rgba(242, 183, 5, .14)), var(--bg); }
 .shop-grid__title { grid-column: 1 / -1; margin-top: 8px; font-weight: 800; }
 .shop-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
 .shop-tab {

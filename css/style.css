@@ -1528,3 +1528,4 @@ body:has(.dlg) #app :is(.sheet, .sheet-backdrop) { visibility: hidden; }
 .passos { list-style: none; counter-reset: p; margin: 8px 0 6px; padding: 0; display: flex; flex-direction: column; gap: 12px; }
 .passos li { counter-increment: p; position: relative; min-height: 26px; padding: 2px 0 0 38px; font-size: 15px; font-weight: 600; line-height: 1.4; }
 .passos li::before { content: counter(p); position: absolute; left: 0; top: 0; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; background: var(--green-l); color: var(--green-d); font: 700 17px/1 var(--num); }
+.ex-fold--abre > svg:last-child { transform: rotate(180deg); color: var(--muted); }

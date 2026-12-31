@@ -447,6 +447,7 @@ function goToExercise(i) {
   }
   session.started = true;
   session.exIndex = i;
+  session.comoFor = null;
   session.sets = session.allSets[i];
   session.view = 'exercise';
   render();
@@ -700,7 +701,6 @@ const views = {
     const pct = Math.round((doneCount / active) * 100);
     const newLoad = isNewLoad(item.id) && !sets.some((x) => x.done);
     // Dica/observação e vídeo/foto ficam recolhidos, para a carga aparecer sem rolar.
-    const showTip = session.tipFor === exIndex && session.showTip;
     const showMedia = session.mediaFor === exIndex;
     const last = lastSets(item.id);
     const canChange = !sets.some((x) => x.done);   // sem série feita: dá para pular ou deixar para depois
@@ -763,8 +763,8 @@ const views = {
       </div>
       ${showMedia ? mediaBox(ex, video) : ''}
       <div class="ex-folds">
-        ${ex.tip || item.note ? `<button type="button" class="ex-fold" data-action="toggle-tip" aria-expanded="${showTip}">${icon.bulb(18)}<span>Como fazer</span>${showTip ? icon.up(18) : icon.down(18)}</button>` : ''}
-        ${showTip ? `${item.note ? `<p class="ex-note">${esc(item.note)}</p>` : ''}${comoFazer(item.id)}` : ''}
+        ${item.note ? `<p class="ex-note">${esc(item.note)}</p>` : ''}
+        ${comoFazer(item.id) ? `<button type="button" class="ex-fold ex-fold--abre" data-action="open-como" aria-haspopup="dialog">${icon.bulb(18)}<span>Como fazer</span>${icon.back(18)}</button>` : ''}
         ${warmupBlock()}
       </div>
       ${last ? `<p class="last-time">${icon.history(20)}<span>Última vez</span><b>${esc(last)}</b></p>` : ''}
@@ -779,7 +779,7 @@ const views = {
       ${action}
       ${swapBtn || laterBtn || dropBtn ? `<div class="ex-links">${swapBtn}${laterBtn}${dropBtn}</div>` : ''}
     </section>
-    ${session.swapFor !== null ? swapSheet(session.swapFor) : ''}
+    ${session.swapFor !== null ? swapSheet(session.swapFor) : session.comoFor === exIndex && !session.restLeft ? sheetFrame('close-como', 'como-title', esc(ex.name), '', comoFazer(item.id), 'sheet--como') : ''}
     ${session.restLeft > 0 ? restOverlay(ex, sets, currentSet) : ''}`;
   },
 
@@ -943,7 +943,7 @@ const swapOptions = (i) => {
 function remapIndexes(fn) {
   session.exIndex = fn(session.exIndex);
   if (session.warmup) session.warmup.index = fn(session.warmup.index);
-  ['tipFor', 'mediaFor', 'warmFor'].forEach((k) => { if (typeof session[k] === 'number') session[k] = fn(session[k]); });
+  ['mediaFor', 'warmFor'].forEach((k) => { if (typeof session[k] === 'number') session[k] = fn(session[k]); });
 }
 
 // Troca o exercício i por newId, mantendo séries e (no treino da academia) a prescrição da ficha.
@@ -1081,10 +1081,10 @@ function createForm(group, submit) {
     <button type="button" class="btn btn--ghost" data-action="close-create">Voltar</button>
   </form>`;
 }
-function sheetFrame(close, titleId, title, sub, body) {
+function sheetFrame(close, titleId, title, sub, body, cls = 'sheet--add') {
   return `
   <div class="sheet-backdrop" data-action="${close}"></div>
-  <div class="sheet sheet--add" role="dialog" aria-modal="true" aria-labelledby="${titleId}" tabindex="-1">
+  <div class="sheet ${cls}" role="dialog" aria-modal="true" aria-labelledby="${titleId}" tabindex="-1">
     <div class="sheet__head">
       <div><h2 class="display sheet__title" id="${titleId}">${title}</h2>${sub ? `<p class="ex-summary">${sub}</p>` : ''}</div>
       <button type="button" class="icon-btn" data-action="${close}" aria-label="Fechar">${icon.close(24)}</button>
@@ -2637,7 +2637,7 @@ async function downloadIcs() {
 // Foto do treino em andamento (só dados, sem funções) para salvar no aparelho.
 function persistSession() {
   if (!session) return;
-  const { lesson, level, swapFor, detailFor, adding, addQuery, creating, missingPick, restDoneFlash, popSet, ...rest } = session;
+  const { lesson, level, swapFor, detailFor, comoFor, adding, addQuery, creating, missingPick, restDoneFlash, popSet, ...rest } = session;
   data.saveSession({ ...rest, lessonId: lesson.id, levelId: level.id, onWorkout: parseRoute().name === 'treino', savedAt: Date.now() });
 }
 
@@ -2779,6 +2779,7 @@ async function onRoute(e) {
   fixing = null;
   if (name !== 'perfil' || param !== 'ajustes') setSheet = null;
   fsheet = null;
+  if (session) session.comoFor = null;
   if (needsLogin() && name !== 'entrar') return go('entrar');
 
   if (name === 'treino') {
@@ -3220,11 +3221,8 @@ const actions = {
     st.done = !st.done;
     render();
   },
-  'toggle-tip': () => {
-    session.showTip = !(session.tipFor === session.exIndex && session.showTip);
-    session.tipFor = session.exIndex;
-    render();
-  },
+  'open-como': () => { session.comoFor = session.exIndex; render(); },
+  'close-como': () => { session.comoFor = null; render(); },
   'toggle-media': () => { session.mediaFor = session.mediaFor === session.exIndex ? null : session.exIndex; render(); },
   'toggle-warm': () => { session.warmFor = session.warmFor === session.exIndex ? null : session.exIndex; render(); },
   'open-swap': (el) => { closeSwap(); session.swapFor = Number(el.dataset.i); session.detailFor = null; render(); },
@@ -3310,7 +3308,6 @@ const actions = {
     session.exIndex = remap(session.exIndex);
     session.sets = session.allSets[session.exIndex];
     if (session.warmup) session.warmup.index = remap(session.warmup.index);
-    if (typeof session.tipFor === 'number') session.tipFor = remap(session.tipFor);
     if (session.view === 'exercise') { const nx = session.status[i] === 'pending' ? i : nextPending(i); if (nx >= 0) { goToExercise(nx); return; } }
     render();
   },
@@ -3797,6 +3794,7 @@ document.addEventListener('keydown', (e) => {
   else if (e.key === 'Escape' && helpOpen) actions['close-help']();
   else if (e.key === 'Escape' && parseRoute().name === 'trilha' && !parseRoute().param && currentPopup()) actions['close-popup']();
   else if (e.key === 'Escape' && session?.adding) actions['close-add']();
+  else if (e.key === 'Escape' && session?.comoFor != null) actions['close-como']();
   else if (e.key === 'Escape' && session?.detailFor != null) actions['close-detail']();
   else if (e.key === 'Escape' && session?.swapFor !== null && session?.swapFor !== undefined) actions['close-swap']();
 });

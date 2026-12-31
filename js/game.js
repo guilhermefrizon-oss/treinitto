@@ -1,10 +1,8 @@
 // ==========================================================
-// Gamificação: níveis, evoluções do Treinitto e conquistas.
+// Gamificação: níveis e evoluções do Treinitto (conquistas: conquistas.js).
 // Tudo é calculado a partir do perfil e do histórico de treinos,
 // então não precisa guardar nada a mais (e funciona com dados antigos).
 // ==========================================================
-
-import { unitAt, splitAt, orderAt, SPLITS } from './content.js';
 
 // ---------- Níveis ----------
 // Um treino Normal dá ~110 XP. Nível 10 ≈ 85 treinos (uns 5 meses a 4x/semana).
@@ -217,51 +215,4 @@ export function missedDays(fromIso, toIso, days) {
     if (days.includes(new Date(`${d}T12:00:00`).getDay())) n += 1;
   }
   return n;
-}
-
-// ---------- Conquistas ----------
-const volumeOf = (w, exercises) => (w.results || []).reduce((t, r) => {
-  const ex = exercises[r.exerciseId];
-  return t + (r.sets || []).reduce((a, x) => a + x.load * (ex?.unit || ex?.assisted ? 0 : x.reps) * (ex?.perSide ? 2 : 1), 0);
-}, 0);
-
-const weekKey = (isoDate) => { const d = new Date(`${isoDate}T12:00:00`); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return iso(d); };
-
-// Cada conquista: id, nome, descrição, ícone (emoji simples, funciona em qualquer celular) e progresso [atual, meta].
-export function achievements(profile, history, exercises) {
-  const list = history || [];
-  const n = list.length;
-  const best = Math.max(profile.bestStreak || 0, profile.streak || 0);
-  const letters = new Set(list.map((w) => w.workout));
-  const ups = list.reduce((t, w) => t + (w.results || []).filter((r) => r.up).length, 0);
-  const maxVol = list.reduce((m, w) => Math.max(m, volumeOf(w, exercises)), 0);
-  const goal = (profile.trainingDays || []).length || profile.daysPerWeek || 4;
-  const perWeek = {};
-  list.forEach((w) => { const k = weekKey(w.date); (perWeek[k] = perWeek[k] || new Set()).add(w.date); });
-  const perfectWeeks = Object.values(perWeek).filter((s) => s.size >= goal).length;
-  const done = new Set(profile.completedLessons || []);
-  const unitDone = (u) => unitAt(u + 1, splitAt(profile, u + 1), orderAt(profile, u + 1, splitAt(profile, u + 1))).lessons.every((l) => done.has(l.id));
-  // Ciclo completo: todos os treinos diferentes da divisão atual.
-  const curSplit = (profile.splits?.length ? profile.splits[profile.splits.length - 1].split : 'abcd');
-  const cycle = [...new Set(SPLITS[curSplit].seq.map(([, wk]) => wk))];
-  const abcd = cycle.filter((k) => letters.has(k)).length;
-
-  const a = (id, name, desc, ico, cur, goalN) => ({ id, name, desc, ico, cur: Math.min(cur, goalN), goal: goalN, done: cur >= goalN });
-  return [
-    a('primeiro', 'Primeiro passo', 'Conclua seu primeiro treino', 'flag', n, 1),
-    a('abcd', 'Ciclo completo', 'Faça todos os treinos da sua divisão', 'repeat', abcd, cycle.length),
-    a('seq3', 'Pegando ritmo', '3 treinos na sequência', 'flame2', best, 3),
-    a('semana', 'Semana perfeita', 'Treine todos os dias marcados de uma semana', 'calendar', perfectWeeks, 1),
-    a('carga', 'Subiu a carga', 'Aumente a carga de um exercício', 'trend', ups, 1),
-    a('dez', 'Frequentador', 'Conclua 10 treinos', 'dumbbell', n, 10),
-    a('puxado', 'Sem medo do puxado', 'Conclua um treino no nível Puxado', 'target', list.some((w) => w.level === 'puxado') ? 1 : 0, 1),
-    a('seq7', 'Imparável', '7 treinos na sequência', 'bolt2', best, 7),
-    a('base', 'Base concluída', 'Termine a Semana 1', 'layers', unitDone(0) ? 1 : 0, 1),
-    a('tonelada', '5 toneladas', 'Levante 5.000 kg em um treino', 'weight', Math.round(maxVol), 5000),
-    a('evolucao', 'Evolução constante', 'Aumente a carga 15 vezes', 'up', ups, 15),
-    a('vinte5', 'Rato de academia', 'Conclua 25 treinos', 'medal', n, 25),
-    a('semanas4', 'Mês de ferro', '4 semanas perfeitas', 'calendar', perfectWeeks, 4),
-    a('desafio', 'Corpo todo', 'Vença o desafio da Semana 3', 'trophy', list.some((w) => w.workout === 'DESAFIO') ? 1 : 0, 1),
-    a('cinquenta', 'Leggenda', 'Conclua 50 treinos', 'crown', n, 50)
-  ];
 }

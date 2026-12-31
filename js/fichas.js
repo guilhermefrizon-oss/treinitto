@@ -108,7 +108,7 @@ export const touch = (ficha) => { ficha.updatedAt = Date.now(); };
 // Sincronização: junta o que existe só em um dos aparelhos (vale a alteração mais nova de cada ficha).
 export function mergeFichas(winner, other) {
   let changed = false;
-  for (const field of ['fichas', 'edits', 'customExercises']) {
+  for (const field of ['fichas', 'edits', 'customExercises', 'badges']) {
     Object.entries(other?.[field] || {}).forEach(([k, v]) => {
       const mine = winner[field]?.[k];
       if (!mine || (v.updatedAt || 0) > (mine.updatedAt || 0)) { winner[field] = { ...(winner[field] || {}), [k]: v }; changed = true; }

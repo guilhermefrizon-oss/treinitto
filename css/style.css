@@ -700,7 +700,6 @@ button.set__tap:active .set__check { transform: scale(.88); }
 .evo-stage--now { border-color: var(--gold); background: #FFF6DC; box-shadow: 0 0 0 3px rgba(242, 183, 5, .25); }
 .evo-stage--locked b { color: var(--muted); }
 
-.badge__emoji { font-size: 28px; line-height: 1.1; }
 
 .settings { display: flex; flex-direction: column; gap: 16px; padding: 16px; border-radius: var(--radius); background: var(--card); border: 2px solid var(--line); }
 .field { display: flex; flex-direction: column; gap: 8px; }
@@ -1259,16 +1258,42 @@ button.set__tap:active .set__check { transform: scale(.88); }
 .evo-stage { background: none; border-color: transparent; }
 .ach-list { list-style: none; margin: 0; padding: 0; }
 .ach { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
-.ach:last-child { border-bottom: 0; }
-.ach__icon { width: 44px; height: 44px; flex: none; border-radius: 50%; display: grid; place-items: center; background: var(--locked); color: var(--muted); }
-.ach--done .ach__icon { background: var(--gold); color: #1E1B18; }
+.ach { color: inherit; text-decoration: none; }
+.ach-list li:last-child .ach { border-bottom: 0; }
+.bdg { position: relative; flex: none; display: grid; place-items: center; width: var(--s); height: var(--s); margin-bottom: calc(var(--s) * .06); }
+.bdg > * { grid-area: 1 / 1; }
+.bdg img { display: block; object-fit: contain; }
+.bdg svg { display: block; }
+.bdg__edge { fill: var(--b3); }
+.bdg__rim { fill: var(--b2); }
+.bdg__face { fill: var(--b1); }
+.bdg__shine { fill: none; stroke: #fff; stroke-opacity: .6; stroke-width: 4.5; stroke-linecap: round; }
+.bdg__ico { color: var(--b4); margin-top: calc(var(--s) * -.1); }
+.bdg__num { align-self: end; margin-bottom: calc(var(--s) * -.05); padding: 0 calc(var(--s) * .09); border-radius: 6px; background: var(--b4); color: #fff; font-size: max(12px, calc(var(--s) * .16)); line-height: 1.45; font-weight: 800; white-space: nowrap; }
+.bdg--bronze { --b1: #EDB282; --b2: #CE8450; --b3: #935328; --b4: #663512; }
+.bdg--prata { --b1: #E6EBF0; --b2: #B4BFCA; --b3: #7C8995; --b4: #44505B; }
+.bdg--ouro { --b1: #FFDC6B; --b2: #F2B010; --b3: #B47800; --b4: #6E4700; }
+.bdg--esmeralda { --b1: #7FE0A8; --b2: #27AE66; --b3: #137041; --b4: #0B4A2A; }
+.bdg--rubi { --b1: #FF9F92; --b2: #DD4737; --b3: #96241A; --b4: #66130C; }
+.bdg--diamante { --b1: #B5EEFB; --b2: #48B9DC; --b3: #1F7597; --b4: #0F4A63; }
+.bdg--off { --b1: #EFEAE2; --b2: #D9D1C5; --b3: #BFB5A7; --b4: #7A7067; }
+.bdg--off img { filter: grayscale(1); opacity: .45; }
+.bdg--off .bdg__shine { stroke-opacity: .3; }
+:root[data-theme="dark"] .bdg--off { --b1: #3A3631; --b2: #4A453F; --b3: #2A2723; --b4: #A2988D; }
+:root[data-theme="dark"] .bdg--off .bdg__num { background: #5A544D; }
+.bdg-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px 6px; }
+.bdg-tile { display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; color: var(--ink); text-decoration: none; }
+.bdg-tile:active { transform: scale(.97); }
+.bdg-tile b { margin-top: 4px; font-size: 13px; line-height: 1.25; }
+.bdg-tile small { font-size: 12px; font-weight: 700; color: var(--muted); }
 .ach__text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .ach__text b { font-size: 15px; }
 .ach__text small { font-size: 13px; font-weight: 600; color: var(--muted); }
+.ach__prog { display: flex; align-items: center; gap: 10px; }
+.ach__prog .ach__bar { flex: 1; margin: 0; }
 .ach__bar { height: 5px; border-radius: 3px; background: var(--locked); overflow: hidden; margin-top: 4px; }
 .ach__bar i { display: block; height: 100%; background: var(--green); }
 .ach__val { flex: none; font-size: 13px; font-weight: 800; color: var(--muted); }
-.ach-more summary { min-height: 44px; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 14px; color: var(--green-d); cursor: pointer; }
 .moment { display: flex; align-items: center; gap: 12px; margin: 4px 0; }
 .moment .mascot { flex: none; }
 .moment .bubble { margin: 0; flex: 1; font-size: 14px; }

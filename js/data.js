@@ -8,7 +8,15 @@ import { mergeFichas } from './fichas.js';
 
 const STORAGE_KEY = 'treinitto:profile';
 const HISTORY_KEY = 'treinitto:history';
-const HISTORY_MAX = 300;
+// Uns 6 anos treinando 4x por semana (mesmo limite em firebase.js).
+const HISTORY_MAX = 1200;
+// Sem espaço no aparelho? Tira os mais antigos daqui (a nuvem guarda todos), nunca o treino novo.
+function writeHistory(list) {
+  for (let keep = Math.min(list.length, HISTORY_MAX); ; keep = Math.floor(keep * 0.8)) {
+    try { localStorage.setItem(HISTORY_KEY, JSON.stringify(list.slice(0, keep))); return; }
+    catch (err) { if (keep < 20) throw err; }
+  }
+}
 const SESSION_KEY = 'treinitto:session';
 const useFirebase = Boolean(firebaseConfig.apiKey);
 let fb = null;
@@ -28,6 +36,7 @@ export const DEFAULT_PROFILE = {
   lastSets: {},          // última vez de cada exercício: { data, séries }
   trainingDays: null,    // dias da semana de treino (0 = domingo … 6 = sábado)
   bestStreak: 0,
+  badges: {},            // conquistas ganhas: { id: { date } }
   weights: [],           // peso corporal: [{ date, kg }]
   coins: null,           // moedas para a loja de visuais (separadas do XP)
   avatar: null,          // visual do Treinitto: { plates, face, eyes, stache, head, neck }
@@ -151,7 +160,7 @@ export async function syncDown() {
     if (missingHere.length) {
       const incoming = byKey(missingHere);
       const merged = [...localH.filter((e) => !incoming.has(entryKey(e))), ...missingHere].sort((a, b) => String(b.date).localeCompare(String(a.date)) || (b.at || 0) - (a.at || 0));
-      try { localStorage.setItem(HISTORY_KEY, JSON.stringify(merged.slice(0, HISTORY_MAX))); changed = true; } catch { /* modo privado */ }
+      try { writeHistory(merged); changed = true; } catch { /* modo privado */ }
     }
 
     // Treino em andamento: vale o mais recente.
@@ -206,7 +215,7 @@ export async function logWorkout(entry) {
   try {
     const list = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
     list.unshift(entry);
-    localStorage.setItem(HISTORY_KEY, JSON.stringify(list.slice(0, HISTORY_MAX)));
+    writeHistory(list);
   } catch { /* modo privado */ }
   if (canCloud()) {
     cloudState = 'pending';
@@ -256,7 +265,7 @@ export async function exportAll() {
 export async function importAll(backup) {
   if (!backup || backup.app !== 'treinitto' || !backup.profile) throw new Error('Arquivo não é um backup do Treinitto.');
   try {
-    localStorage.setItem(HISTORY_KEY, JSON.stringify((backup.history || []).slice(0, HISTORY_MAX)));
+    writeHistory(backup.history || []);
     if (backup.session) localStorage.setItem(SESSION_KEY, JSON.stringify(backup.session));
     else localStorage.removeItem(SESSION_KEY);
   } catch { /* modo privado */ }

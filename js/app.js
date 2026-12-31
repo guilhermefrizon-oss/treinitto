@@ -8,7 +8,8 @@ import { LINE_ICONS } from './line-icons.js';
 import { unitAt, lessonById, splitAt, orderAt, orderedSeq, splitForDays, SPLITS, exercises, workouts, levels, goals, rules, alternatives, prescribe, GOAL_RX } from './content.js';
 import { registerFichas, applyEdits, isEdited, editRemove, editSwap, editAdd, editName, resetEdit, createFicha, touch, newId,
   liveFichas, activeFicha, liveTrainings, usableTrainings, splitOfFicha, workoutKey, buildTrainings, BUILD } from './fichas.js';
-import { levelInfo, mascotSvg, avatarSvg, stagePreset, STAGES, WEEKDAYS, defaultDays, missedDays, achievements, AVATAR_CATS, AVATAR_ITEMS, DEFAULT_AVATAR, itemOf, isFree } from './game.js';
+import { levelInfo, mascotSvg, avatarSvg, stagePreset, STAGES, WEEKDAYS, defaultDays, missedDays, AVATAR_CATS, AVATAR_ITEMS, DEFAULT_AVATAR, itemOf, isFree } from './game.js';
+import { achievementGroups, achievements, BADGE_ART } from './conquistas.js';
 import * as data from './data.js';
 
 const $app = document.getElementById('app');
@@ -122,6 +123,8 @@ const icon = {
   layers: (s) => svg('<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>', s),
   target: (s) => svg('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1" fill="currentColor"/>', s),
   swap: (s) => svg('<path d="M7 4L3 8l4 4"/><path d="M3 8h14"/><path d="M17 20l4-4-4-4"/><path d="M21 16H7"/>', s),
+  sun: (s) => svg('<circle cx="12" cy="12" r="4"/><path d="M12 3v1M12 20v1M3 12h1M20 12h1M5.6 5.6l.7.7M17.7 17.7l.7.7M5.6 18.4l.7-.7M17.7 6.3l.7-.7"/>', s),
+  moon: (s) => svg('<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/>', s),
   flame2: (s) => svg('<path d="M12 3c1 3 5 5 5 10a5 5 0 0 1-10 0c0-2 1-4 3-5 0 2 1 3 2 3 0-3-1-5 0-8z"/>', s),
   history: (s) => svg('<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/>', s),
   minus: (s) => svg('<path d="M5 12h14"/>', s),
@@ -747,7 +750,7 @@ const views = {
       </div>` : ''}
       ${lastResult.newBadges?.length ? `<div class="newbadges" role="status">
         <h2 class="section-title">${lastResult.newBadges.length > 1 ? 'Novas conquistas' : 'Nova conquista'}</h2>
-        <ul>${lastResult.newBadges.map((b) => `<li><span class="badge__emoji" aria-hidden="true">${icon[b.ico](28)}</span><span><b>${esc(b.name)}</b><small>${esc(b.desc)}</small></span></li>`).join('')}</ul>
+        <ul>${lastResult.newBadges.map((b) => `<li>${badge(b, 56)}<span><b>${esc(b.name)}</b><small>${esc(b.desc)}</small></span></li>`).join('')}</ul>
       </div>` : ''}
       ${lastResult.loads.length ? `<div class="done__loads">
         <h2 class="section-title">Cargas do próximo treino</h2>
@@ -1886,14 +1889,18 @@ function treinosView() {
 function perfilView() {
   const sub = parseRoute().param;
   if (sub === 'visual') return shopView();
-  if (sub === 'conquistas') return perfilSub('conquistas', 'Conquistas', conquistasBody());
+  if (sub === 'conquistas') {
+    const groups = achievementGroups(profile, history || [], exercises, unitsDone());
+    const one = groups.flatMap((c) => c.series).find((x) => x.id === parseRoute().extra);
+    return one ? perfilSub('conquistas', one.name, serieBody(one), '#/perfil/conquistas') : perfilSub('conquistas', 'Conquistas', conquistasBody(groups));
+  }
   if (sub === 'ajustes') return perfilSub('ajustes', 'Ajustes', ajustesBody());
   if (sub === 'backup') return perfilSub('backup', 'Backup', backupBody());
   if (sub === 'semana') return perfilSub('semana', 'Editar semana', semanaBody(), '#/perfil/ajustes');
 
   const lv = levelInfo(profile.xp);
   const list = history || [];
-  const badges = achievements(profile, list, exercises);
+  const badges = achievements(profile, list, exercises, unitsDone());
   const got = badges.filter((b) => b.done).length;
   const best = Math.max(profile.bestStreak || 0, profile.streak);
   const lastB = profile.lastBackup;
@@ -2013,7 +2020,7 @@ function shopView() {
 function perfilSub(route, title, body, back = '#/perfil') {
   return `<section class="screen screen--nav ${route === 'ajustes' ? 'screen--set' : ''}">
     <div class="topbar">
-      <a class="icon-btn" href="#/perfil" aria-label="Voltar ao perfil">${icon.back(24)}</a>
+      <a class="icon-btn" href="${back}" aria-label="Voltar">${icon.back(24)}</a>
       <h1 class="topbar__title">${title}</h1>
       <span style="width:44px"></span>
     </div>
@@ -2023,24 +2030,57 @@ function perfilSub(route, title, body, back = '#/perfil') {
   </section>`;
 }
 
-function conquistasBody() {
-  const badges = achievements(profile, history || [], exercises);
-  const got = badges.filter((b) => b.done);
-  // Em destaque só o que está mais perto; o resto fica recolhido.
-  const todo = badges.filter((b) => !b.done).sort((a, b) => b.cur / b.goal - a.cur / a.goal);
-  const row = (b) => `<li class="ach ${b.done ? 'ach--done' : ''}">
-      <span class="ach__icon" aria-hidden="true">${icon[b.ico](22)}</span>
-      <span class="ach__text"><b>${esc(b.name)}</b><small>${esc(b.desc)}</small>
-        ${b.done ? '' : `<span class="ach__bar"><i style="width:${Math.round((b.cur / b.goal) * 100)}%"></i></span>`}</span>
-      <span class="ach__val">${b.done ? icon.check(16) : `${fmtNum(b.cur)} / ${fmtNum(b.goal)}`}</span>
-    </li>`;
-  const list = (items) => `<ul class="ach-list">${items.map(row).join('')}</ul>`;
-  return `<div class="badges-head"><b>${got.length}</b><span>/ ${badges.length}</span><span class="lvl__bar" style="flex:1"><i style="width:${Math.round((got.length / badges.length) * 100)}%"></i></span></div>
-    ${todo.length ? `<h2 class="section-title">Próximas</h2>${list(todo.slice(0, 3))}` : ''}
-    ${got.length ? `<h2 class="section-title">Feitas</h2>${list(got)}` : ''}
-    ${todo.length > 3 ? `<details class="ach-more"><summary>Ver as outras ${todo.length - 3}</summary>${list(todo.slice(3))}</details>` : ''}
+// Semanas do plano com todos os treinos feitos.
+function unitsDone() {
+  const done = new Set(profile.completedLessons || []);
+  const weeks = [...new Set([...done].map((id) => Number(/^u(\d+)-/.exec(id)?.[1])).filter(Boolean))];
+  return weeks.filter((n) => { const sp = splitAt(profile, n); return unitAt(n, sp, orderAt(profile, n, sp)).lessons.every((l) => done.has(l.id)); }).length;
+}
+
+// Emblema: a arte própria, se houver (ver conquistas.js); senão, o desenho do app.
+const BADGE_SHAPES = {
+  flor: (() => { const p = []; for (let i = 0; i <= 72; i += 1) { const a = (i / 72) * Math.PI * 2, d = 43 + 3 * Math.cos(a * 12); p.push(`${(50 + d * Math.sin(a)).toFixed(1)} ${(48 - d * Math.cos(a)).toFixed(1)}`); } return `M${p.join('L')}Z`; })(),
+  escudo: 'M50 3L88 14V48C88 71 71 86 50 94C29 86 12 71 12 48V14Z',
+  hexagono: 'M50 3L90 25.5V70.5L50 93L10 70.5V25.5Z',
+  octogono: 'M32 5H68L93 30V66L68 91H32L7 66V30Z',
+  estrela: (() => { const p = []; for (let i = 0; i < 16; i += 1) { const a = (i / 16) * Math.PI * 2, d = i % 2 ? 38 : 46; p.push(`${(50 + d * Math.sin(a)).toFixed(1)} ${(48 - d * Math.cos(a)).toFixed(1)}`); } return `M${p.join('L')}Z`; })()
+};
+function badge(b, size = 84) {
+  const own = [b.id, b.series].find((k) => BADGE_ART.includes(k));
+  const shape = BADGE_SHAPES[b.shape];
+  const face = own
+    ? `<img src="assets/badges/${own}.webp" width="${size}" height="${size}" alt="" decoding="async">`
+    : `<svg viewBox="0 0 100 100" width="${size}" height="${size}"><path d="${shape}" class="bdg__edge" transform="translate(0 5)"/><path d="${shape}" class="bdg__rim"/><path d="${shape}" class="bdg__face" transform="translate(9 8.6) scale(.82)"/><path d="M24 40C27 27 37 20 49 19" class="bdg__shine"/></svg>
+      <span class="bdg__ico">${b.ico.startsWith('m:') ? muscle(b.ico.slice(2), Math.round(size * 0.4)) : icon[b.ico](Math.round(size * 0.38))}</span>`;
+  // Arte feita só para este nível já traz o que precisa; a da série ganha a faixa com o número.
+  return `<span class="bdg bdg--${b.done ? b.metal : 'off'}" style="--s:${size}px" aria-hidden="true">${face}${b.label && own !== b.id ? `<span class="bdg__num">${b.label}</span>` : ''}</span>`;
+}
+
+const badgeBar = (b) => `<span class="ach__bar"><i style="width:${Math.floor((b.cur / b.goal) * 100)}%"></i></span>`;
+const badgeRow = (b, tag = 'div', attrs = '') => `<li><${tag} class="ach"${attrs}>
+    ${badge(b, 64)}
+    <span class="ach__text"><b>${esc(b.name)}</b><small>${esc(b.desc)}</small>${b.done ? '' : `<span class="ach__prog">${badgeBar(b)}<span class="ach__val">${fmtNum(Math.floor(b.cur * 10) / 10)} / ${fmtNum(b.goal)}</span></span>`}</span>
+    ${b.done ? `<span class="ach__val">${b.date ? `${fmtDate(b.date)}/${b.date.slice(2, 4)}` : icon.check(16)}</span>` : ''}
+  </${tag}></li>`;
+
+function conquistasBody(groups) {
+  const all = groups.flatMap((c) => c.series.flatMap((x) => x.tiers));
+  const got = all.filter((b) => b.done).length;
+  // Em destaque, as três mais perto (uma por série).
+  const near = groups.flatMap((c) => c.series).map((x) => x.tiers.find((b) => !b.done)).filter((b) => b && b.cur > 0)
+    .sort((a, b) => b.cur / b.goal - a.cur / a.goal).slice(0, 3);
+  // Cada série mostra o último emblema ganho, ou o primeiro ainda apagado.
+  const tile = (x) => {
+    const next = x.tiers.find((b) => !b.done);
+    return `<li><a class="bdg-tile" href="#/perfil/conquistas/${x.id}">${badge(x.tiers.filter((b) => b.done).at(-1) || x.tiers[0], 84)}
+      <b>${esc(x.name)}</b>${x.tiers.length > 1 ? `<small>${x.got} de ${x.tiers.length}</small>` : next ? '' : `<small>${icon.check(12)}</small>`}</a></li>`;
+  };
+  return `<div class="badges-head"><b>${got}</b><span>/ ${all.length}</span><span class="lvl__bar" style="flex:1"><i style="width:${Math.round((got / all.length) * 100)}%"></i></span></div>
+    ${near.length ? `<h2 class="section-title">Mais perto</h2><ul class="ach-list">${near.map((b) => badgeRow(b, 'a', ` href="#/perfil/conquistas/${b.series}"`)).join('')}</ul>` : ''}
+    ${groups.map((c) => `<h2 class="section-title">${c.name}</h2><ul class="bdg-grid">${c.series.map(tile).join('')}</ul>`).join('')}
     <p class="muted" style="font-size:13px;text-align:center">${icon.coin(14)} +20 por conquista</p>`;
 }
+const serieBody = (x) => `<ul class="ach-list">${x.tiers.map((b) => badgeRow(b)).join('')}</ul>`;
 
 // Ajustes: cada linha mostra o valor atual; o que tem escolha abre numa única folha.
 let setSheet = null;   // 'plan' | 'goal' | 'days' | 'name' | 'weight' | 'home' | 'missing'
@@ -3073,6 +3113,13 @@ function applyLoads(s, date) {
   });
 }
 
+// Grava no perfil as conquistas já alcançadas (ficam para sempre) e devolve as que entraram agora.
+function recordBadges(list, date) {
+  const fresh = achievements(profile, list, exercises, unitsDone()).filter((b) => b.done && !profile.badges?.[b.id]);
+  if (fresh.length) profile.badges = { ...(profile.badges || {}), ...Object.fromEntries(fresh.map((b) => [b.id, date ? { date } : {}])) };
+  return fresh;
+}
+
 // Salva o que faltava dentro do registro original: sem bônus de treino, sem mexer na sequência.
 async function finishMissing({ auto = false } = {}) {
   const s = session;
@@ -3084,7 +3131,7 @@ async function finishMissing({ auto = false } = {}) {
   const added = old?.extras?.includes(s.startedAt) ? [] : s.results;   // já salvo em outro aparelho
   if (!added.length) { session = null; data.clearSession(); if (!auto) go('trilha'); return; }
   const lvBefore = levelInfo(profile.xp);
-  const badgesBefore = new Set(achievements(JSON.parse(JSON.stringify(profile)), prevHistory, exercises).filter((b) => b.done).map((b) => b.id));
+  recordBadges(prevHistory);   // o que já estava ganho não conta como novo
   applyLoads(s, date);
   const earned = added.reduce((t, r) => t + r.sets.length, 0) * rules.xpPerSet;
   const missing = notDone(s);
@@ -3125,7 +3172,7 @@ async function finishMissing({ auto = false } = {}) {
   if (lvAfter.level > lvBefore.level) {
     lastResult.levelUp = { level: lvAfter.level, title: lvAfter.title, evolved: lvAfter.stage > lvBefore.stage, stageName: STAGES[lvAfter.stage - 1].name };
   }
-  lastResult.newBadges = achievements(profile, history, exercises).filter((b) => b.done && !badgesBefore.has(b.id));
+  lastResult.newBadges = recordBadges(history, date);
   const coins = added.reduce((t, r) => t + r.sets.length, 0) + (lastResult.levelUp ? 30 : 0) + lastResult.newBadges.length * 20;
   profile.coins = (profile.coins || 0) + coins;
   lastResult.coins = coins;
@@ -3145,7 +3192,7 @@ async function finishLesson({ auto = false } = {}) {
   // Para comparar depois: nível e conquistas antes deste treino.
   const prevHistory = await data.getWorkouts();
   const lvBefore = levelInfo(profile.xp);
-  const badgesBefore = new Set(achievements(JSON.parse(JSON.stringify(profile)), prevHistory, exercises).filter((b) => b.done).map((b) => b.id));
+  recordBadges(prevHistory);   // o que já estava ganho não conta como novo
 
   collectResults(s);
   const missing = notDone(s);
@@ -3197,7 +3244,7 @@ async function finishLesson({ auto = false } = {}) {
   if (lvAfter.level > lvBefore.level) {
     lastResult.levelUp = { level: lvAfter.level, title: lvAfter.title, evolved: lvAfter.stage > lvBefore.stage, stageName: STAGES[lvAfter.stage - 1].name };
   }
-  lastResult.newBadges = achievements(profile, history, exercises).filter((b) => b.done && !badgesBefore.has(b.id));
+  lastResult.newBadges = recordBadges(history, date);
   // Moedas: 1 por série + 10 por treino + 30 por nível novo + 20 por conquista.
   const setsDone = s.results.reduce((t, r) => t + r.sets.length, 0);
   const coins = setsDone + 10 + (lastResult.levelUp ? 30 : 0) + lastResult.newBadges.length * 20;

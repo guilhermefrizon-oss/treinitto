@@ -63,7 +63,7 @@ Na primeira vez de um exercício com carga, o app pergunta *"Com quanto você fa
 
 - **Níveis:** 10 níveis pelo XP total, de *Bambino* a *Leggenda*. Um treino Normal dá ~110 XP.
 - **Evolução do Treinitto:** 5 fases que mudam o mascote no app todo: faixa tricolor (nível 3), medalha (5), anilhas douradas (7) e coroa (9).
-- **Conquistas:** 15 conquistas calculadas pelo histórico (primeiro treino, ciclo ABCD, semana perfeita, sequências, cargas, volume…).
+- **Conquistas** (`js/conquistas.js`): séries com vários níveis (treinos, sequência, cargas, volume, músculos…), calculadas pelo histórico e gravadas em `profile.badges` quando ganhas. Arte própria: ver `assets/badges/LEIA.md`.
 - **Dias de treino:** a pessoa escolhe os dias da semana. Folga não quebra a sequência; cada dia marcado perdido gasta 1 congelamento (ganha 1 por semana, máx. 2).
 - **Animações:** série concluída (check, faísca e +5 XP), exercício concluído (Treinitto pulando, confete e som) e fim do treino (confete, nível novo e conquistas).
 

@@ -74,7 +74,7 @@ export async function logWorkout(entry, key) {
 }
 
 export async function getWorkouts() {
-  const q = query(collection(db, 'users', current.uid, 'logs'), orderBy('at', 'desc'), limit(300));
+  const q = query(collection(db, 'users', current.uid, 'logs'), orderBy('at', 'desc'), limit(1200));
   const snap = await getDocs(q);
   return snap.docs.map((d) => { try { return JSON.parse(d.data().json); } catch { return null; } }).filter(Boolean);
 }

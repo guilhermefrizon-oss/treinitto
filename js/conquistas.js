@@ -12,7 +12,14 @@
 import { SPLITS } from './content.js';
 import { levelInfo, LEVELS } from './game.js';
 
-export const BADGE_ART = [];
+export const BADGE_ART = [
+  'treinos-1', 'treinos-5', 'treinos-10', 'treinos-25', 'treinos-50', 'treinos-75',
+  'treinos-100', 'treinos-150', 'treinos-200', 'treinos-300', 'treinos-400', 'treinos-500',
+  'treinos-750', 'treinos-1000', 'sequencia-3', 'sequencia-7', 'sequencia-14', 'sequencia-30',
+  'sequencia-50', 'sequencia-75', 'sequencia-100', 'sequencia-150', 'sequencia-200', 'sequencia-300',
+  'semanas-1', 'semanas-4', 'semanas-8', 'semanas-12', 'semanas-26', 'semanas-52',
+  'semanas-104', 'semanas-156', 'meses-2', 'meses-3', 'meses-6', 'meses-12'
+];
 
 const num = (n) => Number(n).toLocaleString('pt-BR');
 const pl = (n, one, many) => `${num(n)} ${n === 1 ? one : many}`;

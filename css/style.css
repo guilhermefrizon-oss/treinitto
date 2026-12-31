@@ -600,6 +600,9 @@ button.node { padding: 0; }
 .evo__val { white-space: nowrap; color: var(--muted); }
 .evo__val b { color: var(--ink); }
 .evo__val em { font-style: normal; margin-left: 6px; padding: 1px 6px; border-radius: 999px; background: var(--green-l); color: var(--green-d); font-weight: 800; font-size: 12px; }
+.evo__val em.evo__down { background: #FBE6E2; color: var(--red-d); }
+:root[data-theme="dark"] .evo__val em.evo__down { background: var(--red-l); color: #FF8A7A; }
+.evo__group { margin: 8px 0 0; font-size: 15px; font-weight: 800; }
 
 .stepper > span { white-space: nowrap; }
 
@@ -707,6 +710,8 @@ button.set__tap:active .set__check { transform: scale(.88); }
 .weight-row { display: flex; gap: 8px; }
 .weight-row input { flex: 1; min-width: 0; }
 .weight-chart { width: 100%; height: 70px; }
+.weight-chart--dates { height: 100px; }
+.weight-chart text { font-size: 12px; font-weight: 700; fill: var(--muted); }
 
 /* ---------- Conclusão: nível e conquistas ---------- */
 .done__mascot { animation: hop .9s ease-out 2; }

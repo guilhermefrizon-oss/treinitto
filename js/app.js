@@ -1659,17 +1659,26 @@ function isNewRecord(result, prev) {
   const before = (loadSeries(prev)[result.exerciseId] || []).map((x) => x.load);
   return before.length > 0 && before.every((load) => gain(load, bestLoadOf(result), ex) > 0);
 }
-function lineChart(pts, label) {
+// Datas embaixo do gráfico: a primeira, a última e no máximo 5 no total, para não encostarem.
+function chartDates(pts, xy, y) {
+  const last = pts.length - 1;
+  const n = Math.min(pts.length, 5);
+  const picks = [...new Set(Array.from({ length: n }, (_, k) => Math.round((k * last) / (n - 1))))];
+  return picks.map((i) => `<text x="${xy[i][0].toFixed(1)}" y="${y}" text-anchor="${i === 0 ? 'start' : i === last ? 'end' : 'middle'}">${fmtDate(pts[i].date)}</text>`).join('');
+}
+function lineChart(pts, label, ex) {
   if (pts.length < 2) return '<small class="muted">Faça mais um treino para ver o gráfico.</small>';
   const w = 300, h = 80, pad = 8;
   const ys = pts.map((p) => p.load);
   const min = Math.min(...ys), max = Math.max(...ys), span = max - min || 1;
   const xy = pts.map((p, i) => [pad + (i * (w - pad * 2)) / (pts.length - 1), h - pad - ((p.load - min) / span) * (h - pad * 2)]);
   const d = xy.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`).join(' ');
-  const best = ys.indexOf(max);
-  return `<svg class="weight-chart" viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(label)}: de ${fmtNum(ys[0])} para ${fmtNum(ys[ys.length - 1])} kg, recorde ${fmtNum(max)} kg">
+  const record = ex?.assisted ? min : max;
+  const best = ys.indexOf(record);
+  return `<svg class="weight-chart weight-chart--dates" viewBox="0 0 ${w} ${h + 20}" role="img" aria-label="${esc(label)}: de ${fmtNum(ys[0])} para ${fmtNum(ys[ys.length - 1])} kg, recorde ${fmtNum(record)} kg">
     <path d="${d}" fill="none" stroke="var(--green-d)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
     ${xy.map(([x, y], i) => `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${i === best ? 5 : 3.5}" fill="${i === best ? 'var(--gold)' : 'var(--green-d)'}"/>`).join('')}
+    ${chartDates(pts, xy, h + 14)}
   </svg>`;
 }
 function recordsBlock(list) {
@@ -1680,7 +1689,7 @@ function recordsBlock(list) {
   <ul class="hist-list">${ids.map((id) => {
     const pts = series[id]; const ex = exercises[id];
     const best = pts.reduce((m, x) => (gain(m.load, x.load, ex) > 0 ? x : m), pts[0]);
-    return `<li><details class="hist"><summary><span class="hist__text"><span class="hist__title">${esc(ex.name)}</span><span class="tags" style="margin-top:4px"><span class="tag">${icon.medal(14)}${fmtLoad(best.load, ex)}</span><span class="tag">${fmtDate(best.date)}</span></span></span><span class="hist__chev" aria-hidden="true">${icon.back(18)}</span></summary><div style="padding:8px 4px">${lineChart(pts, ex.name)}</div></details></li>`;
+    return `<li><details class="hist"><summary><span class="hist__text"><span class="hist__title">${esc(ex.name)}</span><span class="tags" style="margin-top:4px"><span class="tag">${icon.medal(14)}${fmtLoad(best.load, ex)}</span><span class="tag">${fmtDate(best.date)}</span></span></span><span class="hist__chev" aria-hidden="true">${icon.back(18)}</span></summary><div style="padding:8px 4px">${lineChart(pts, ex.name, ex)}</div></details></li>`;
   }).join('')}</ul>`;
 }
 // Quilos levantados (peso × repetições). Tempo e aparelho assistido não entram.
@@ -1777,7 +1786,14 @@ function treinosView() {
     .filter((id) => exercises[id]?.increment && list.filter((w) => w.results?.some((r) => r.exerciseId === id)).length > 1)
     .map((id) => ({ id, from: first[id], to: profile.loads[id] ?? first[id] }))
     .sort((a, b) => gain(b.from, b.to, exercises[b.id]) - gain(a.from, a.to, exercises[a.id]));
-
+  // Separada por treino: cada exercício fica no treino em que foi feito por último.
+  const evoGroups = {};
+  evo.forEach((e) => {
+    const w = list.find((x) => x.results?.some((r) => r.exerciseId === e.id));
+    const key = w.workout || w.title || 'Treino';
+    (evoGroups[key] = evoGroups[key] || { title: w.title || 'Treino', rows: [] }).rows.push(e);
+  });
+  const evoList = Object.values(evoGroups).sort((a, b) => a.title.localeCompare(b.title, 'pt-BR'));
 
   const items = list.map((w) => {
     const v = volume(w);
@@ -1834,11 +1850,12 @@ function treinosView() {
       : `<div class="mascot-row">${mascot(84)}<p class="bubble">Nenhum treino ainda. Faça o primeiro na trilha e ele aparece aqui!</p></div>`}
 
     ${evo.length ? `<h2 class="section-title">${icon.trend(18)} Evolução das cargas</h2>
-    <ul class="evo">${evo.map((e) => {
+    ${evoList.map((g) => `<h3 class="evo__group">${esc(g.title)}</h3>
+    <ul class="evo">${g.rows.map((e) => {
       const ex = exercises[e.id];
       const diff = gain(e.from, e.to, ex);
-      return `<li><span>${esc(ex.name)}</span><span class="evo__val">${fmtLoad(e.from, ex)} → <b>${fmtLoad(e.to, ex)}</b>${diff > 0 ? `<em>${ex.assisted ? '−' : '+'}${fmtNum(diff)}</em>` : ''}</span></li>`;
-    }).join('')}</ul>` : ''}
+      return `<li><span>${esc(ex.name)}</span><span class="evo__val">${fmtLoad(e.from, ex)} → <b>${fmtLoad(e.to, ex)}</b>${diff ? `<em${diff < 0 ? ' class="evo__down"' : ''}>${e.to > e.from ? '+' : '−'}${fmtNum(Math.abs(diff))}</em>` : ''}</span></li>`;
+    }).join('')}</ul>`).join('')}` : ''}
 
     <div class="spacer"></div>
     ${bottomNav('treinos')}

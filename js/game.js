@@ -129,7 +129,7 @@ export const AVATAR_ITEMS = {
     { id: 'verde', name: 'Verde', price: 60, color: '#1F9D55' }
   ],
   band: [
-    { id: 'combina', name: 'Cor da roupa', grupo: 'Cores' },
+    { id: 'combina', name: 'Cor da roupa' },
     { id: 'vermelha', name: 'Vermelha', price: 20, colors: ['#DB2B2B'] },
     { id: 'azul', name: 'Azul', price: 20, colors: ['#1F6FD1'] },
     { id: 'preta', name: 'Preta', price: 20, colors: ['#1F1F24'] },
@@ -141,7 +141,7 @@ export const AVATAR_ITEMS = {
     { id: 'rosa', name: 'Rosa', price: 20, colors: ['#F2559B'] },
     { id: 'retro', name: 'Retrô', price: 30, colors: ['#F7F5EF', '#F7F5EF'], fio: '#DB2B2B' },
     { id: 'neon', name: 'Neon', price: 30, colors: ['#C8F000', '#FF3DA6'], fio: '#FF3DA6' },
-    { id: 'italia', name: 'Itália', level: 3, colors: ['#1F9D55', '#E03230'], flag: 'italia', grupo: 'Países' },
+    { id: 'italia', name: 'Itália', level: 3, colors: ['#1F9D55', '#E03230'], flag: 'italia' },
     { id: 'brasil', name: 'Brasil', price: 30, colors: ['#1F9D55', '#FFD21F'], flag: 'brasil' },
     { id: 'argentina', name: 'Argentina', price: 30, colors: ['#74B9E8', '#fff'], flag: 'argentina' },
     { id: 'uruguai', name: 'Uruguai', price: 30, colors: ['#3F7FCB', '#fff'], flag: 'uruguai' },

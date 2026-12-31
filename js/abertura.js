@@ -1,5 +1,5 @@
 // Abertura: o Treinitto (com a roupa da pessoa) pula enquanto o app carrega.
-// Sai quando o app está pronto e o primeiro pulo acabou; um toque pula a espera.
+// Na primeira vez do dia, espera o pulo inteiro (um toque pula). Nas outras, sai assim que o app carrega.
 import { aberturaSvg, animate, duration } from './treinitto.js';
 
 const el = document.getElementById('abertura');
@@ -9,7 +9,9 @@ el.firstElementChild.innerHTML = aberturaSvg(avatar || {});
 animate();
 
 const parado = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const espera = new Promise((ok) => { setTimeout(ok, parado ? 0 : duration('abre')); el.addEventListener('click', ok, { once: true }); });
+let primeira = true;
+try { const hoje = new Date().toLocaleDateString('sv-SE'); primeira = localStorage.getItem('treinitto:abertura') !== hoje; localStorage.setItem('treinitto:abertura', hoje); } catch { /* modo privado */ }
+const espera = new Promise((ok) => { setTimeout(ok, parado || !primeira ? 0 : duration('abre')); el.addEventListener('click', ok, { once: true }); });
 const pronto = new Promise((ok) => { if (window.appPronto) ok(); else window.addEventListener('treinitto-pronto', ok, { once: true }); });
 Promise.all([espera, pronto]).then(() => {
   el.classList.add('abertura--fim');

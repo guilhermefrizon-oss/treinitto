@@ -877,17 +877,16 @@ button.set__tap:active .set__check { transform: scale(.88); }
 .done__card span { font-size: 12px; }
 
 /* ---------- Loja ---------- */
-/* Fica preso no alto: dá para ver a roupa mudando enquanto rola a lista. */
-.shop-stage {
-  position: sticky; top: 0; z-index: 4; display: grid; place-items: center; margin: 0 calc(var(--pad) * -1); padding: calc(8px + env(safe-area-inset-top)) 0 8px;
-  background: var(--bg); border-bottom: 1px solid var(--line);
-}
-.shop-stage svg { width: auto; height: min(170px, 25vh); }
-.shop-stage--try { background: linear-gradient(rgba(242, 183, 5, .14), rgba(242, 183, 5, .14)), var(--bg); }
-.shop-grid__title { grid-column: 1 / -1; margin-top: 8px; font-weight: 800; }
-.shop-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+/* Treinitto e abas ficam presos no alto: dá para ver a roupa mudando enquanto rola a lista. */
+.shop-top { position: sticky; top: 0; z-index: 4; margin: 0 calc(var(--pad) * -1); padding-top: env(safe-area-inset-top); background: var(--bg); border-bottom: 1px solid var(--line); }
+.shop-stage { display: grid; place-items: center; padding: 8px 0; }
+.shop-stage svg { width: auto; height: min(156px, 22vh); }
+.shop-stage--try { background: rgba(242, 183, 5, .14); }
+.shop-tabs { position: relative; display: flex; gap: 4px; overflow-x: auto; padding: 6px var(--pad); scrollbar-width: none; overscroll-behavior-x: contain; }
+.shop-tabs::-webkit-scrollbar { display: none; }
+.card-img { display: block; width: auto; height: auto; max-width: 100%; max-height: 58dvh; aspect-ratio: 1080 / 1350; margin: 0 auto; border-radius: 16px; }
 .shop-tab {
-  display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 0; border-radius: 14px;
+  flex: 0 0 calc((100% - 20px) / 5.4); display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 0; border-radius: 14px;
   background: transparent; border: 2px solid transparent; font: inherit; cursor: pointer; color: var(--muted);
 }
 .shop-tab span { font-size: 22px; line-height: 1; }
@@ -904,7 +903,7 @@ button.set__tap:active .set__check { transform: scale(.88); }
 .shop-item__img { width: auto; height: 84px; }
 .shop-item--worn { border-color: var(--green); border-bottom-color: var(--green-d); background: var(--green-l); }
 .shop-item--try { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(242, 183, 5, .25); }
-.shop-item--locked .shop-item__img { opacity: .75; }
+.shop-item--locked .shop-item__img { opacity: .5; }
 .shop-item__tag {
   position: absolute; top: 6px; right: 6px; padding: 2px 6px; border-radius: 999px;
   background: var(--locked); font-size: 12px; font-weight: 800; color: var(--muted);

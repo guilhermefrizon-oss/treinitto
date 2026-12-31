@@ -10,6 +10,7 @@ import { registerFichas, applyEdits, isEdited, editRemove, editSwap, editAdd, ed
   liveFichas, activeFicha, liveTrainings, usableTrainings, splitOfFicha, workoutKey, buildTrainings, BUILD } from './fichas.js';
 import { levelInfo, stagePreset, STAGES, WEEKDAYS, defaultDays, missedDays, AVATAR_CATS, AVATAR_ITEMS, DEFAULT_AVATAR, itemOf, arruma, isFree } from './game.js';
 import { achievementGroups, achievements, BADGE_ART } from './conquistas.js';
+import { cartao } from './cartao.js';
 import { avatarSvg, sceneSvg, reactionSvg, reacao, duration, animate, phaseColor } from './treinitto.js';
 import * as data from './data.js';
 
@@ -19,6 +20,7 @@ let profile = null;
 let draft = { goal: 'massa', trainingDays: [1, 2, 4, 5] };   // escolhas do onboarding
 let session = null;                         // treino em andamento
 let lastResult = null;                      // dados da tela de conclusão
+let card = null;                            // cartão do treino aberto: { file, url }
 let league = null;
 let restInterval = null;
 let picker = null;                          // lição com a escolha de nível aberta
@@ -129,6 +131,7 @@ const icon = {
   calendar: (s) => svg('<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>', s),
   trend: (s) => svg('<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>', s),
   external: (s) => svg('<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>', s),
+  camera: (s) => svg('<path d="M4 8h4l2-3h4l2 3h4v11H4z"/><circle cx="12" cy="13" r="3.5"/>', s),
   download: (s) => svg('<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>', s),
   upload: (s) => svg('<path d="M12 15V4M7 9l5-5 5 5M5 20h14"/>', s),
   list: (s) => svg('<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>', s),
@@ -759,7 +762,8 @@ const views = {
       </div>` : ''}
       <div class="spacer"></div>
       <a class="btn btn--primary" href="#/trilha">Continuar ${icon.arrow(22)}</a>
-    </section>`;
+      <button type="button" class="btn btn--ghost" data-action="open-card">${icon.camera(20)} Cartão do treino</button>
+    </section>${card ? cardSheet() : ''}`;
   },
 
   liga: () => {
@@ -1252,6 +1256,18 @@ function workoutList() {
 let helpOpen = false;
 let lastOpener = null;       // botão que abriu a janela: o foco volta para ele ao fechar
 let sheetWasOpen = false;
+// Cartão do treino: uma imagem para guardar ou mandar para alguém.
+const podeEnviar = () => { try { return Boolean(navigator.canShare?.({ files: [card.file] })); } catch { return false; } };
+function cardSheet() {
+  return `<div class="sheet-backdrop" data-action="close-card"></div>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="card-title" tabindex="-1">
+    <div class="sheet__head"><h2 class="display sheet__title" id="card-title">Cartão do treino</h2>
+      <button type="button" class="icon-btn" data-action="close-card" aria-label="Fechar">${icon.close(24)}</button></div>
+    <img class="card-img" src="${card.url}" width="1080" height="1350" alt="${esc(card.alt)}">
+    <button type="button" class="btn btn--primary" data-action="share-card">${icon.download(20)} ${podeEnviar() ? 'Salvar ou enviar' : 'Baixar imagem'}</button>
+  </div>`;
+}
+function closeCard() { if (card) URL.revokeObjectURL(card.url); card = null; }
 function helpSheet() {
   return `<div class="sheet-backdrop" data-action="close-help"></div>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="help-title" tabindex="-1">
@@ -1975,7 +1991,9 @@ function shopView() {
   const tabs = AVATAR_CATS.map((c) => `<button type="button" role="tab" class="shop-tab" aria-selected="${c.id === cat}" data-action="shop-cat" data-cat="${c.id}">
       <span aria-hidden="true">${icon[c.ico](22)}</span><small>${c.name}</small></button>`).join('');
 
-  const items = AVATAR_ITEMS[cat].map((it) => {
+  // Primeiro o que já é seu; depois do mais barato ao mais caro; no fim, o que libera por nível.
+  const peso = (it) => (ownsItem(cat, it) ? -1 : it.price || 1e6 + it.level);
+  const items = [...AVATAR_ITEMS[cat]].sort((a, b) => peso(a) - peso(b)).map((it) => {
     const owned = ownsItem(cat, it);
     const worn = base[cat] === it.id;
     const trying = prev?.id === it.id;
@@ -1983,7 +2001,7 @@ function shopView() {
       : owned ? ''
       : it.level ? `<span class="shop-item__tag">${icon.lock(12)} Nv ${it.level}</span>`
       : `<span class="shop-item__tag ${coins >= it.price ? 'shop-item__tag--buy' : ''}">${icon.coin(14)} ${it.price}</span>`;
-    return `${it.grupo ? `<li class="shop-grid__title">${it.grupo}</li>` : ''}<li><button type="button" class="shop-item ${worn ? 'shop-item--worn' : ''} ${trying ? 'shop-item--try' : ''} ${owned ? '' : 'shop-item--locked'}"
+    return `<li><button type="button" class="shop-item ${worn ? 'shop-item--worn' : ''} ${trying ? 'shop-item--try' : ''} ${owned ? '' : 'shop-item--locked'}"
         data-action="shop-item" data-cat="${cat}" data-id="${it.id}" aria-label="${esc(it.name)}${worn ? ', vestindo' : owned ? '' : it.level ? `, libera no nível ${it.level}` : `, ${it.price} moedas`}">
         ${avatarSvg({ ...base, [cat]: it.id }, 96, { inteiro: cat === 'plates' || cat === 'neck', className: 'shop-item__img' })}
         <b>${esc(it.name)}</b>${status}
@@ -2006,8 +2024,10 @@ function shopView() {
       <h1 class="topbar__title">Personalizar</h1>
       <span class="coins-pill coins-pill--inline" aria-label="${coins} moedas">${icon.coin(18)}${fmtNum(coins)}</span>
     </div>
-    <div class="shop-stage ${prev ? 'shop-stage--try' : ''}">${avatarSvg(shown, 200, { anim: 'parado' })}</div>
-    <div class="shop-tabs" role="tablist" aria-label="Partes do Treinitto">${tabs}</div>
+    <div class="shop-top">
+      <div class="shop-stage ${prev ? 'shop-stage--try' : ''}">${avatarSvg(shown, 200, { anim: 'parado' })}</div>
+      <div class="shop-tabs" role="tablist" aria-label="Partes do Treinitto">${tabs}</div>
+    </div>
     <ul class="shop-grid">${items}</ul>
     ${bar ? `<div class="shop-bar">${bar}</div>` : ''}
     <p class="muted" style="font-size:13px;text-align:center">${icon.coin(14)} 1 por série · +10 por treino · +30 por nível · +20 por conquista</p>
@@ -2546,7 +2566,9 @@ function render() {
   const own = name === 'perfil' && parseRoute().param === 'ajustes' ? settingSheet() : name === 'fichas' ? fichaSheet() : '';
   const html = (views[name] || views.trilha)() + (helpOpen ? helpSheet() : ask || own);
   leaveGhosts(html);
+  const tabsAt = $app.querySelector('.shop-tabs')?.scrollLeft;
   $app.innerHTML = html;
+  if (tabsAt) $app.querySelector('.shop-tabs')?.scrollTo(tabsAt, 0);
   animate();
   enterScreen();
   if (session) session.popSet = null;       // animação da série roda uma vez só
@@ -2564,6 +2586,7 @@ function render() {
 
 async function onRoute() {
   const { name, param, extra } = parseRoute();
+  closeCard();
   picker = null;
   fixing = null;
   fixed = null;
@@ -2742,7 +2765,15 @@ const actions = {
     go('trilha');
   },
 
-  'shop-cat': (el) => { shop = { cat: el.dataset.cat, preview: null }; render(); },
+  'shop-cat': (el) => {
+    shop = { cat: el.dataset.cat, preview: null };
+    render();
+    // Aba nova começa do primeiro item, com o Treinitto e as abas ainda no alto.
+    const top = $app.querySelector('.shop .topbar');
+    if (top) window.scrollTo(0, Math.min(scrollY, top.offsetTop + top.offsetHeight));
+    const tab = $app.querySelector('.shop-tab[aria-selected="true"]'), row = tab?.parentElement;
+    row?.scrollTo({ left: tab.offsetLeft - (row.clientWidth - tab.offsetWidth) / 2, behavior: reducedMotion() ? 'auto' : 'smooth' });
+  },
   'shop-item': async (el) => {
     const { cat, id } = el.dataset;
     const it = itemOf(cat, id);
@@ -2839,6 +2870,27 @@ const actions = {
     go(`treino/${session.lesson.id}/${session.level.id}`);
   },
   'open-help': () => { helpOpen = true; render(); },
+  'open-card': async (el) => {
+    el.disabled = true;
+    const r = lastResult, title = r.title.replace(/ \([^()]*\)$/, '');
+    const records = r.loads.filter((l) => l.pr).map((l) => ({ name: l.name, load: fmtLoad(l.best, l.ex) }));
+    try {
+      const blob = await cartao({ avatar: myAvatar(), title, date: r.date || today(), minutes: r.minutes, sets: r.sets, streak: r.streak, records });
+      if (parseRoute().name !== 'concluido') return;
+      closeCard();
+      const file = new File([blob], `treinitto-${r.date || today()}.png`, { type: 'image/png' });
+      card = { file, url: URL.createObjectURL(blob), alt: `${title}: ${r.sets} séries${r.minutes ? `, ${r.minutes} min` : ''}${records.length ? `, recorde em ${records.map((x) => x.name).join(', ')}` : ''}` };
+      render();
+    } catch (err) { console.error(err); alert('Não deu para criar o cartão.'); el.disabled = false; }
+  },
+  'close-card': () => { closeCard(); render(); },
+  'share-card': async () => {
+    if (!card) return;
+    try {
+      if (podeEnviar()) { await navigator.share({ files: [card.file] }); return; }
+      const a = document.createElement('a'); a.href = card.url; a.download = card.file.name; document.body.appendChild(a); a.click(); a.remove();
+    } catch (err) { if (err?.name !== 'AbortError') alert('Não deu para enviar. Segure o dedo na imagem para salvar.'); }
+  },
   'close-help': () => { helpOpen = false; if (!profile.seenHelp) { profile.seenHelp = true; data.saveProfile(profile); } render(); },
   'delete-workout': async (el) => {
     const w = (history || [])[Number(el.dataset.i)];
@@ -3181,14 +3233,14 @@ async function finishMissing({ auto = false } = {}) {
   lastResult = {
     stars, weekDone: null, title: `${lessonTitle(s.lesson)} (${s.level.name})`, xp: earned, skipped: missing.length, streak: profile.streak,
     loads: added.filter((r) => exercises[r.exerciseId].increment)
-      .map((r) => ({ name: exercises[r.exerciseId].name, load: r.nextLoad, up: r.up, down: r.down, ex: exercises[r.exerciseId], pr: isNewRecord(r, prevHistory) }))
+      .map((r) => ({ name: exercises[r.exerciseId].name, load: r.nextLoad, up: r.up, down: r.down, ex: exercises[r.exerciseId], pr: isNewRecord(r, prevHistory), best: bestLoadOf(r) }))
   };
   const minutes = s.startedAt && !s.staleDate ? Math.max(1, Math.round((Date.now() - s.startedAt) / 60000)) : 0;
   const entry = old
     ? { ...old, extras: [...(old.extras || []), s.startedAt], results, missing, skipped: missing.length, xp: (old.xp || 0) + earned, minutes: old.minutes ? old.minutes + minutes : old.minutes }
     : { lessonId: s.lesson.id, workout: s.lesson.workout, title: lessonTitle(s.lesson), level: s.level.id, date, minutes: minutes || null, xp: earned, skipped: missing.length, missing, results };
 
-  Object.assign(lastResult, { minutes: minutes || null, sets: setCount(added), volume: liftedKg(added) });
+  Object.assign(lastResult, { date, minutes: minutes || null, sets: setCount(added), volume: liftedKg(added) });
 
   session = null;
   data.clearSession();
@@ -3252,7 +3304,7 @@ async function finishLesson({ auto = false } = {}) {
     streak: profile.streak,
     loads: s.results
       .filter((r) => exercises[r.exerciseId].increment)
-      .map((r) => ({ name: exercises[r.exerciseId].name, load: r.nextLoad, up: r.up, down: r.down, ex: exercises[r.exerciseId], pr: isNewRecord(r, prevHistory) }))
+      .map((r) => ({ name: exercises[r.exerciseId].name, load: r.nextLoad, up: r.up, down: r.down, ex: exercises[r.exerciseId], pr: isNewRecord(r, prevHistory), best: bestLoadOf(r) }))
   };
 
   session = null;
@@ -3263,7 +3315,7 @@ async function finishLesson({ auto = false } = {}) {
     lessonId: s.lesson.id, workout: s.lesson.workout, title: lessonTitle(s.lesson),
     level: s.level.id, date, minutes: s.staleDate ? null : minutes, xp: earned, skipped, results: s.results, missing
   };
-  Object.assign(lastResult, { minutes: entry.minutes, sets: setCount(s.results), volume: liftedKg(s.results) });
+  Object.assign(lastResult, { date, minutes: entry.minutes, sets: setCount(s.results), volume: liftedKg(s.results) });
   await data.logWorkout(entry);
   history = [entry, ...prevHistory];
 
@@ -3464,6 +3516,7 @@ document.addEventListener('keydown', (e) => {
   else if (e.key === 'Enter' && e.target.id === 'ficha-name') { e.preventDefault(); actions['ficha-save-name'](); }
   else if (e.key === 'Escape' && fsheet) actions['close-ficha-sheet']();
   else if (e.key === 'Escape' && picker) actions['close-picker']();
+  else if (e.key === 'Escape' && card) actions['close-card']();
   else if (e.key === 'Escape' && helpOpen) actions['close-help']();
   else if (e.key === 'Escape' && parseRoute().name === 'trilha' && currentPopup()) actions['close-popup']();
   else if (e.key === 'Escape' && session?.adding) actions['close-add']();

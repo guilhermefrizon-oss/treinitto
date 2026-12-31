@@ -50,6 +50,19 @@ function tubo(a, m, b, r, de, ate, c) {
   }
   return `<g fill="${c}"><path d="M${[...L, ...R].join('L')}Z"/>${dots}</g>`;
 }
+// Sombra só onde uma parte passa por cima do braço: "borda" são pontos em volta da parte de cima.
+const SOMBRA = 'stroke="#000" stroke-opacity=".24" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" fill="none"';
+function amostra(a, m, b, de, ate) {
+  const q = [2 * m[0] - (a[0] + b[0]) / 2, 2 * m[1] - (a[1] + b[1]) / 2];
+  return Array.from({ length: 19 }, (_, i) => { const t = de + (ate - de) * i / 18, u = 1 - t, dx = u * (q[0] - a[0]) + t * (b[0] - q[0]), dy = u * (q[1] - a[1]) + t * (b[1] - q[1]), d = Math.hypot(dx, dy) || 1;
+    return [u * u * a[0] + 2 * u * t * q[0] + t * t * b[0], u * u * a[1] + 2 * u * t * q[1] + t * t * b[1], grossura(t), -dy / d, dx / d]; });
+}
+function sombra(borda, partes) {
+  let d = '', on = false;
+  for (const [x, y] of borda) { const dentro = partes.some((q) => Math.hypot(x - q[0], y - q[1]) < q[2] - .8); if (dentro) d += `${on ? 'L' : 'M'}${n(x)} ${n(y)}`; on = dentro; }
+  return d ? `<path d="${d}" ${SOMBRA}/>` : '';
+}
+const roda = (x, y, k) => Array.from({ length: 49 }, (_, i) => [x + k * Math.cos(i * PI / 24), y + k * Math.sin(i * PI / 24)]);
 const grossura = (t) => t < .45 ? 17.5 - 1.5 * (t / .45) : 16 - 7 * ease((t - .45) / .5);
 const part = (d, c) => `<path d="${d}" fill="${c}"/>`;
 const ink = (d, w = 7) => `<path d="${d}" fill="none" stroke="${A.ink}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
@@ -184,13 +197,12 @@ function rosto(p, t) {
   }).join('');
   const brows = p.eyes === 'happy' || p.eyes === 'sleep' || COBRE.includes(A.head) ? '' : fio(`M383 ${75 - b}L407 ${83 - b}M433 ${82 - b}L452 ${72 - b}`, 11);
   const mouth = p.mouth > .08 ? `<path d="M396 164H450C450 ${n(172 + 44 * p.mouth)} 396 ${n(172 + 44 * p.mouth)} 396 164Z" fill="#B3261E"/><ellipse cx="423" cy="${n(166 + 25 * p.mouth)}" rx="13" ry="${n(8 * p.mouth)}" fill="#F0766B"/>` : '';
-  const bolha = p.eyes === 'sleep' && !p.acordado && t !== undefined ? `<circle cx="478" cy="146" r="${n(14 + 9 * Math.sin(t * 1.5))}" fill="#93CDF0"/>` : '';
   const faixa = COBRE.includes(A.head) ? '' : faixaSvg(p);
   const boca = A.stache === 'nenhum' && !mouth ? ink(p.eyes === 'sleep' ? 'M411 158Q423 152 435 158' : 'M402 148Q423 170 444 148', 6) : '';
   const oculos = A.eyes === 'oculos' ? `<path d="M352 90L384 88M456 88L482 84" stroke="${A.ink}" stroke-width="6"/><path d="M376 84H418Q421 118 398 118T376 84ZM424 84H464Q465 116 444 118T424 84Z" fill="${A.ink}"/><path d="M414 88H428" stroke="${A.ink}" stroke-width="7"/><path d="M384 92L396 92M432 92L444 92" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".7"/>`
     : A.eyes === 'grau' ? `<g fill="none" stroke="${A.ink}"><circle cx="400" cy="101" r="19" stroke-width="5"/><circle cx="442" cy="100" r="19" stroke-width="5"/><path d="M419 98Q421 94 423 98M381 98L350 92M461 97L484 90" stroke-width="5"/></g>`
     : A.eyes === 'tapa' ? `<path d="M346 78L484 116" stroke="${A.ink}" stroke-width="5"/><path d="M420 88Q440 78 460 92Q462 120 440 122Q420 118 420 88Z" fill="${A.ink}"/>` : '';
-  return `${A.head === 'black' ? `<circle cx="412" cy="72" r="94" fill="${A.pelo}"/>` : ''}${part(P.head, A.skin)}${CABELO[A.head] ? CABELO[A.head]() : ''}${QUEIXO[A.stache] ? QUEIXO[A.stache](p.mouth) : ''}${faixa}${brows}${eyes}${oculos}${boca}${mouth}<g transform="rotate(${n(p.st * .8)} 423 135)">${(BIGODE[A.stache] || BIGODE.classico)()}</g>${CABECA[A.head] ? CABECA[A.head]() : ''}${bolha}`;
+  return `${A.head === 'black' ? `<circle cx="412" cy="72" r="94" fill="${A.pelo}"/>` : ''}${part(P.head, A.skin)}${CABELO[A.head] ? CABELO[A.head]() : ''}${QUEIXO[A.stache] ? QUEIXO[A.stache](p.mouth) : ''}${faixa}${brows}${eyes}${oculos}${boca}${mouth}<g transform="rotate(${n(p.st * .8)} 423 135)">${(BIGODE[A.stache] || BIGODE.classico)()}</g>${CABECA[A.head] ? CABECA[A.head]() : ''}`;
 }
 const tenis = (x, y, s) => `<g transform="translate(${n(x)} ${n(y)}) scale(${-s * S} ${S}) translate(-345 -490)">${part(P.shoe, A.cor2)}<path d="M308 461L322 468M318 453L332 460" stroke="#fff" stroke-width="5" stroke-linecap="round"/>${part(P.sole, '#fff')}</g>`;
 
@@ -202,27 +214,42 @@ function objetos(p) {
   const mao = (x, y) => `<circle cx="${n(x)}" cy="${n(y)}" r="${C.hand}" fill="${A.skin}"/>`;
   if (p.kettle) { const x = (p.lhx + p.rhx) / 2, y = p.lhy; return `<path d="M${n(x - 15)} ${n(y + 22)}C${n(x - 24)} ${n(y - 10)} ${n(x + 24)} ${n(y - 10)} ${n(x + 15)} ${n(y + 22)}" fill="none" stroke="#24324A" stroke-width="8"/><circle cx="${n(x)}" cy="${n(y + 32)}" r="20" fill="#384A6E"/><circle cx="${n(x)}" cy="${n(y + 32)}" r="8" fill="#F2B705"/>${mao(p.lhx, y)}${mao(p.rhx, y)}`; }
   if (p.garrafa) return `<g transform="translate(${n(p.rhx)} ${n(p.rhy)}) rotate(${n(p.garrafa)})"><rect x="-9" y="-19" width="18" height="38" rx="6" fill="#4FB3E8"/><rect x="-6" y="-28" width="12" height="10" rx="3" fill="#24324A"/><path d="M-9 -5H9V5H-9Z" fill="#fff"/></g>${mao(p.rhx + 5, p.rhy + 6)}`;
-  if (p.dedao) return `<g transform="translate(${n(p.rhx)} ${n(p.rhy)}) scale(${n(p.dedao * 100) / 100})"><path d="M-3 -6L0 -24" stroke="${A.skin}" stroke-width="11" stroke-linecap="round"/><circle r="15" fill="${A.skin}"/><path d="M2 -4h9M3 3h9" stroke="${A.shade}" stroke-width="2.4" stroke-linecap="round"/></g>`;
+  if (p.dedao) return `<g transform="translate(${n(p.rhx)} ${n(p.rhy)}) scale(${n(p.dedao * 100) / 100})"><path d="M-8 -6C-9 -14 -6 -19 -6 -27" stroke="${A.skin}" stroke-width="10.5" stroke-linecap="round" fill="none"/><rect x="-14" y="-12" width="28" height="26" rx="10" fill="${A.skin}"/><path d="M-2 -5H13M-1 1.5H14M-2 8H12" stroke="#000" stroke-opacity=".24" stroke-width="2.4" stroke-linecap="round"/><path d="M-11 13Q0 19 11 13" ${SOMBRA}/></g>`;
   if (p.celular) return `<g transform="translate(${n(p.rhx)} ${n(p.rhy - 12)}) rotate(14)"><rect x="-11" y="-20" width="22" height="38" rx="5" fill="#24324A"/><circle cx="-4" cy="-13" r="3" fill="#8FB7DE"/></g>${mao(p.rhx, p.rhy)}${p.flash > .02 ? `<circle cx="${n(p.rhx - 4)}" cy="${n(p.rhy - 26)}" r="${n(34 * p.flash)}" fill="#fff" opacity=".85"/>` : ''}<path d="M${n(p.lhx - 3)} ${n(p.lhy - 6)}l-6 -16M${n(p.lhx + 3)} ${n(p.lhy - 6)}l6 -16" stroke="${A.skin}" stroke-width="7" stroke-linecap="round"/>`;
   if (p.puxa) return `<path d="M130 -14V${n(p.lhy)}" stroke="${STEEL}" stroke-width="3"/><path d="M${n(p.lhx - 14)} ${n(p.lhy + 8)}L${n(p.lhx + 4)} ${n(p.lhy)}H${n(p.rhx - 4)}L${n(p.rhx + 14)} ${n(p.rhy + 8)}" fill="none" stroke="${NAVY}" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>${mao(p.lhx, p.lhy)}${mao(p.rhx, p.rhy)}`;
   return '';
 }
 function boneco(p, t, c, at) {
   const R = A.roupa, mg = R.manga || 0, corM = R.corManga || A.shirt, perna = R.calca || A.skin, pano = (q) => grossura(q) + 1.8, id = `tk${corte = (corte + 1) % 9999}`;
-  const lado = (s, hx, hy, fx, fy) => {
-    const sh = at(s * c.sh[0], c.sh[1]), h = [hx, hy], d = p.cross ? -s : s * clamp((sh[1] - hy) / 18, -1, 1), e = mid(sh, h, c.arm * (p.len || 1), d);
-    const hip = at(s * c.hip[0], c.hip[1]), k = mid(hip, [fx, fy - 15], c.leg, -s);
-    return { back: tubo(sh, e, h, grossura, 0, .55, A.skin) + (mg ? tubo(sh, e, h, pano, 0, Math.min(mg, .55), corM) : ''), front: tubo(sh, e, h, grossura, .5, 1, A.skin) + (mg > .55 ? tubo(sh, e, h, pano, .5, mg, corM) : '') + (p.cross ? '' : `<circle cx="${n(hx)}" cy="${n(hy)}" r="${p.luvas ? 15 : c.hand}" fill="${p.luvas ? '#DB2B2B' : A.skin}"/>`), leg: cone(hip, k, 10.5, 9.5, perna) + cone(k, [fx, fy - 15], 9.5, 8, perna) + tenis(fx, fy, s),
-      curva: p.cross ? `<path d="M${n(e[0])} ${n(e[1] - 14)}Q${n((e[0] + h[0]) / 2)} ${n((e[1] + h[1]) / 2 - 13)} ${n(h[0])} ${n(h[1] - 9)}" fill="none" stroke="${A.shade}" stroke-width="2.4" stroke-linecap="round"/>` : hy < sh[1] ? `<path d="M${n(hx - 6)} ${n(hy + 3)}q6 5 12 0" fill="none" stroke="${A.shade}" stroke-width="2.4" stroke-linecap="round"/>` : '' };
+  const senta = p.senta || p.lotus;
+  const lado = (s, hx, hy, fx, fy, outro) => {
+    const sh = at(s * c.sh[0], c.sh[1]), h = [hx, hy], d = s * clamp((sh[1] - hy) / 18, -1, 1), cot = s < 0 ? p.le : p.re, e = cot ? [p.x + cot[0], p.y + cot[1]] : mid(sh, h, c.arm * (p.len || 1), d);
+    const hip = at(s * c.hip[0], c.hip[1]), k = mid(hip, [fx, fy - 15], c.leg, -s), rm = p.luvas ? 15 : c.hand;
+    const cima = amostra(sh, e, h, 0, .3), ante = amostra(sh, e, h, .58, .95), braco = [...cima, ...ante, ...amostra(sh, e, h, .3, .58)];
+    const mao = p.dedao && s > 0 ? '' : `<circle cx="${n(hx)}" cy="${n(hy)}" r="${rm}" fill="${p.luvas ? '#DB2B2B' : A.skin}"/>`;
+    return { braco: [...braco, [hx, hy, rm]],
+      back: tubo(sh, e, h, grossura, 0, .55, A.skin) + (mg ? tubo(sh, e, h, pano, 0, Math.min(mg, .55), corM) : ''),
+      front: tubo(sh, e, h, grossura, .5, 1, A.skin) + (mg > .55 ? tubo(sh, e, h, pano, .5, mg, corM) : '')
+        + [1, -1].map((v) => sombra(ante.map((q) => [q[0] + q[3] * v * (q[2] + 1.2), q[1] + q[4] * v * (q[2] + 1.2)]), cima)).join('')
+        + mao + (mao ? sombra(roda(hx, hy, rm + 1.2), [...braco, ...(outro || [])]) : ''),
+      leg: senta ? '' : cone(hip, k, 10.5, 9.5, perna) + cone(k, [fx, fy - 15], 9.5, 8, perna) + tenis(fx, fy, s) };
   };
-  const l = lado(-1, p.lhx, p.lhy, p.lfx, p.lfy), r = lado(1, p.rhx, p.rhy, p.rfx, p.rfy);
+  const l = lado(-1, p.lhx, p.lhy, p.lfx, p.lfy), r = lado(1, p.rhx, p.rhy, p.rfx, p.rfy, l.braco);
+  // Sentado: coxas para a frente; pernas cruzadas: canelas se cruzam e cada pé sai do outro lado.
+  const X = p.x, Y = p.y, pernas = p.senta ? [-1, 1].map((v) => cone([X + v * 31, Y + 62], [X + v * 35, GROUND - 14], 10.5, 8.5, perna) + tenis(X + v * 37, GROUND, v) + cone([X + v * 17, Y + 49], [X + v * 31, Y + 60], 13, 13, R.calca || A.navy)).join('')
+    : p.lotus ? [-1, 1].map((v) => cone([X + v * 18, Y + 52], [X + v * 44, Y + 66], 13, 12, R.calca || A.navy)).join('') + [-1, 1].map((v) => tenis(X - v * 24, Y + 90, -v) + cone([X + v * 44, Y + 67], [X - v * 12, Y + 76], 10.5, 8, perna)).join('') : '';
+  // Braços cruzados: um antebraço por cima do outro, com a mão de cima apoiada no braço.
+  const corB = mg > .55 ? corM : A.skin, ombroB = (v) => cone(at(v * 45, -29), at(v * 59, 8), 17, 15, corB) + (mg && mg <= .55 ? cone(at(v * 45, -29), at(v * 53, -8), 18.5, 17.5, corM) : '');
+  const reta = (a, b, k1, k2, v) => { const dx = b[0] - a[0], dy = b[1] - a[1], q = Math.hypot(dx, dy); return `M${n(a[0] - dy / q * k1 * v)} ${n(a[1] + dx / q * k1 * v)}L${n(b[0] - dy / q * k2 * v)} ${n(b[1] + dx / q * k2 * v)}`; };
+  const cruzados = () => { const a1 = at(59, 9), a2 = at(-30, 12), b1 = at(-59, 9), b2 = at(26, 0), m = at(38, -4), borda = at(-34, 8);
+    return cone(a1, a2, 14.5, 12, corB) + `<path d="${reta(borda, b2, 14, 11.5, 1)}${reta(borda, b2, 14, 11.5, -1)}" ${SOMBRA}/>` + cone(b1, b2, 14.5, 10.5, corB) + `<circle cx="${n(m[0])}" cy="${n(m[1])}" r="12.5" fill="${A.skin}"/><path d="M${roda(m[0], m[1], 13.4).slice(-14).concat(roda(m[0], m[1], 13.4).slice(0, 15)).map((q) => q.map(n).join(' ')).join('L')}" ${SOMBRA}/>`; };
   const wrap = (s) => `<g transform="translate(${n(p.x)} ${n(p.y)}) rotate(${n(p.r)}) scale(${n((1 + p.sq) * 100) / 100} ${n((1 - p.sq) * 100) / 100})">${local(s)}</g>`;
   const peito = `<path d="${TRONCO}" fill="${mg ? A.shirt : A.skin}"/>`;
   const estampa = R.estampa ? `<clipPath id="${id}"><path d="${P.shirt}"/>${mg ? `<path d="${TRONCO}"/>` : ''}</clipPath><g clip-path="url(#${id})">${ESTAMPA[R.estampa]()}</g>` : '';
   const capa = R.capa ? wrap(part(`M330 172C296 260 268 350 ${n(252 - p.st * 2)} 440Q330 466 408 456Q488 466 ${n(564 - p.st * 2)} 440C548 350 522 260 488 172Z`, R.capa)) : '';
   const haltere = p.anilha ? `<g>${[-1, 1].map((s) => `<rect x="${n(p.x + s * 106 - 9)}" y="${n(p.lhy - 25)}" width="18" height="50" rx="7" fill="#24324A"/><rect x="${n(p.x + s * 89 - 11)}" y="${n(p.lhy - 38)}" width="22" height="76" rx="9" fill="#384A6E"/>`).join('')}<path d="M${n(p.x - 90)} ${n(p.lhy)}H${n(p.x + 90)}" stroke="#7F8B99" stroke-width="9"/></g>` : '';
   const maos = p.halter ? pesinho(p.lhx, p.lhy) + pesinho(p.rhx, p.rhy) : p.anilha ? [p.lhx, p.rhx].map((x) => `<circle cx="${n(x)}" cy="${n(p.lhy)}" r="${c.hand}" fill="${A.skin}"/>`).join('') : '';
-  return `${p.atras ? haltere : ''}${capa}${l.leg}${r.leg}${l.back}${r.back}${wrap(peito + part(P.shorts, A.navy) + part(P.shirt, A.shirt) + estampa + (PESCOCO[A.neck] || PESCOCO.nada)())}${p.trofeu ? trofeu(p.x, (p.lhy + p.rhy) / 2) : ''}${p.atras ? '' : haltere}${l.front}${l.curva}${r.front}${r.curva}${maos}${objetos(p)}${wrap(`<g transform="rotate(${n(p.head)} 415 180)">${rosto(p, t)}</g>`)}`;
+  return `${p.atras ? haltere : ''}${capa}${l.leg}${r.leg}${p.cross ? ombroB(-1) + ombroB(1) : l.back + r.back}${wrap(peito + part(P.shorts, A.navy) + part(P.shirt, A.shirt) + estampa + (PESCOCO[A.neck] || PESCOCO.nada)())}${p.trofeu ? trofeu(p.x, (p.lhy + p.rhy) / 2) : ''}${pernas}${p.atras ? '' : haltere}${p.cross ? cruzados() : l.front + r.front}${maos}${objetos(p)}${wrap(`<g transform="rotate(${n(p.head)} 415 180)">${rosto(p, t)}</g>`)}`;
 }
 
 // ---------- Animações ----------
@@ -261,7 +288,7 @@ const ANIMS = {
     hands(p, c, 'l', .42 - puls * .06, .3 + puls * .1, e); hands(p, c, 'r', .42 - puls * .06, .3 + puls * .1, e);
     p.lfx -= 7 * e; p.rfx += 7 * e; p.eyes = 'star'; p.mouth = e * (.6 + .4 * puls); p.st = Math.sin(t * 34) * 5 * e; p.head = Math.sin(t * 9) * 4 * e; p.fx = 'raios'; return p; } },
   sono: { fn(t, c) {
-    const p = base(c), b = Math.sin(t * 1.5); p.y += 5 + b * 2.4; p.sq = .03 - b * .02; p.cross = 1; p.len = .84; p.r = 1.5 + b; p.head = 6 + b * 2; p.lhx = p.x + 24; p.rhx = p.x - 24; p.lhy = p.y - 9; p.rhy = p.y - 4; p.eyes = 'sleep'; p.brow = -1; p.st = b * 2; p.mouth = clamp(b) * .35; p.fx = 'zzz'; return p; } },
+    const p = base(c), b = Math.sin(t * 1.5); p.y += 5 + b * 2.4; p.sq = .03 - b * .02; p.cross = 1; p.r = 1.5 + b; p.head = 6 + b * 2; p.eyes = 'sleep'; p.brow = -1; p.st = b * 2; p.fx = 'zzz'; return p; } },
   agacha: { fn(t, c) {
     const p = base(c), k = vaiVem(t, 2.6); p.y += k * 15; p.sq = k * .03; p.lfx -= 8; p.rfx += 8; p.lhx = p.x - 72; p.rhx = p.x + 72; p.lhy = p.rhy = p.y - 40; p.anilha = p.atras = 1; p.len = .86; p.suor = 1;
     p.eyes = k > .1 ? 'force' : 'open'; p.st = k > .1 ? Math.sin(t * 32) * 2 : 0; return p; } },
@@ -286,11 +313,11 @@ const ANIMS = {
     p.corda = Math.cos(w) || .01; p.cordaFrente = Math.sin(w) < 0; p.eyes = 'happy'; p.mouth = .4; p.st = Math.sin(w) * 4; p.suor = 1; return p; } },
   esteira: { fn(t, c) {
     const p = base(c), w = t * 2 * PI / .72, s = Math.sin(w); p.y += -9 - Math.abs(s) * 6; p.lfy -= 9 + Math.max(0, s) * 24; p.rfy -= 9 + Math.max(0, -s) * 24; p.lfx += 8; p.rfx -= 8;
-    p.lhx = p.x - 60; p.rhx = p.x + 60; p.lhy = p.y - 4 + s * 24; p.rhy = p.y - 4 - s * 24; p.len = .92; p.r = s * 2; p.head = -s * 2; p.st = s * 5; p.mouth = .3; p.esteira = t; p.suor = 1; p.blink = blinkAt(t); return p; } },
+    p.lhx = p.x - 42; p.rhx = p.x + 42; p.lhy = p.y - 8 + s * 17; p.rhy = p.y - 8 - s * 17; p.le = [-76, 4 + s * 8]; p.re = [76, 4 - s * 8]; p.r = s * 2; p.head = -s * 2; p.st = s * 5; p.mouth = .3; p.esteira = t; p.suor = 1; p.blink = blinkAt(t); return p; } },
   boxe: { fn(t, c) {
     const p = base(c), u = (t % 1.6) / 1.6, soco = (q) => { const k = (u - q + 1) % 1; return k < .1 ? ease(k / .1) : k < .3 ? 1 - ease((k - .1) / .2) : 0; }, a = soco(.1), b = soco(.6), s = Math.sin(t * 7.8);
     p.x = 100 + (a + b) * 7; p.lfx -= 38; p.rfx -= 22; p.y += Math.abs(s) * 3; p.r = (a + b) * 5; p.luvas = 1; p.len = .95;
-    p.rhx = lerp(p.x + 44, 190, a); p.rhy = lerp(p.y - 22, p.y - 38, a); p.lhx = lerp(p.x - 34, 184, b); p.lhy = lerp(p.y - 16, p.y - 20, b); p.saco = Math.max(a, b) * 7 + Math.sin(t * 7.8) * 1.5;
+    p.rhx = lerp(p.x + 50, 182, a); p.rhy = lerp(p.y - 24, p.y - 34, a); p.lhx = lerp(p.x - 14, 180, b); p.lhy = lerp(p.y - 10, p.y - 18, b); p.re = [lerp(80, 66, a), lerp(12, -28, a)]; p.le = [lerp(-64, 14, b), lerp(16, -2, b)]; p.saco = Math.max(a, b) * 7 + Math.sin(t * 7.8) * 1.5;
     p.eyes = a + b > .3 ? 'force' : 'open'; p.brow = -2; p.look = 3; p.st = -(a + b) * 6; p.suor = 1; return p; } },
   alonga: { fn(t, c) {
     const p = base(c), s = Math.sin(t * 1.3), k = Math.sign(s) * ease(Math.abs(s)), g = k * 15 * PI / 180; p.r = k * 15; p.x += k * 5; const cx = p.x + Math.sin(g) * 116, cy = p.y - Math.cos(g) * 116;
@@ -302,14 +329,14 @@ const ANIMS = {
     const p = base(c), k = (1 - Math.cos(t * 2 * PI / 1.7)) / 2; p.y += (1 - k) * 13; p.sq = (1 - k) * .04; p.lfx -= 12; p.rfx += 12; const y = lerp(p.y + 29, p.y - 34, k); p.lhx = p.x - 9; p.rhx = p.x + 9; p.lhy = p.rhy = y; p.len = .9; p.kettle = 1; p.suor = 1;
     p.eyes = k > .15 && k < .85 ? 'force' : 'open'; p.st = (k - .5) * 8; return p; } },
   agua: { fn(t, c) {
-    const p = base(c), u = (t % 4) / 4, k = u < .2 ? ease(u / .2) : u < .6 ? 1 : u < .78 ? 1 - ease((u - .6) / .18) : 0; p.rhx = lerp(p.x + 62, p.x + 26, k); p.rhy = lerp(p.y - 6, p.y - 42, k); p.garrafa = lerp(6, -118, k); p.head = -k * 7; p.y += Math.sin(t * 2.4) * 1.2; p.len = .95;
+    const p = base(c), u = (t % 4) / 4, k = u < .2 ? ease(u / .2) : u < .6 ? 1 : u < .78 ? 1 - ease((u - .6) / .18) : 0; p.rhx = lerp(p.x + 74, p.x + 32, k); p.rhy = lerp(p.y - 16, p.y - 44, k); p.garrafa = lerp(6, -118, k); p.re = [lerp(88, 84, k), lerp(16, -8, k)]; p.head = -k * 7; p.y += Math.sin(t * 2.4) * 1.2; p.len = .95;
     p.eyes = k > .5 || u > .78 ? 'happy' : 'open'; p.mouth = u > .8 ? .5 : 0; p.st = k > .9 ? Math.sin(t * 16) * 2 : 0; p.suor = 1; return p; } },
   joinha: { dur: 1.7, fn(t, c) {
-    const p = base(c), q = t % 2.4, k = pop((q - .08) / .3) * (1 - ease((q - 2.2) / .2)), e = clamp(k); p.rhx = lerp(p.rhx, p.x + 66, e); p.rhy = lerp(p.rhy, p.y - 24, e); p.dedao = .75 + .55 * Math.max(0, k); p.len = .93; p.y += Math.sin(t * 5) * 1.6; p.r = -3 * e; p.head = 6 * e; p.eyes = 'happy'; p.mouth = .7 * e; p.st = Math.sin(t * 16) * 3 * e; p.fx = 'check'; return p; } },
+    const p = base(c), q = t % 2.4, k = pop((q - .08) / .3) * (1 - ease((q - 2.2) / .2)), e = clamp(k); p.rhx = lerp(p.rhx, p.x + 84, e); p.rhy = lerp(p.rhy, p.y - 48, e); p.dedao = .7 + .4 * Math.max(0, k); p.re = [lerp(92, 86, e), lerp(2, 4, e)]; p.y += Math.sin(t * 5) * 1.6; p.r = -3 * e; p.head = 6 * e; p.eyes = 'happy'; p.mouth = .7 * e; p.st = Math.sin(t * 16) * 3 * e; p.fx = 'check'; return p; } },
   palmas: { dur: 1.7, fn(t, c) {
     const p = base(c), k = Math.abs(Math.cos(t * 11)), e = ease(t / .15); p.y -= (1 - k) * 4; p.lhx = lerp(p.lhx, p.x - 12 - k * 22, e); p.rhx = lerp(p.rhx, p.x + 12 + k * 22, e); p.lhy = lerp(p.lhy, p.y + 4, e); p.rhy = lerp(p.rhy, p.y + 2, e); p.len = .88; p.eyes = 'happy'; p.mouth = .8; p.head = Math.sin(t * 5.5) * 5; p.st = (k - .5) * 6; p.palma = 1 - k; p.fx = 'check'; return p; } },
   medita: { fn(t, c) {
-    const p = base(c), b = Math.sin(t * 1.6); p.y += 14 + b * 5; p.lfx = p.x + 16; p.rfx = p.x - 16; p.lfy = p.rfy = p.y + 88; p.lhx = p.x - 62; p.rhx = p.x + 62; p.lhy = p.rhy = p.y + 40; p.eyes = 'sleep'; p.acordado = 1; p.brow = 1; p.st = b * 2; p.head = b; return p; } },
+    const p = base(c), b = Math.sin(t * 1.6); p.y += 14 + b * 5; p.lotus = 1; p.y -= 6; p.lhx = p.x - 50; p.rhx = p.x + 50; p.lhy = p.rhy = p.y + 50; p.le = [-76, 14]; p.re = [76, 14]; p.eyes = 'sleep'; p.brow = 1; p.st = b * 2; p.head = b; return p; } },
   coracao: { dur: 3.4, fn(t, c) {
     const p = base(c), e = ease(t / .3), b = Math.sin(t * 6); p.y += b * 2 * e; hands(p, c, 'l', -.2, .95, e); hands(p, c, 'r', -.2, .95, e); p.r = Math.sin(t * 3) * 3 * e; p.eyes = 'happy'; p.mouth = .6 * e; p.st = b * 4 * e; p.head = Math.sin(t * 3) * 4 * e; p.fx = 'coracoes'; return p; } },
   selfie: { fn(t, c) {
@@ -317,7 +344,7 @@ const ANIMS = {
   disco: { dur: 3.4, fn(t, c) {
     const p = base(c), e = ease(t / .25), k = (1 + Math.sin(t * 7.5)) / 2, z = ease(k), sw = lerp(-1, 1, z); hands(p, c, 'r', lerp(-.72, .5, z), lerp(-.55, .8, z), e); p.x += sw * 6 * e; p.r = sw * 6 * e; p.y += (1 - Math.abs(sw)) * 5; p.lfx -= 9; p.rfx += 9; p.rfy -= (1 - z) * 9 * e; p.eyes = 'happy'; p.mouth = .7 * e; p.head = -sw * 6; p.st = sw * 6; p.fx = 'confete'; return p; } },
   sofa: { fn(t, c) {
-    const p = base(c), b = Math.sin(t * 1.8); p.y += 12 + b * 1.2; p.sofa = 1; hands(p, c, 'l', .42, .02); hands(p, c, 'r', .42, .02); p.lfx -= 10; p.rfx += 10 + Math.sin(t * 6) * 2; p.eyes = 'happy'; p.head = Math.sin(t * 1.2) * 4; p.st = b * 2; return p; } }
+    const p = base(c), b = Math.sin(t * 1.8); p.y += -6 + b; p.sofa = p.senta = 1; p.lhx = p.x - 100; p.rhx = p.x + 100; p.lhy = p.rhy = p.y - 26; p.le = [-74, -16]; p.re = [74, -16]; p.eyes = 'happy'; p.head = Math.sin(t * 1.2) * 4; p.st = b * 2; return p; } }
 };
 
 const COLORS = ['#F2B705', '#E5493A', '#3A8FD9', '#fff', '#7BD69C'];

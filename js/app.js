@@ -65,6 +65,18 @@ const lastSets = (exId) => {
 // Exercício com carga que a pessoa nunca fez nem informou: pergunta "com quanto você faz?".
 const isNewLoad = (exId) => exercises[exId].increment > 0 && profile.loads[exId] === undefined
   && !profile.lastSets?.[exId];
+// Carga sugerida na primeira vez: parte da carga padrão (pessoa de 75 kg que já treina) e ajusta pelo peso e pela experiência.
+const NIVEIS = [['novo', 'Estou começando', 'Menos de 3 meses', 0.8], ['meio', 'Já treino', 'De 3 meses a 1 ano', 1], ['muito', 'Treino faz tempo', 'Mais de 1 ano', 1.3]];
+const temMedida = () => Boolean(lastWeight() && NIVEIS.some(([id]) => id === profile.nivelTreino));
+function cargaInicial(exId) {
+  const { startLoad, increment, custom } = exercises[exId];
+  if (!increment || custom || !temMedida() || !isNewLoad(exId)) return startLoad;
+  const kg = Math.min(110, Math.max(45, lastWeight().kg));
+  const alvo = startLoad * (kg / 75) ** 0.67 * NIVEIS.find(([id]) => id === profile.nivelTreino)[3];
+  let carga = startLoad + Math.round((alvo - startLoad) / increment) * increment;
+  while (carga <= 0) carga += increment;
+  return carga;
+}
 const levelBars = (levelId, size = 14) => {
   const n = levels.findIndex((l) => l.id === levelId) + 1;
   return `<span class="bars" style="--h:${size}px" aria-hidden="true">${[1, 2, 3].map((b) => `<i class="${b <= n ? 'on' : ''}"></i>`).join('')}</span>`;
@@ -435,7 +447,7 @@ function goToExercise(i) {
 
 function buildSets(item, dl = !!session?.deload) {
   const ex = exercises[item.id];
-  const base = profile.loads[item.id] ?? ex.startLoad;
+  const base = profile.loads[item.id] ?? cargaInicial(item.id);
   const load = dl ? deloadLoad(base, ex) : base;
   // Repetições iniciais: as da última vez (se a carga é a mesma), senão o começo da faixa.
   const last = profile.lastSets?.[item.id];
@@ -507,6 +519,21 @@ const views = {
       </div>
       <div class="spacer"></div>
       <button type="button" class="btn btn--primary" data-action="save-onboarding">Continuar</button>
+    </section>`,
+
+  peso: () => `
+    <section class="screen">
+      <div class="topbar">
+        <a class="icon-btn" href="#/objetivo" aria-label="Voltar">${icon.back(24)}</a>
+      </div>
+      <div class="mascot-row">
+        ${mascot(120)}
+        <div class="bubble"><h1 class="display" style="font-size:19px;font-weight:700">Quanto você pesa?</h1></div>
+      </div>
+      ${medidaForm()}
+      <div class="spacer"></div>
+      <button type="button" class="btn btn--primary" data-action="save-medida"${medida.nivel ? '' : ' disabled'}>Continuar</button>
+      <button type="button" class="btn btn--ghost" data-action="skip-medida">Agora não</button>
     </section>`,
 
   trilha: () => {
@@ -734,7 +761,7 @@ const views = {
       </div>
       ${last ? `<p class="last-time">${icon.history(20)}<span>Última vez</span><b>${esc(last)}</b></p>` : ''}
       <div class="sets ${ex.unit === 'min' ? 'sets--min' : ''}">
-        ${newLoad ? '<p class="sets__hint">Ajuste a carga na série 1.</p>' : ''}
+        ${newLoad ? `<p class="sets__hint">${temMedida() && !ex.custom ? `Sugestão para os seus ${fmtNum(lastWeight().kg)} kg. Ajuste na série 1.` : 'Ajuste a carga na série 1.'}</p>` : ''}
         <div class="sets__head"><span aria-label="Série">#</span>${ex.unit === 'min' ? '' : `<span>${loadHead}</span>`}<span>${ex.unit === 's' ? 'segundos' : ex.unit === 'min' ? 'minutos' : 'reps'}</span><span></span></div>
         <ol style="list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px">${rows}</ol>
         ${ex.unit === 'min' ? '' : `<button type="button" class="set-add" data-action="add-set">${icon.plus(18)} Adicionar série</button>`}
@@ -1431,11 +1458,36 @@ function weekDue() {
 function currentPopup() {
   if (!staleHidden && session?.staleDate && session.started && !session.expired && anySetDone()) return 'stale';
   if (canCloseWeek() && (weekAsked || weekDue())) return 'week';
+  // Quem já usava o app antes desta pergunta: aparece ao abrir, até responder ("Agora não" volta em 3 dias).
+  if (profile.goal && !temMedida() && !(profile.medidaDepois && daysBetween(profile.medidaDepois, today()) < 3)) return 'medida';
   return null;
+}
+let medida = null;           // resposta ainda não salva: { kg, nivel }
+function medidaForm() {
+  medida ||= { kg: lastWeight()?.kg ?? 70, nivel: profile.nivelTreino || null };
+  return `<div class="cardio-min medida">
+      <button type="button" data-action="medida-kg" data-d="-1" aria-label="1 kg a menos">−</button>
+      <label><input type="text" inputmode="decimal" id="medida-kg" maxlength="5" value="${typedNum(medida.kg)}" aria-label="Seu peso em kg"><span>kg</span></label>
+      <button type="button" data-action="medida-kg" data-d="1" aria-label="1 kg a mais">+</button>
+    </div>
+    <h2 class="section-title" id="medida-nivel">Há quanto tempo treina?</h2>
+    <div class="options" role="radiogroup" aria-labelledby="medida-nivel">
+      ${NIVEIS.map(([id, t, d]) => `<button type="button" class="option" role="radio" aria-checked="${medida.nivel === id}" data-action="medida-nivel" data-id="${id}">
+        <span class="option__text"><span class="option__title">${t}</span><span class="option__desc">${d}</span></span>
+        <span class="option__dot">${medida.nivel === id ? icon.check(14) : ''}</span></button>`).join('')}
+    </div>`;
 }
 function popupSheet() {
   const kind = currentPopup();
   if (!kind) return '';
+  if (kind === 'medida') return `<div class="sheet-backdrop" data-action="close-popup"></div>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="ask-title" tabindex="-1">
+    <div><h2 class="display sheet__title" id="ask-title">Quanto você pesa?</h2>
+    <p class="muted">Para sugerir a carga dos exercícios que você ainda não fez.</p></div>
+    ${medidaForm()}
+    <button type="button" class="btn btn--primary" data-action="save-medida"${medida.nivel ? '' : ' disabled'}>Salvar</button>
+    <button type="button" class="btn btn--ghost" data-action="skip-medida">Agora não</button>
+  </div>`;
   let title, text, main, no;
   if (kind === 'stale') {
     const n = session.allSets.filter((sets) => sets.some((x) => x.done)).length;
@@ -2218,6 +2270,10 @@ const HOMES = [['list', 'Lista'], ['trail', 'Trilha']];
 const homeId = () => (profile.homeView === 'trail' ? 'trail' : 'list');
 const missingIds = () => Object.keys(profile.unavailable || {});
 const lastWeight = () => (profile.weights || []).at(-1);
+function registraPeso(kg) {
+  profile.weights = (profile.weights || []).filter((w) => w.date !== today());
+  profile.weights.push({ date: today(), kg: Math.round(kg * 10) / 10 });
+}
 
 const setChev = () => `<span class="set-row__chev" aria-hidden="true">${icon.back(16)}</span>`;
 const setValue = (title, value) => `<span class="set-row__title">${title}</span>${value ? `<span class="set-row__value">${value}</span>` : ''}${setChev()}`;
@@ -2241,7 +2297,8 @@ function ajustesBody() {
       ${missing ? openRow('missing', 'Não tem na academia', String(missing)) : ''}`)}
     ${setGroup('Você', `
       ${openRow('name', 'Nome na liga', esc(profile.name || 'Você'))}
-      ${openRow('weight', 'Peso corporal', lastW ? `${fmtNum(lastW.kg)} kg` : 'Registrar')}`)}
+      ${openRow('weight', 'Peso corporal', lastW ? `${fmtNum(lastW.kg)} kg` : 'Registrar')}
+      ${openRow('nivel', 'Experiência', NIVEIS.find(([id]) => id === profile.nivelTreino)?.[1] || 'Escolher')}`)}
     <div class="set-block"><h2 class="set-block__title" id="pf-tema">Aparência</h2>
       <div class="segmented" role="radiogroup" aria-labelledby="pf-tema">
         ${[['auto', 'Automático'], ['light', 'Claro'], ['dark', 'Escuro']].map(([id, n]) => `<button type="button" role="radio" aria-checked="${(profile.theme || 'auto') === id}" data-action="set-theme" data-id="${id}">${n}</button>`).join('')}
@@ -2265,6 +2322,7 @@ function settingSheet() {
         <span class="set-row__check" aria-hidden="true">${current === id ? icon.check(24) : ''}</span></button></li>`).join('')}</ul>`;
   let title, body;
   if (setSheet === 'goal') { title = 'Objetivo'; body = choices('set-goal', profile.goal, goals.map((g) => [g.id, g.short, g.desc])); }
+  else if (setSheet === 'nivel') { title = 'Experiência'; body = choices('set-nivel', profile.nivelTreino, NIVEIS); }
   else if (setSheet === 'home') { title = 'Tela inicial'; body = choices('set-home', homeId(), HOMES); }
   else if (setSheet === 'days') {
     const split = SPLITS[desiredSplit()];
@@ -2890,8 +2948,25 @@ const actions = {
     profile.daysPerWeek = draft.trainingDays.length;
     ensureSplit();
     await data.saveProfile(profile);
-    go('trilha');
+    go(temMedida() ? 'trilha' : 'peso');
   },
+  'medida-kg': (el) => { medida.kg = Math.min(300, Math.max(30, Math.round((medida.kg + Number(el.dataset.d)) * 10) / 10)); document.getElementById('medida-kg').value = typedNum(medida.kg); },
+  'medida-nivel': (el) => { medida.nivel = el.dataset.id; render(); },
+  'save-medida': async () => {
+    if (!medida?.nivel) return;
+    if (lastWeight()?.kg !== medida.kg) registraPeso(medida.kg);
+    profile.nivelTreino = medida.nivel;
+    delete profile.medidaDepois;
+    medida = null;
+    data.saveProfile(profile);
+    if (parseRoute().name === 'peso') go('trilha'); else render();
+  },
+  'skip-medida': () => {
+    profile.medidaDepois = today(); medida = null;
+    data.saveProfile(profile);
+    if (parseRoute().name === 'peso') go('trilha'); else render();
+  },
+  'set-nivel': (el) => { profile.nivelTreino = el.dataset.id; setSheet = null; data.saveProfile(profile); render(); },
 
   'shop-cat': (el) => {
     shop = { cat: el.dataset.cat, preview: null };
@@ -2973,8 +3048,7 @@ const actions = {
     const input = document.getElementById('weight-input');
     const kg = Number(String(input.value).replace(',', '.'));
     if (!kg || kg < 30 || kg > 300) { input.focus(); return; }
-    profile.weights = (profile.weights || []).filter((w) => w.date !== today());
-    profile.weights.push({ date: today(), kg: Math.round(kg * 10) / 10 });
+    registraPeso(kg);
     render();
     await data.saveProfile(profile);
   },
@@ -3297,7 +3371,9 @@ const actions = {
     data.saveProfile(profile); render();
   },
   'close-popup': () => {
-    if (currentPopup() === 'stale') staleHidden = true;
+    const tipo = currentPopup();
+    if (tipo === 'medida') return actions['skip-medida']();
+    if (tipo === 'stale') staleHidden = true;
     else { weekHidden = true; weekAsked = false; }
     render();
   },
@@ -3643,11 +3719,13 @@ $app.addEventListener('focusin', (e) => {
 });
 $app.addEventListener('input', (e) => {
   if (e.target.dataset.search !== undefined && (session || fsheet)) return filterList(e.target.value);
+  if (e.target.id === 'medida-kg' && medida) { const n = parseKg(e.target.value); if (n >= 30 && n <= 300) medida.kg = n; return; }
   const v = e.target.dataset.kg && session ? parseKg(e.target.value) : null;
   if (v !== null) setTypedLoad(v);
 });
 $app.addEventListener('focusout', (e) => {
   const el = e.target;
+  if (el.id === 'medida-kg' && medida) { el.value = typedNum(medida.kg); return; }
   if (!el.dataset.kg || !session || !el.isConnected) return;
   // Campo apagado ou inválido: volta ao peso de antes.
   if (parseKg(el.value) === null) setTypedLoad(Number(el.dataset.before));

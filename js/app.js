@@ -9,7 +9,7 @@ import { unitAt, lessonById, splitAt, orderAt, orderedSeq, splitForDays, SPLITS,
 import { registerFichas, applyEdits, isEdited, editRemove, editSwap, editAdd, editName, resetEdit, createFicha, touch, newId,
   liveFichas, activeFicha, liveTrainings, usableTrainings, splitOfFicha, workoutKey, buildTrainings, BUILD } from './fichas.js';
 import { levelInfo, stagePreset, STAGES, WEEKDAYS, defaultDays, missedDays, AVATAR_CATS, AVATAR_ITEMS, DEFAULT_AVATAR, itemOf, arruma, isFree } from './game.js';
-import { achievementGroups, achievements, BADGE_ART } from './conquistas.js';
+import { achievementGroups, achievements, BADGE_ART, METALS } from './conquistas.js';
 import { arte, blobDe, ESTILOS, ALTURA } from './cartao.js';
 import * as fotos from './fotos.js';
 import { avatarSvg, sceneSvg, reactionSvg, reacao, duration, animate, phaseColor } from './treinitto.js';
@@ -2248,28 +2248,55 @@ const BADGE_SHAPES = {
   octogono: 'M32 5H68L93 30V66L68 91H32L7 66V30Z',
   estrela: (() => { const p = []; for (let i = 0; i < 16; i += 1) { const a = (i / 16) * Math.PI * 2, d = i % 2 ? 38 : 46; p.push(`${(50 + d * Math.sin(a)).toFixed(1)} ${(48 - d * Math.cos(a)).toFixed(1)}`); } return `M${p.join('L')}Z`; })()
 };
+const drawnBadge = (shape, ico, size) => `<svg viewBox="0 0 100 100" width="${size}" height="${size}"><path d="${BADGE_SHAPES[shape]}" class="bdg__edge" transform="translate(0 5)"/><path d="${BADGE_SHAPES[shape]}" class="bdg__rim"/><path d="${BADGE_SHAPES[shape]}" class="bdg__face" transform="translate(9 8.6) scale(.82)"/><path d="M24 40C27 27 37 20 49 19" class="bdg__shine"/></svg>
+      <span class="bdg__ico">${ico.startsWith('m:') ? muscle(ico.slice(2), Math.round(size * 0.4)) : icon[ico](Math.round(size * 0.38))}</span>`;
+const badgeArt = (b) => [b.id, b.series].find((k) => BADGE_ART.includes(k));
 function badge(b, size = 84) {
-  const own = [b.id, b.series].find((k) => BADGE_ART.includes(k));
-  const shape = BADGE_SHAPES[b.shape];
-  // Em tamanho grande, a versão nítida; a miniatura fica atrás até ela carregar (ou se estiver sem internet).
+  const own = badgeArt(b);
+  // Em tamanho grande, a versão nítida; a miniatura fica atrás até ela carregar.
   const face = own
-    ? `<img src="assets/badges/${size > 120 ? 'g/' : ''}${own}.webp" width="${size}" height="${size}" alt="" decoding="async"${size > 120 ? ` style="background:url(assets/badges/${own}.webp) center / contain no-repeat"` : ''}>`
-    : `<svg viewBox="0 0 100 100" width="${size}" height="${size}"><path d="${shape}" class="bdg__edge" transform="translate(0 5)"/><path d="${shape}" class="bdg__rim"/><path d="${shape}" class="bdg__face" transform="translate(9 8.6) scale(.82)"/><path d="M24 40C27 27 37 20 49 19" class="bdg__shine"/></svg>
-      <span class="bdg__ico">${b.ico.startsWith('m:') ? muscle(b.ico.slice(2), Math.round(size * 0.4)) : icon[b.ico](Math.round(size * 0.38))}</span>`;
+    ? `<img src="assets/badges/${size > 120 ? 'g/' : ''}${own}.webp" width="${size}" height="${size}" alt="" decoding="async" data-shape="${b.shape}" data-ico="${b.ico}"${size > 120 ? ` style="background:url(assets/badges/${own}.webp) center / contain no-repeat"` : ''}>`
+    : drawnBadge(b.shape, b.ico, size);
   // Arte feita só para este nível já traz o que precisa; a da série ganha a faixa com o número.
   return `<span class="bdg bdg--${b.done ? b.metal : 'off'}" style="--s:${size}px" aria-hidden="true">${face}${b.label && own !== b.id ? `<span class="bdg__num">${b.label}</span>` : ''}</span>`;
 }
+// Sem internet: a arte grande cai para a miniatura, e a miniatura para o desenho do app.
+document.addEventListener('error', (e) => {
+  const el = e.target;
+  if (!el.matches?.('.bdg img')) return;
+  if (el.src.includes('/badges/g/')) { el.src = el.src.replace('/badges/g/', '/badges/'); return; }
+  el.outerHTML = drawnBadge(el.dataset.shape, el.dataset.ico, el.width);
+}, true);
 
 // Emblema em tela cheia, para mexer com o dedo.
+function badgeMask(b) {
+  const own = badgeArt(b);
+  return own ? new URL(`assets/badges/${own}.webp`, document.baseURI).href
+    : `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><path d="${BADGE_SHAPES[b.shape]}"/></svg>`)}`;
+}
 function openBadge(id) {
   const b = achievements(profile, history || [], exercises, unitsDone()).find((x) => x.id === id);
   if (!b) return;
-  const own = [b.id, b.series].find((k) => BADGE_ART.includes(k));
-  const forma = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><path d="${BADGE_SHAPES[b.shape]}"/></svg>`;
   verEmblema({
-    html: badge(b, 288), nome: b.name, texto: b.desc, ganho: b.done, fechar: icon.close(24),
-    mascara: own ? new URL(`assets/badges/${own}.webp`, document.baseURI).href : `data:image/svg+xml,${encodeURIComponent(forma)}`,
+    html: badge(b, 288), nome: b.name, texto: b.desc, ganho: b.done, fechar: icon.close(24), mascara: badgeMask(b),
     rodape: b.done ? (b.date ? `Conquistada em ${fmtDate(b.date)}/${b.date.slice(0, 4)}` : 'Conquistada') : `${fmtNum(Math.floor(b.cur * 10) / 10)} / ${fmtNum(b.goal)}`
+  });
+}
+// Fim do treino: a conquista mais rara gira e ganha cor; as outras aparecem embaixo. Depois, o confete de sempre.
+async function celebrate(list, pieces) {
+  if (!list.length) { setTimeout(() => confetti(pieces), 150); return; }
+  const rank = (b) => METALS.indexOf(b.metal);
+  const [top, ...rest] = [...list].sort((a, b) => rank(b) - rank(a));
+  // Espera um instante pela imagem, para não girar vazio.
+  const img = new Image(); img.src = `assets/badges/g/${badgeArt(top)}.webp`;
+  await Promise.all([new Promise((ok) => setTimeout(ok, 150)), Promise.race([img.decode().catch(() => {}), new Promise((ok) => setTimeout(ok, 600))])]);
+  if (parseRoute().name !== 'concluido') return;
+  const MAX = 5, more = rest.length - MAX;
+  verEmblema({
+    html: badge(top, 288), nome: top.name, texto: top.desc, ganho: true, mascara: badgeMask(top), rodape: `+${list.length * 20} moedas`,
+    festa: { apagado: badge({ ...top, done: false }, 288), metal: top.metal, raridade: rank(top),
+      outros: rest.slice(0, MAX).map((b) => badge(b, 52)).join('') + (more > 0 ? `<b>+${more}</b>` : '') },
+    aoFechar: () => { if (parseRoute().name === 'concluido') confetti(pieces); }
   });
 }
 
@@ -3559,7 +3586,7 @@ async function finishMissing({ auto = false } = {}) {
   await data.saveProfile(profile);
   if (auto) return;
   go('concluido');
-  setTimeout(() => confetti(50), 150);
+  celebrate(lastResult.newBadges, 50);
 }
 
 async function finishLesson({ auto = false } = {}) {
@@ -3635,7 +3662,7 @@ async function finishLesson({ auto = false } = {}) {
   await data.saveProfile(profile);
   if (auto) return;
   go('concluido');
-  setTimeout(() => confetti(lastResult.levelUp ? 90 : 50), 150);
+  celebrate(lastResult.newBadges, lastResult.levelUp ? 90 : 50);
 }
 
 // Arrastar para a direita volta, como nos apps de celular. Faz o mesmo que o botão "voltar" do topo.

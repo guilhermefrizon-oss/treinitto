@@ -1,7 +1,8 @@
 // ==========================================================
 // Conquistas: séries com vários níveis, calculadas pelo histórico.
 //
-// Para usar arte própria: ponha a imagem em assets/badges/<nome>.webp e o nome em BADGE_ART.
+// Para usar arte própria: ponha a miniatura em assets/badges/<nome>.webp, a grande em assets/badges/g/<nome>.webp
+// e o nome em BADGE_ART.
 //   'treinos'      vale para todos os níveis da série (o número do nível aparece na faixa)
 //   'treinos-100'  vale só para aquele nível
 // Sem imagem, o app desenha o emblema. A lista de nomes está em assets/badges/LEIA.md.
@@ -13,12 +14,31 @@ import { SPLITS } from './content.js';
 import { levelInfo, LEVELS } from './game.js';
 
 export const BADGE_ART = [
-  'treinos-1', 'treinos-5', 'treinos-10', 'treinos-25', 'treinos-50', 'treinos-75',
-  'treinos-100', 'treinos-150', 'treinos-200', 'treinos-300', 'treinos-400', 'treinos-500',
-  'treinos-750', 'treinos-1000', 'sequencia-3', 'sequencia-7', 'sequencia-14', 'sequencia-30',
-  'sequencia-50', 'sequencia-75', 'sequencia-100', 'sequencia-150', 'sequencia-200', 'sequencia-300',
-  'semanas-1', 'semanas-4', 'semanas-8', 'semanas-12', 'semanas-26', 'semanas-52',
-  'semanas-104', 'semanas-156', 'meses-2', 'meses-3', 'meses-6', 'meses-12'
+  'treinos-1', 'treinos-5', 'treinos-10', 'treinos-25', 'treinos-50', 'treinos-75', 'treinos-100',
+  'treinos-150', 'treinos-200', 'treinos-300', 'treinos-400', 'treinos-500', 'treinos-750', 'treinos-1000',
+  'sequencia-3', 'sequencia-7', 'sequencia-14', 'sequencia-30', 'sequencia-50', 'sequencia-75',
+  'sequencia-100', 'sequencia-150', 'sequencia-200', 'sequencia-300', 'semanas-1', 'semanas-4', 'semanas-8',
+  'semanas-12', 'semanas-26', 'semanas-52', 'semanas-104', 'semanas-156', 'meses-2', 'meses-3', 'meses-6',
+  'meses-12', 'horas-24', 'horas-50', 'horas-100', 'horas-250', 'horas-500', 'horas-1000', 'plano-1',
+  'plano-5', 'plano-10', 'plano-26', 'plano-52', 'plano-104', 'cargas-1', 'cargas-15', 'cargas-50',
+  'cargas-100', 'cargas-200', 'cargas-350', 'cargas-500', 'recordes-1', 'recordes-10', 'recordes-25',
+  'recordes-50', 'recordes-100', 'recordes-200', 'peso-40', 'peso-60', 'peso-80', 'peso-100', 'peso-150',
+  'peso-200', 'peso-250', 'peso-300', 'puxado-1', 'puxado-10', 'puxado-50', 'puxado-100', 'puxado-200',
+  'desafios-1', 'desafios-5', 'desafios-15', 'desafios-30', 'toneladas-6', 'toneladas-25', 'toneladas-50',
+  'toneladas-150', 'toneladas-400', 'toneladas-635', 'toneladas-1000', 'toneladas-2000', 'toneladas-2900',
+  'treinao-3', 'treinao-5', 'treinao-8', 'treinao-10', 'treinao-15', 'treinao-20', 'series-100', 'series-500',
+  'series-1000', 'series-2500', 'series-5000', 'series-10000', 'series-20000', 'repeticoes-1000',
+  'repeticoes-5000', 'repeticoes-10000', 'repeticoes-25000', 'repeticoes-50000', 'repeticoes-100000',
+  'repeticoes-200000', 'peito-5', 'peito-25', 'peito-75', 'peito-150', 'peito-300', 'costas-5', 'costas-25',
+  'costas-75', 'costas-150', 'costas-300', 'pernas-5', 'pernas-25', 'pernas-75', 'pernas-150', 'pernas-300',
+  'ombros-5', 'ombros-25', 'ombros-75', 'ombros-150', 'ombros-300', 'bracos-5', 'bracos-25', 'bracos-75',
+  'bracos-150', 'bracos-300', 'abdomen-5', 'abdomen-25', 'abdomen-75', 'abdomen-150', 'abdomen-300',
+  'cardio-1', 'cardio-10', 'cardio-50', 'cardio-150', 'variedade-10', 'variedade-25', 'variedade-40',
+  'variedade-60', 'variedade-80', 'nivel-2', 'nivel-3', 'nivel-4', 'nivel-5', 'nivel-6', 'nivel-7', 'nivel-8',
+  'nivel-9', 'nivel-10', 'estrelas-1', 'estrelas-10', 'estrelas-25', 'estrelas-50', 'estrelas-100',
+  'estrelas-250', 'estrelas-500', 'cedo-1', 'cedo-10', 'cedo-50', 'cedo-150', 'noite-1', 'noite-10',
+  'noite-50', 'noite-150', 'fds-1', 'fds-10', 'fds-50', 'fds-100', 'ciclo', 'corpotodo', 'setedias',
+  'estacoes', 'volta', 'longo', 'minhaficha', 'anonovo', 'dezembro'
 ];
 
 const num = (n) => Number(n).toLocaleString('pt-BR');

@@ -2251,8 +2251,9 @@ const BADGE_SHAPES = {
 function badge(b, size = 84) {
   const own = [b.id, b.series].find((k) => BADGE_ART.includes(k));
   const shape = BADGE_SHAPES[b.shape];
+  // Em tamanho grande, a versão nítida; a miniatura fica atrás até ela carregar (ou se estiver sem internet).
   const face = own
-    ? `<img src="assets/badges/${own}.webp" width="${size}" height="${size}" alt="" decoding="async">`
+    ? `<img src="assets/badges/${size > 120 ? 'g/' : ''}${own}.webp" width="${size}" height="${size}" alt="" decoding="async"${size > 120 ? ` style="background:url(assets/badges/${own}.webp) center / contain no-repeat"` : ''}>`
     : `<svg viewBox="0 0 100 100" width="${size}" height="${size}"><path d="${shape}" class="bdg__edge" transform="translate(0 5)"/><path d="${shape}" class="bdg__rim"/><path d="${shape}" class="bdg__face" transform="translate(9 8.6) scale(.82)"/><path d="M24 40C27 27 37 20 49 19" class="bdg__shine"/></svg>
       <span class="bdg__ico">${b.ico.startsWith('m:') ? muscle(b.ico.slice(2), Math.round(size * 0.4)) : icon[b.ico](Math.round(size * 0.38))}</span>`;
   // Arte feita só para este nível já traz o que precisa; a da série ganha a faixa com o número.

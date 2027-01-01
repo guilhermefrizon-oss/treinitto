@@ -1,6 +1,6 @@
 # Artes das conquistas
 
-Imagem quadrada, fundo transparente, 512 × 512 px, em `.webp`. O emblema deve ocupar quase todo o quadro.
+Imagem quadrada, fundo transparente, em `.webp`. O emblema deve ocupar quase todo o quadro. Cada arte tem dois arquivos com o mesmo nome: a miniatura das listas aqui (288 × 288 px) e a da tela cheia em `g/` (864 × 864 px).
 
 Depois de colocar o arquivo aqui, acrescente o nome dele (sem `.webp`) em `BADGE_ART`, no começo de `js/conquistas.js`, e suba a versão em `sw.js`. Sem imagem, o app usa o emblema desenhado. Conquista ainda não ganha aparece em cinza sozinha.
 

@@ -1529,3 +1529,23 @@ body:has(.dlg) #app :is(.sheet, .sheet-backdrop) { visibility: hidden; }
 .passos li { counter-increment: p; position: relative; min-height: 26px; padding: 2px 0 0 38px; font-size: 15px; font-weight: 600; line-height: 1.4; }
 .passos li::before { content: counter(p); position: absolute; left: 0; top: 0; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; background: var(--green-l); color: var(--green-d); font: 700 17px/1 var(--num); }
 .ex-fold--abre > svg:last-child { transform: rotate(180deg); color: var(--muted); }
+
+/* ---------- Emblema em tela cheia (js/emblema3d.js) ---------- */
+button.ach { width: 100%; border: 0; border-bottom: 1px solid var(--line); background: none; font: inherit; text-align: left; cursor: pointer; }
+.newbadges .ach { padding: 0; border: 0; }
+.emb { border: 0; width: 100%; height: 100%; max-width: none; max-height: none; padding: calc(16px + env(safe-area-inset-top)) 20px calc(32px + env(safe-area-inset-bottom)); background: var(--bg); color: var(--ink); overflow: hidden; }
+.emb[open] { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; animation: fade .2s ease-out; }
+.emb__x { position: absolute; top: calc(12px + env(safe-area-inset-top)); right: 12px; }
+.emb__palco { display: grid; place-items: center; width: min(100%, 400px); aspect-ratio: 1; flex: 0 1 auto; perspective: 800px; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.emb__palco:active { cursor: grabbing; }
+.emb__peca { position: relative; width: 288px; height: 288px; transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); will-change: transform; filter: drop-shadow(calc(var(--x, 0) * -16px) calc(14px - var(--y, 0) * 12px) 14px rgba(30, 27, 24, .28)); }
+.emb__peca .bdg { margin: 0; }
+.emb__peca img { pointer-events: none; }
+.emb__luz { position: absolute; inset: 0; pointer-events: none; opacity: calc(.25 + var(--forca, 0) * .75); -webkit-mask: var(--forma) center / 100% 100% no-repeat; mask: var(--forma) center / 100% 100% no-repeat;
+  background:
+    linear-gradient(115deg, transparent 40%, rgba(255, 255, 255, .2) 45%, rgba(255, 255, 255, .8) 50%, rgba(255, 255, 255, .2) 55%, transparent 60%) calc(50% - var(--x, 0) * 50% - var(--y, 0) * 20%) 0 / 300% 100% no-repeat,
+    radial-gradient(circle at calc(50% - var(--x, 0) * 45%) calc(35% - var(--y, 0) * 45%), rgba(255, 255, 255, .4), transparent 50%); }
+.emb__texto { text-align: center; }
+.emb__texto h2 { margin: 0; font-size: 30px; line-height: 1.1; }
+.emb__texto p { margin: 6px 0 4px; font-size: 17px; font-weight: 600; }
+.emb__texto small { font-size: 15px; font-weight: 700; color: var(--muted); }

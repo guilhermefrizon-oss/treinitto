@@ -1,11 +1,11 @@
 // Service worker simples: guarda os arquivos do app para abrir offline.
 // Ao mudar arquivos, troque a versão para forçar atualização.
-const CACHE = 'treinitto-v108';
+const CACHE = 'treinitto-v109';
 const SDK_CACHE = 'treinitto-firebase-sdk';   // SDK do Firebase guardado para o login funcionar offline
 const FILES = [
   './', 'index.html', 'manifest.json', 'css/style.css',
   'assets/maq/ball.webp', 'assets/maq/barbell.webp', 'assets/maq/bench.webp', 'assets/maq/box.webp', 'assets/maq/cable.webp', 'assets/maq/calf.webp', 'assets/maq/chestpress.webp', 'assets/maq/dip.webp', 'assets/maq/dumbbell.webp', 'assets/maq/ez.webp', 'assets/maq/hack.webp', 'assets/maq/hip.webp', 'assets/maq/hyper.webp', 'assets/maq/incline.webp', 'assets/maq/kettlebell.webp', 'assets/maq/lat.webp', 'assets/maq/legcurl.webp', 'assets/maq/legext.webp', 'assets/maq/legpress.webp', 'assets/maq/pecdeck.webp', 'assets/maq/plate.webp', 'assets/maq/preacher.webp', 'assets/maq/pullup.webp', 'assets/maq/rack.webp', 'assets/maq/row.webp', 'assets/maq/shoulderpress.webp', 'assets/maq/smith.webp', 'assets/maq/treadmill.webp', 'assets/maq/wheel.webp',
-  'js/app.js', 'js/muscle-icons.js', 'js/line-icons.js', 'js/content.js', 'js/fichas.js', 'js/data.js', 'js/dialogo.js', 'js/comofazer.js', 'js/game.js', 'js/conquistas.js', 'js/treinitto.js', 'js/abertura.js', 'js/cartao.js', 'js/fotos.js', 'js/firebase-config.js',
+  'js/app.js', 'js/muscle-icons.js', 'js/line-icons.js', 'js/content.js', 'js/fichas.js', 'js/data.js', 'js/dialogo.js', 'js/emblema3d.js', 'js/comofazer.js', 'js/game.js', 'js/conquistas.js', 'js/treinitto.js', 'js/abertura.js', 'js/cartao.js', 'js/fotos.js', 'js/firebase-config.js',
   'assets/fonts/nunito-latin-600-normal.woff2', 'assets/fonts/nunito-latin-700-normal.woff2', 'assets/fonts/nunito-latin-800-normal.woff2',
   'assets/fonts/baloo-2-latin-700-normal.woff2', 'assets/fonts/baloo-2-latin-800-normal.woff2',
   'assets/fonts/barlow-condensed-latin-700-normal.woff2',

@@ -16,6 +16,7 @@ import { avatarSvg, sceneSvg, reactionSvg, reacao, duration, animate, phaseColor
 import * as data from './data.js';
 import { EQUIPAMENTOS, equipamentosDe, passosDe } from './comofazer.js';
 import { confirma, avisa, pergunta } from './dialogo.js';
+import { verEmblema } from './emblema3d.js';
 
 const $app = document.getElementById('app');
 
@@ -809,7 +810,7 @@ const views = {
       </div>` : ''}
       ${lastResult.newBadges?.length ? `<div class="newbadges" role="status">
         <h2 class="section-title">${lastResult.newBadges.length > 1 ? 'Novas conquistas' : 'Nova conquista'}</h2>
-        <ul>${lastResult.newBadges.map((b) => `<li>${badge(b, 56)}<span><b>${esc(b.name)}</b><small>${esc(b.desc)}</small></span></li>`).join('')}</ul>
+        <ul>${lastResult.newBadges.map((b) => `<li><button type="button" class="ach" data-action="ver-emblema" data-id="${b.id}" aria-haspopup="dialog">${badge(b, 56)}<span><b>${esc(b.name)}</b><small>${esc(b.desc)}</small></span></button></li>`).join('')}</ul>
       </div>` : ''}
       ${lastResult.loads.length ? `<div class="done__loads">
         <h2 class="section-title">Cargas do próximo treino</h2>
@@ -2258,6 +2259,19 @@ function badge(b, size = 84) {
   return `<span class="bdg bdg--${b.done ? b.metal : 'off'}" style="--s:${size}px" aria-hidden="true">${face}${b.label && own !== b.id ? `<span class="bdg__num">${b.label}</span>` : ''}</span>`;
 }
 
+// Emblema em tela cheia, para mexer com o dedo.
+function openBadge(id) {
+  const b = achievements(profile, history || [], exercises, unitsDone()).find((x) => x.id === id);
+  if (!b) return;
+  const own = [b.id, b.series].find((k) => BADGE_ART.includes(k));
+  const forma = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><path d="${BADGE_SHAPES[b.shape]}"/></svg>`;
+  verEmblema({
+    html: badge(b, 288), nome: b.name, texto: b.desc, ganho: b.done, fechar: icon.close(24),
+    mascara: own ? new URL(`assets/badges/${own}.webp`, document.baseURI).href : `data:image/svg+xml,${encodeURIComponent(forma)}`,
+    rodape: b.done ? (b.date ? `Conquistada em ${fmtDate(b.date)}/${b.date.slice(0, 4)}` : 'Conquistada') : `${fmtNum(Math.floor(b.cur * 10) / 10)} / ${fmtNum(b.goal)}`
+  });
+}
+
 const badgeBar = (b) => `<span class="ach__bar"><i style="width:${Math.floor((b.cur / b.goal) * 100)}%"></i></span>`;
 const badgeRow = (b, tag = 'div', attrs = '') => `<li><${tag} class="ach"${attrs}>
     ${badge(b, 64)}
@@ -2282,7 +2296,7 @@ function conquistasBody(groups) {
     ${groups.map((c) => `<h2 class="section-title">${c.name}</h2><ul class="bdg-grid">${c.series.map(tile).join('')}</ul>`).join('')}
     <p class="muted" style="font-size:13px;text-align:center">${icon.coin(14)} +20 por conquista</p>`;
 }
-const serieBody = (x) => `<ul class="ach-list">${x.tiers.map((b) => badgeRow(b)).join('')}</ul>`;
+const serieBody = (x) => `<ul class="ach-list">${x.tiers.map((b) => badgeRow(b, 'button', ` type="button" data-action="ver-emblema" data-id="${b.id}" aria-haspopup="dialog"`)).join('')}</ul>`;
 
 // Ajustes: cada linha mostra o valor atual; o que tem escolha abre numa única folha.
 let setSheet = null;   // 'plan' | 'goal' | 'days' | 'name' | 'weight' | 'home' | 'missing'
@@ -3096,6 +3110,7 @@ const actions = {
     persistSession();
     go(`treino/${session.lesson.id}/${session.level.id}`);
   },
+  'ver-emblema': (el) => openBadge(el.dataset.id),
   'open-help': () => { helpOpen = true; render(); },
   'open-share': async (el) => {
     const w = workoutByKey(el.dataset.key);

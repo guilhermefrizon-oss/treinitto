@@ -17,6 +17,7 @@ import * as data from './data.js';
 import { EQUIPAMENTOS, equipamentosDe, passosDe } from './comofazer.js';
 import { confirma, avisa, pergunta } from './dialogo.js';
 import { verEmblema } from './emblema3d.js';
+import { guardaEmblemas } from './baixa-emblemas.js';
 
 const $app = document.getElementById('app');
 
@@ -3945,3 +3946,5 @@ boot().finally(() => { window.appPronto = true; window.dispatchEvent(new Event('
   console.error(err);
   $app.innerHTML = '<p class="loading">Não foi possível abrir o Treinitto. Recarregue a página.</p>';
 });
+
+guardaEmblemas();

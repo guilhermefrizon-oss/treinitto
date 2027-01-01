@@ -34,6 +34,10 @@ def novo(b, W, color='light'):
     pg.goto(B + '#/trilha'); pg.wait_for_timeout(500); pg.evaluate(SEED, [HIST]); pg.reload(); pg.wait_for_timeout(700)
     return c, pg
 
+import sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import emblemas
+if emblemas.lista() == json.load(open(ROOT + '/assets/badges/lista.json')): ok('lista dos emblemas em dia')
+else: falha('lista dos emblemas desatualizada: rode python3 tools/emblemas.py')
+
 with sync_playwright() as p:
     b = p.chromium.launch()
     for W, cor in ((390, 'light'), (360, 'light'), (390, 'dark')):

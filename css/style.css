@@ -205,14 +205,6 @@ p { margin: 0; }
 
 /* ---------- Trilha ---------- */
 
-.stats { display: flex; align-items: center; justify-content: space-between; }
-.stats__goal {
-  display: flex; align-items: center; gap: 6px;
-  height: 36px; padding: 0 12px; border-radius: 18px;
-  background: var(--card); border: 2px solid var(--line);
-  font-size: 14px; font-weight: 800;
-}
-.stats__list { display: flex; gap: 14px; font-size: 16px; font-weight: 800; }
 .stat { display: flex; align-items: center; gap: 4px; }
 .stat--streak { color: var(--orange-text); }
 .stat--freeze { color: var(--blue-text); }
@@ -1243,6 +1235,7 @@ button.set__tap:active .set__check { transform: scale(.88); }
 .ex-links { display: flex; justify-content: center; flex-wrap: wrap; gap: 4px 20px; }
 .ex-link { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 4px; background: none; border: 0; font: inherit; font-weight: 800; font-size: 14px; color: var(--muted); cursor: pointer; }
 .week-card__totals { display: block; margin-top: 10px; font-size: 14px; font-weight: 700; color: #EAF8EF; }
+.hero__now { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 16px; margin: 0 0 4px; font-size: 16px; font-weight: 800; }
 .hero__facts { margin: 0 0 8px; font-size: 14px; font-weight: 700; color: var(--muted); }
 /* A carga precisa caber inteira, mesmo em tela estreita */
 .screen--ex .sets__head, .screen--ex .set { grid-template-columns: 14px minmax(0, 1fr) minmax(0, 1fr) 38px; column-gap: 4px; padding-left: 8px; padding-right: 8px; }
@@ -1313,11 +1306,9 @@ button.menu-row { width: 100%; background: none; border: 0; font: inherit; text-
 .week-page:first-child > .cover:not(.cover--first) { padding-top: env(safe-area-inset-top); }
 .wk-antes { display: flex; align-items: center; justify-content: center; gap: 6px; flex-shrink: 0; min-height: 48px; padding: 0; background: none; border: 0; font: inherit; font-weight: 800; color: var(--green-d); }
 .screen--week .wk-antes { padding-top: env(safe-area-inset-top); }
-.cover--first { box-sizing: border-box; min-height: calc(264px + env(safe-area-inset-top)); padding-top: calc(54px + env(safe-area-inset-top)); }
-.cover .stats { position: absolute; left: 12px; right: 12px; top: calc(12px + env(safe-area-inset-top)); gap: 8px; }
-.cover .stats__goal, .cover .stats__list { background: var(--card); color: var(--ink); border-radius: 999px; padding: 6px 12px; }
+.cover--first { box-sizing: border-box; min-height: calc(226px + env(safe-area-inset-top)); padding-top: calc(8px + env(safe-area-inset-top)); }
 .cover__text { display: flex; flex-direction: column; align-items: flex-start; position: relative; max-width: calc(40% + 4px); padding: 14px 0 14px var(--pad); }
-.cover__scene { position: absolute; right: 4px; bottom: 4px; width: auto; height: 116px; }
+.cover__scene { overflow: visible; position: absolute; right: 4px; bottom: 4px; width: auto; height: 116px; }
 .cover--first .cover__scene { height: min(206px, 53vw); }
 .cover__num { margin: 6px 0 8px; font: 700 64px/.8 var(--num); }
 .cover--first .cover__num { font-size: 104px; }

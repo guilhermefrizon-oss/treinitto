@@ -217,7 +217,7 @@ function objetos(p) {
   if (p.garrafa) return `<g transform="translate(${n(p.rhx)} ${n(p.rhy)}) rotate(${n(p.garrafa)})"><rect x="-9" y="-19" width="18" height="38" rx="6" fill="#4FB3E8"/><rect x="-6" y="-28" width="12" height="10" rx="3" fill="#24324A"/><path d="M-9 -5H9V5H-9Z" fill="#fff"/></g>${mao(p.rhx + 5, p.rhy + 6)}`;
   if (p.dedao) return `<g transform="translate(${n(p.rhx)} ${n(p.rhy)}) scale(${n(p.dedao * 100) / 100})"><path d="M-8 -6C-9 -14 -6 -19 -6 -27" stroke="${A.skin}" stroke-width="10.5" stroke-linecap="round" fill="none"/><rect x="-14" y="-12" width="28" height="26" rx="10" fill="${A.skin}"/><path d="M-2 -5H13M-1 1.5H14M-2 8H12" stroke="#000" stroke-opacity=".24" stroke-width="2.4" stroke-linecap="round"/><path d="M-11 13Q0 19 11 13" ${SOMBRA}/></g>`;
   if (p.celular) return `<g transform="translate(${n(p.rhx)} ${n(p.rhy - 12)}) rotate(14)"><rect x="-11" y="-20" width="22" height="38" rx="5" fill="#24324A"/><circle cx="-4" cy="-13" r="3" fill="#8FB7DE"/></g>${mao(p.rhx, p.rhy)}${p.flash > .02 ? `<circle cx="${n(p.rhx - 4)}" cy="${n(p.rhy - 26)}" r="${n(34 * p.flash)}" fill="#fff" opacity=".85"/>` : ''}<path d="M${n(p.lhx - 3)} ${n(p.lhy - 6)}l-6 -16M${n(p.lhx + 3)} ${n(p.lhy - 6)}l6 -16" stroke="${A.skin}" stroke-width="7" stroke-linecap="round"/>`;
-  if (p.puxa) return `<path d="M130 -14V${n(p.lhy)}" stroke="${STEEL}" stroke-width="3"/><path d="M${n(p.lhx - 14)} ${n(p.lhy + 8)}L${n(p.lhx + 4)} ${n(p.lhy)}H${n(p.rhx - 4)}L${n(p.rhx + 14)} ${n(p.rhy + 8)}" fill="none" stroke="${NAVY}" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>${mao(p.lhx, p.lhy)}${mao(p.rhx, p.rhy)}`;
+  if (p.puxa) return `<path d="M130 -120V${n(p.lhy)}" stroke="${STEEL}" stroke-width="3"/><path d="M${n(p.lhx - 14)} ${n(p.lhy + 8)}L${n(p.lhx + 4)} ${n(p.lhy)}H${n(p.rhx - 4)}L${n(p.rhx + 14)} ${n(p.rhy + 8)}" fill="none" stroke="${NAVY}" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>${mao(p.lhx, p.lhy)}${mao(p.rhx, p.rhy)}`;
   return '';
 }
 function boneco(p, t, c, at) {
@@ -379,17 +379,19 @@ function quadro(p, t, av, { locked = false, limpo = false } = {}) {
   const sofa = p.sofa ? `<rect x="10" y="126" width="240" height="118" rx="26" fill="#D9583F"/><rect x="24" y="206" width="212" height="46" rx="14" fill="#EE7358"/><rect x="0" y="168" width="38" height="88" rx="17" fill="#C44A33"/><rect x="222" y="168" width="38" height="88" rx="17" fill="#C44A33"/>` : '';
   const volta = p.corda ? `<path d="M${n(p.lhx)} ${n(p.lhy)}C${n(p.lhx - 46)} ${n(lerp(-56, 296, (1 + p.corda) / 2))} ${n(p.rhx + 46)} ${n(lerp(-56, 296, (1 + p.corda) / 2))} ${n(p.rhx)} ${n(p.rhy)}" fill="none" stroke="#DB2B2B" stroke-width="5" stroke-linecap="round"/>` : '';
   const esteira = p.esteira === undefined ? '' : `<path d="M34 256L44 92M226 256L216 92" stroke="${NAVY}" stroke-width="10" stroke-linecap="round"/><path d="M44 118H70M216 118H190" stroke="${STEEL}" stroke-width="8" stroke-linecap="round"/><rect x="28" y="248" width="204" height="17" rx="8" fill="#384A6E"/>${[0, 1, 2, 3, 4].map((i) => `<rect x="${n(42 + (i * 38 + p.esteira * 90) % 172)}" y="254" width="13" height="5" rx="2.5" fill="#8FA1C0"/>`).join('')}`;
-  const saco = p.saco === undefined ? '' : `<g transform="translate(-9 0) rotate(${n(-p.saco)} 218 -14)"><path d="M218 -14V44" stroke="${STEEL}" stroke-width="5"/><rect x="194" y="42" width="48" height="142" rx="19" fill="#B5352B"/><path d="M194 82H242M194 142H242" stroke="#F3D9C4" stroke-width="6"/></g>`;
+  const saco = p.saco === undefined ? '' : `<g transform="translate(-9 0) rotate(${n(-p.saco)} 218 -14)"><path d="M218 -120V44" stroke="${STEEL}" stroke-width="5"/><rect x="194" y="42" width="48" height="142" rx="19" fill="#B5352B"/><path d="M194 82H242M194 142H242" stroke="#F3D9C4" stroke-width="6"/></g>`;
   const suor = p.suor ? [0, 1, 2].map((i) => { const q = (t * .8 + i / 3) % 1, s = i % 2 ? 1 : -1; return `<path d="M0 -7Q6 2 0 5Q-6 2 0 -7Z" fill="#4F9BD0" opacity="${n(Math.sin(q * PI))}" transform="translate(${n(p.x + s * (34 + q * 34))} ${n(p.y - 78 - Math.sin(q * PI) * 16 + q * 14)}) rotate(${s * 50})"/>`; }).join('') : '';
   return `<circle cx="130" cy="150" r="118" fill="#fff" opacity=".35"/>${atras ? fx : ''}<ellipse cx="${n(p.x)}" cy="264" rx="${n(72 - (c.root - p.y) * .25)}" ry="7" fill="${NAVY}" opacity=".2"/>${sofa}${barra}${cabos}${esteira}${saco}${p.cordaFrente ? '' : volta}${corpo}${p.cordaFrente ? volta : ''}${brilho}${suor}${atras ? '' : fx}`;
 }
 
 // ---------- O que o app usa ----------
 const RETRATO = '54 40 140 140', INTEIRO = '18 34 224 238';
-// Cada treino tem uma ou mais poses; troca a cada dia, para o Início não ficar sempre igual.
-const CENAS = { back: ['barra', 'puxador'], leg: ['agacha', 'kettle'], squat: ['kettle', 'agacha'], glute: ['terra', 'kettle'], barbell: ['peito'], bicep: ['rosca'], shoulder: ['ombro', 'boxe'], body: ['pula', 'corda', 'esteira'], trophy: ['trofeu'], rest: ['sofa', 'medita', 'agua', 'alonga'], hi: ['acena', 'joinha'] };
+// Topo do Início: uma cena por abertura do app, em ordem, sem repetir até passar por todas.
+const CENAS = {
+  treina: ['barra', 'boxe', 'rosca', 'corda', 'agacha', 'selfie', 'peito', 'esteira', 'terra', 'pula', 'ombro', 'kettle', 'puxador', 'alonga', 'acena'],
+  descansa: ['sofa', 'agua', 'medita', 'selfie', 'alonga', 'acena']
+};
 const REACOES = { serie: ['serie', 'joinha', 'palmas'], pronto: ['pronto', 'disco', 'coracao'], recorde: ['recorde'] };
-const dia = () => { const d = new Date(); return Math.floor((d - d.getTimezoneOffset() * 6e4) / 864e5); };
 const daVez = (lista, k) => lista[k % lista.length];
 let vezes = 0;
 export const reacao = (nome) => daVez(REACOES[nome] || [nome], vezes++);
@@ -402,9 +404,14 @@ export function avatarSvg(av = DEFAULT_AVATAR, width = 120, { locked = false, cl
   const nome = ANIMS[anim] ? anim : 'parado', [w, h] = inteiro ? [Math.round(width * .8), Math.round(width * .85)] : [width, width];
   return `<svg class="${className}" width="${w}" height="${h}" viewBox="${inteiro ? INTEIRO : RETRATO}" aria-hidden="true" ${anim ? attr(av, nome, 'limpo', vez) : ''}>${quadro(ANIMS[nome].fn(anim && !vez ? performance.now() / 1000 : 0, C), 0, av, { locked, limpo: true })}</svg>`;
 }
-// Cena do topo do Início: ele fazendo o treino (o "ico" em content.js).
-export function sceneSvg(ico, av, cls = '', vivo = false) {
-  const nome = ANIMS[ico] ? ico : daVez(CENAS[ico] || CENAS.hi, dia()), t = vivo ? performance.now() / 1000 : .9;
+let abertura = 0;
+export function novaCena() {
+  try { abertura = (Number(localStorage.getItem('treinitto:cena')) || 0) + 1; localStorage.setItem('treinitto:cena', abertura); } catch { abertura += 1; }
+}
+novaCena();
+export const cenaDaVez = (descansa) => daVez(CENAS[descansa ? 'descansa' : 'treina'], abertura);
+export function sceneSvg(pose, av, cls = '', vivo = false) {
+  const nome = ANIMS[pose] ? pose : 'acena', t = vivo ? performance.now() / 1000 : .9;
   return `<svg class="cena ${cls}" viewBox="0 -14 260 286" width="260" height="286" aria-hidden="true" ${vivo ? attr(av, nome, 'cena') : ''}>${quadro(ANIMS[nome].fn(t, C), t, av)}</svg>`;
 }
 // Reação rápida por cima da tela (não recebe toque); devolve a duração em ms.

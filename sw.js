@@ -1,6 +1,6 @@
 // Service worker simples: guarda os arquivos do app para abrir offline.
 // Ao mudar arquivos, troque a versão para forçar atualização.
-const CACHE = 'treinitto-v112';
+const CACHE = 'treinitto-v113';
 const SDK_CACHE = 'treinitto-firebase-sdk';   // SDK do Firebase guardado para o login funcionar offline
 const BADGES = 'treinitto-emblemas';           // emblemas baixados por js/baixa-emblemas.js; não some quando a versão muda
 const FILES = [

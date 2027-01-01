@@ -12,7 +12,7 @@ import { levelInfo, stagePreset, STAGES, WEEKDAYS, defaultDays, missedDays, AVAT
 import { achievementGroups, achievements, BADGE_ART, METALS } from './conquistas.js';
 import { arte, blobDe, ESTILOS, ALTURA } from './cartao.js';
 import * as fotos from './fotos.js';
-import { avatarSvg, sceneSvg, reactionSvg, reacao, duration, animate, phaseColor } from './treinitto.js';
+import { avatarSvg, sceneSvg, cenaDaVez, novaCena, reactionSvg, reacao, duration, animate, phaseColor } from './treinitto.js';
 import * as data from './data.js';
 import { EQUIPAMENTOS, equipamentosDe, passosDe } from './comofazer.js';
 import { confirma, avisa, pergunta } from './dialogo.js';
@@ -198,6 +198,7 @@ const icon = {
 const stageNow = () => (profile ? levelInfo(profile.xp).stage : 1);
 // O Treinitto de cada pessoa: o avatar personalizado (ou o da fase, se ainda não personalizou).
 const myAvatar = () => (profile?.avatar ? profile.avatar : stagePreset(stageNow()));
+const descansando = () => profile.lastWorkoutDate === today() && !session?.started;
 const mascot = (w, av = myAvatar(), opts) => avatarSvg(av, w, opts);
 let shop = { cat: 'plates', preview: null };   // loja: categoria aberta e item sendo provado
 const trainingDays = () => (profile.trainingDays?.length ? profile.trainingDays : defaultDays(profile.daysPerWeek || 4));
@@ -555,7 +556,6 @@ const views = {
     const curN = currentUnitN();
     const cur = currentLesson();
     const offsets = [0, -50, 50, 10, -50, 20];
-    const goal = goals.find((g) => g.id === profile.goal);
     const done = new Set(profile.completedLessons);
     const skipped = new Set(profile.skippedLessons || []);
     const curUnitL = unitN(curN).lessons;
@@ -569,15 +569,6 @@ const views = {
       ? `<button type="button" class="btn btn--ghost" data-action="skip-week">Pular para a semana ${u.n}</button>`
       : puladosDe(u.n).length ? `<button type="button" class="btn btn--ghost" data-action="back-week" data-n="${u.n}">Voltar para a semana ${u.n}</button>` : '');
     const antes = from > 1 ? `<button type="button" class="wk-antes" data-action="more-weeks">${icon.up(18)} Semana ${from - 1}</button>` : '';
-
-    const statsBar = `<div class="stats">
-        <span class="stats__goal">${icon.dumbbell(18)}${goal ? esc(goal.short) : 'Treino'}</span>
-        <div class="stats__list">
-          <span class="stat stat--streak" aria-label="Sequência de ${profile.streak} dias">${icon.flame()}${profile.streak}</span>
-          <span class="stat stat--freeze" aria-label="${profile.freezes} congelamentos">${icon.freeze()}${profile.freezes}</span>
-          <span class="stat stat--xp" aria-label="${fmtNum(profile.xp)} pontos de experiência">${icon.bolt()}${fmtNum(profile.xp)}</span>
-        </div>
-      </div>`;
 
     // ----- Semana em lista (padrão). A trilha continua disponível pelo Perfil. -----
     const progId = session?.started && !session.lesson.free ? session.lesson.id : null;
@@ -608,14 +599,13 @@ const views = {
           ${isDone ? starsHtml(stars, 18) : ''}
         </button></li>`;
     };
-    const weekCover = (unit, top = '') => {
+    const weekCover = (unit) => {
       const count = unit.lessons.filter((l) => done.has(l.id)).length;
       const H = unit.n === curN ? 1 : 2;
-      // O Treinitto faz o treino da vez; se já treinou hoje, descansa.
-      const lesson = unit.n === curN ? unit.lessons.find((l) => l.id === progId) || cur : null;
-      const scene = !lesson ? 'hi' : profile.lastWorkoutDate === today() && !session?.started ? 'rest' : lesson.type === 'trophy' ? 'trophy' : workoutOf(lesson)?.ico || 'hi';
-      return `<header class="cover ${top ? 'cover--first' : ''}" style="background-color:${phaseColor(unit.n)}">${top}
-        ${sceneSvg(scene, myAvatar(), 'cover__scene', Boolean(top))}
+      // Uma cena por abertura do app. Se já treinou hoje, ele descansa. A próxima semana fica parada, acenando.
+      const atual = unit.n === curN;
+      return `<header class="cover ${atual ? 'cover--first' : ''}" style="background-color:${phaseColor(unit.n)}">
+        ${sceneSvg(atual ? cenaDaVez(descansando()) : 'hi', myAvatar(), 'cover__scene', atual)}
         <div class="cover__text">
           <span class="cover__eyebrow">${unit.eyebrow}</span>
           <span class="cover__num" role="img" aria-label="${count} de ${unit.lessons.length} treinos feitos">${count}<i>/${unit.lessons.length}</i></span>
@@ -627,7 +617,7 @@ const views = {
       return `
     <section class="screen screen--nav screen--week">
       ${antes}${shown.map((u) => `<div class="week-page ${u.n === curN ? 'week-page--now' : ''}">
-        ${u.n === curN ? weekCover(u, statsBar) + (deloadBanner || moment()) : weekCover(u)}
+        ${weekCover(u)}${u.n === curN ? deloadBanner || moment() : ''}
         <ol class="wk-list" aria-label="Treinos da semana ${u.n}">${u.lessons.map((l) => lessonRow(l, u.n)).join('')}</ol>
         ${u.n === curN ? '' : mudaSemana(u)}
       </div>`).join('')}
@@ -680,7 +670,6 @@ const views = {
 
     return `
     <section class="screen screen--nav screen--trail">
-      ${statsBar}
       ${curN > 2 ? `<span class="units-done">${icon.check(14)} ${curN - 1} ${curN - 1 > 1 ? "semanas concluídas" : "semana concluída"}</span>` : ''}
       ${deloadBanner || moment()}
       ${antes}
@@ -2127,6 +2116,7 @@ function perfilView() {
       <a class="hero__mascot" href="#/perfil/visual" aria-label="Personalizar o Treinitto">${mascot(200, myAvatar(), { anim: 'parado' })}<span class="hero__edit" aria-hidden="true">${icon.palette(18)}</span></a>
       <span class="eyebrow">${esc(STAGES[lv.stage - 1].name.toUpperCase())}</span>
       <h1 class="display hero__name">${esc(profile.name || 'Você')}</h1>
+      <p class="hero__now"><span class="stat stat--streak">${icon.flame()}${profile.streak} ${profile.streak === 1 ? 'dia seguido' : 'dias seguidos'}</span><span class="stat stat--freeze">${icon.freeze()}${profile.freezes ?? 0} ${profile.freezes === 1 ? 'congelamento' : 'congelamentos'}</span></p>
       <p class="hero__facts">${list.length} ${list.length === 1 ? 'treino' : 'treinos'} · melhor sequência: ${best} ${best === 1 ? 'dia' : 'dias'}</p>
       <div class="lvl">
         <span class="lvl__badge" aria-hidden="true">${lv.level}</span>
@@ -3913,7 +3903,7 @@ async function boot() {
     // Ficou mais de 10 minutos fora? Ao voltar, abre na trilha.
     else if (hiddenAt && Date.now() - hiddenAt > 10 * 60 * 1000) {
       // Voltar depois de um tempo conta como abrir o app de novo: os avisos podem aparecer.
-      staleHidden = false; weekHidden = false;
+      staleHidden = false; weekHidden = false; novaCena();
       if (session?.started && anySetDone() && Date.now() - hiddenAt > 12 * 3600 * 1000) session.staleDate = new Date(session.startedAt || hiddenAt).toLocaleDateString('sv-SE');
       if (parseRoute().name === 'trilha') render(); else if (parseRoute().name !== 'entrar') go('trilha');
     }
